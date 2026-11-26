@@ -24,11 +24,19 @@ export function detectedGame(processes, customGames = []) {
   return knownGames.find(([process]) => running.has(process))?.[1] || ''
 }
 
+function iconPath(id, name) {
+  return id + '/game-icons/' + Array.from(new TextEncoder().encode(name), b => b.toString(16).padStart(2, '0')).join('') + '.png'
+}
+export function activityIcon(profile) {
+  if (!profile?.activity_name) return null
+  if (profile.activity_name === 'Rust') return '/rust-activity.png'
+  return supabase?.storage.from('avatars').getPublicUrl(iconPath(profile.id, profile.activity_name)).data.publicUrl
+}
 export function activeActivity(profile, now = Date.now()) {
   if (!profile?.activity_name || profile.status === 'invisible') return null
   const updated = new Date(profile.activity_updated_at).getTime()
   if (!Number.isFinite(updated) || now - updated > 120_000) return null
-  return { name: profile.activity_name, details: profile.activity_details || '', startedAt: profile.activity_started_at }
+  return { name: profile.activity_name, details: profile.activity_details || '', startedAt: profile.activity_started_at, icon: activityIcon(profile) }
 }
 
 export function useRichPresence(userId, status, setProfile, setMembers) {
@@ -36,6 +44,7 @@ export function useRichPresence(userId, status, setProfile, setMembers) {
     const desktop = window.polcordDesktop
     if (!supabase || !userId || typeof desktop?.listRunningProcesses !== 'function') return
     let cancelled = false, busy = false, lastName = null, lastSent = 0, startedAt = null
+    const collected = new Set()
     const poll = async () => {
       if (cancelled || busy) return
       busy = true
@@ -46,6 +55,18 @@ export function useRichPresence(userId, status, setProfile, setMembers) {
         if (cancelled) return
         const name = enabled ? detectedGame(processes, settings.activityCustomGames) : ''
         if (name === lastName && Date.now() - lastSent < 55_000) return
+        if (name && desktop.gameIcon && !collected.has(name)) {
+          try {
+            const source = processes.find(proc => detectedGame([proc], settings.activityCustomGames) === name)
+            const image = await desktop.gameIcon(source)
+            if (image?.startsWith('data:image/png;base64,') && !cancelled) {
+              const blob = await (await fetch(image)).blob()
+              const { error } = await supabase.storage.from('avatars').upload(iconPath(userId, name), blob, { contentType: 'image/png' })
+              if (!error || String(error.statusCode) === '409') collected.add(name)
+            }
+          } catch { /* O jogo ainda pode aparecer sem imagem. */ }
+          if (cancelled) return
+        }
         if (name !== lastName) startedAt = name ? new Date().toISOString() : null
         const updatedAt = name ? new Date().toISOString() : null
         const patch = { activity_name: name || null, activity_details: name ? `Jogando ${name}` : null, activity_started_at: startedAt, activity_updated_at: updatedAt }

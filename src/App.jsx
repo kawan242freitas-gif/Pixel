@@ -10,7 +10,7 @@ import { forgetAccount, readAccounts, rememberAccount } from './accountSessions'
 import { useVoiceCall } from './useVoiceCall'
 import SettingsPanel, { applySettings, playSettingsSound, readSettings } from './SettingsPanel.jsx'
 import Soundboard from './Soundboard.jsx'
-import { activeActivity, useRichPresence } from './richPresence'
+import { activityIcon, activeActivity, useRichPresence } from './richPresence'
 
 const alertLabels = { inherit: 'Usar padrão da categoria', all: 'Todas as mensagens', mentions: 'Apenas @menções', none: 'Nada' }
 const alertKey = (user, channel) => `polcord.notifications.${user}.${channel}`
@@ -80,7 +80,7 @@ function activeRecado(profile, now = Date.now()) {
 function ActivityCard({ activity, compact = false }) {
   if (!activity) return null
   const elapsed = activity.startedAt ? Math.max(0, Math.floor((Date.now() - new Date(activity.startedAt).getTime()) / 60_000)) : 0
-  return <div className={`pc-activity-card ${compact ? 'compact' : ''}`}><span className="pc-activity-icon"><Gamepad2 size={20} /></span><span className="pc-activity-copy"><b>{activity.name}</b><small>{activity.details || `Jogando ${activity.name}`}</small><small>{elapsed < 1 ? 'Começou agora' : `Há ${elapsed} min`}</small></span></div>
+  return <div className={`pc-activity-card ${compact ? 'compact' : ''}`}><span className="pc-activity-icon"><Gamepad2 size={20} />{activity.icon && <img key={activity.icon} src={activity.icon} alt="" onError={e => { e.currentTarget.hidden = true }} />}</span><span className="pc-activity-copy"><b>{activity.name}</b><small>{activity.details || `Jogando ${activity.name}`}</small><small>{elapsed < 1 ? 'Começou agora' : `Há ${elapsed} min`}</small></span></div>
 }
 function cleanAppearance(value = {}) {
   const color = (input, fallback) => /^#[0-9a-f]{6}$/i.test(input || '') ? input : fallback
@@ -317,7 +317,7 @@ export default function App() {
     const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)
     if (!editorProfile?.id) return
     setProfileEditorReady(false)
-    profileEditorRef.current.contentWindow.postMessage({ type: 'polcord-profile-init', profile: editorProfile }, location.origin)
+    profileEditorRef.current.contentWindow.postMessage({ type: 'polcord-profile-init', profile: { ...editorProfile, activityIcon: activityIcon(editorProfile) } }, location.origin)
   }, [profile?.id, user?.id])
   useEffect(() => {
     const onReady = event => {
@@ -332,7 +332,7 @@ export default function App() {
     if (!profileEditorOpen && profileEditorReady) profileEditorRef.current?.contentWindow?.postMessage({ type: 'polcord-profile-suspend' }, location.origin)
   }, [profileEditorOpen, profileEditorReady])
   useEffect(() => {
-    if (profileEditorReady) profileEditorRef.current?.contentWindow?.postMessage({ type: 'polcord-profile-activity-update', profile }, location.origin)
+    if (profileEditorReady) profileEditorRef.current?.contentWindow?.postMessage({ type: 'polcord-profile-activity-update', profile: { ...profile, activityIcon: activityIcon(profile) } }, location.origin)
   }, [profileEditorReady, profile?.activity_name, profile?.activity_details, profile?.activity_started_at, profile?.activity_updated_at])
   useEffect(() => { setProfileAppearance(savedAppearance(user?.id)) }, [user?.id])
   useEffect(() => {
@@ -1070,7 +1070,7 @@ export default function App() {
     <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html" onLoad={(event) => {
       profileEditorLoadedRef.current = true
       const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)
-      if (editorProfile?.id) event.currentTarget.contentWindow?.postMessage({ type: 'polcord-profile-init', profile: editorProfile }, location.origin)
+      if (editorProfile?.id) event.currentTarget.contentWindow?.postMessage({ type: 'polcord-profile-init', profile: { ...editorProfile, activityIcon: activityIcon(editorProfile) } }, location.origin)
     }} /></div>
     {soundboardOpen && call.joined && <Soundboard serverId={serverId} serverName={server?.name || 'Servidor'} userId={user?.id} canManage={canManage} onClose={() => setSoundboardOpen(false)} onNotice={notify} onPlay={call.playRegisteredSound} onVolumeChange={setSoundboardVolume} />}
     {dialog?.kind === 'settings' && <SettingsPanel profile={profile} appearance={profileAppearance} onClose={() => setDialog(null)} onEditProfile={() => { setDialog(null); setProfileEditorOpen(true) }} onLogout={() => leaveAccount(false)} onNotice={notify} onNameChange={async (value) => {

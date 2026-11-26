@@ -76,6 +76,15 @@
     if (Object.prototype.hasOwnProperty.call(profile, 'activity_name')) {
       const section = document.querySelector('#editorActivityPreview');
       const recent = profile.activity_updated_at && Date.now() - new Date(profile.activity_updated_at).getTime() < 120000;
+      const logo = document.querySelector('#editorGameLogo');
+      if (profile.activityIcon !== logo.getAttribute('src')) {
+        logo.hidden = true;
+        logo.onload = () => { logo.hidden = false; };
+        if (profile.activityIcon) logo.src = profile.activityIcon;
+        else logo.removeAttribute('src');
+      }
+      const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(profile.activity_started_at)) / 60000));
+      document.querySelector('#editorActivityTime').textContent = minutes ? 'Há ' + minutes + ' min' : 'Começou agora';
       section.hidden = !profile.activity_name || !recent || profile.status === 'invisible';
       document.querySelector('#editorActivityName').textContent = profile.activity_name || '';
       document.querySelector('#editorActivityDetails').textContent = profile.activity_details || '';
