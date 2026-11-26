@@ -1,0 +1,1129 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  AtSign, Bell, BellOff, CalendarDays, ChevronDown, ChevronRight, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
+  Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, MoreHorizontal, ArrowLeftRight,
+  MonitorUp, Play, Plus, Search, Send, Settings, Smile, Sparkles, Square, Trash2, Users, Volume2,
+  Video, VideoOff, TvMinimal, TvMinimalPlay, AudioLines, X,
+} from 'lucide-react'
+import { accountAuth, hasSupabase, supabase } from './supabase'
+import { forgetAccount, readAccounts, rememberAccount } from './accountSessions'
+import { useVoiceCall } from './useVoiceCall'
+import SettingsPanel, { applySettings, playSettingsSound, readSettings } from './SettingsPanel.jsx'
+import Soundboard from './Soundboard.jsx'
+import { activeActivity, useRichPresence } from './richPresence'
+
+const alertLabels = { inherit: 'Usar padrão da categoria', all: 'Todas as mensagens', mentions: 'Apenas @menções', none: 'Nada' }
+const alertKey = (user, channel) => `polcord.notifications.${user}.${channel}`
+const muteKey = 'polcord.clone.muted'
+const muteChoices = [[15, 'Por 15 minutos'], [60, 'Por 1 hora'], [180, 'Por 3 horas'], [480, 'Por 8 horas'], [1440, 'Por 24 horas'], [0, 'Até eu ligá-las de novo']]
+function readMutes() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(muteKey) || '{}')
+    if (Array.isArray(stored)) return Object.fromEntries(stored.map(id => [id, 0]))
+    return Object.fromEntries(Object.entries(stored).filter(([, until]) => until === 0 || until > Date.now()))
+  } catch { return {} }
+}
+function channelAlerts(user, channel) {
+  return localStorage.getItem(alertKey(user, channel)) || 'inherit'
+}
+function allowsAlert(user, channel, settings, mentioned) {
+  if (Object.hasOwn(readMutes(), channel)) return false
+  const mode = channelAlerts(user, channel)
+  if (mode === 'none') return false
+  return mentioned || mode === 'all' || (mode === 'inherit' && !settings.mentionsOnly)
+}
+
+const demoUser = { id: 'demo', username: 'megs', display_name: 'megs', status: 'online' }
+const demoServers = [
+  { id: 'home', name: 'POLCORD', icon_color: '#222' },
+  { id: 'sample', name: 'Servidor de megs', icon_color: '#d84890' },
+  { id: 'sample2', name: 'PAQUISTÃO PKRL', icon_color: '#5865f2' },
+]
+const demoChannels = [
+  { id: 'general', name: 'geral', type: 'text', category_id: null, position: 0 },
+  { id: 'announcements', name: 'avisos', type: 'text', category_id: null, position: 1 },
+  { id: 'lounge', name: 'Sala de estar', type: 'voice', category_id: null, position: 2 },
+  { id: 'restricted', name: 'Sem Acesso', type: 'text', category_id: 'demo-category', position: 3, is_private: true },
+  { id: 'partners', name: 'Parcerias', type: 'text', category_id: 'demo-category', position: 4 },
+  { id: 'orders', name: 'Encomendas', type: 'text', category_id: 'demo-category', position: 5 },
+  { id: 'prices', name: 'Preços', type: 'text', category_id: 'demo-category', position: 6 },
+]
+const demoCategories = [{ id: 'demo-category', name: 'GERENCIA', position: 0 }]
+const demoMembers = [{ user_id: 'demo', role: 'owner', profiles: demoUser }]
+const rolePower = { owner: 3, admin: 2, member: 1 }
+const statusLabels = { online: 'Disponível', idle: 'Ausente', dnd: 'Não Perturbe', invisible: 'Invisível' }
+const demoMessages = [
+  { id: 'welcome', channel_id: 'general', author_id: 'demo', content: 'Bem-vindo ao POLCORD!', created_at: new Date().toISOString(), profiles: demoUser },
+]
+const attachmentMimeByExtension = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
+  pdf: 'application/pdf', doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  txt: 'text/plain', odt: 'application/vnd.oasis.opendocument.text', rtf: 'application/rtf',
+}
+const photoExtensions = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif'])
+const documentExtensions = new Set(['pdf', 'doc', 'docx', 'txt', 'odt', 'rtf'])
+const routeChannel = location.pathname.match(/^\/server\/([^/]+)\/channel\/([^/]+)\/?$/)
+const routeInvite = location.pathname.match(/^\/invite\/([^/]+)\/?$/)
+
+function initials(name = '') {
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'P'
+}
+function formatTime(value) {
+  return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: !readSettings().clock24 }).format(new Date(value))
+}
+function displayName(profile) { return profile?.display_name || profile?.username || 'Usuário' }
+function activeRecado(profile, now = Date.now()) {
+  return profile?.custom_status && (!profile.custom_status_expires_at || new Date(profile.custom_status_expires_at).getTime() > now)
+    ? profile.custom_status : ''
+}
+function ActivityCard({ activity, compact = false }) {
+  if (!activity) return null
+  const elapsed = activity.startedAt ? Math.max(0, Math.floor((Date.now() - new Date(activity.startedAt).getTime()) / 60_000)) : 0
+  return <div className={`pc-activity-card ${compact ? 'compact' : ''}`}><span className="pc-activity-icon"><Gamepad2 size={20} /></span><span className="pc-activity-copy"><b>{activity.name}</b><small>{activity.details || `Jogando ${activity.name}`}</small><small>{elapsed < 1 ? 'Começou agora' : `Há ${elapsed} min`}</small></span></div>
+}
+function cleanAppearance(value = {}) {
+  const color = (input, fallback) => /^#[0-9a-f]{6}$/i.test(input || '') ? input : fallback
+  const text = (input, max) => typeof input === 'string' ? input.slice(0, max) : ''
+  const music = value.music && /^[A-Za-z0-9_-]{11}$/.test(value.music.videoId || '')
+    ? { videoId: value.music.videoId, title: text(value.music.title, 150), channel: text(value.music.channel, 100),
+        clipSeconds: Math.min(30, Math.max(1, Math.floor(Number(value.music.clipSeconds) || 30))),
+        startSeconds: Math.max(0, Math.min(86400, Math.floor(Number(value.music.startSeconds) || 0))),
+        durationSeconds: Number(value.music.durationSeconds) > 0 ? Math.min(86400, Math.floor(Number(value.music.durationSeconds))) : null,
+        lyricsOverride: text(value.music.lyricsOverride, 12000) } : null
+  return {
+    pronouns: text(value.pronouns, 32), region: text(value.region, 12), bio: text(value.bio, 300),
+    style: ['bold', 'normal', 'italic', 'spaced'].includes(value.style) ? value.style : 'bold',
+    theme: color(value.theme, '#080808'), banner: color(value.banner, '#292b33'), thought: text(value.thought, 100),
+    activity: Array.isArray(value.activity) ? value.activity.slice(0, 20).map((item) => ({ name: text(item?.name, 100), date: text(item?.date, 32) })).filter((item) => item.name) : [],
+    music,
+  }
+}
+function savedAppearance(accountId) {
+  if (!accountId) return cleanAppearance()
+  try { return cleanAppearance(JSON.parse(localStorage.getItem(`polcord.profile-editor.${accountId}`) || '{}')) }
+  catch { return cleanAppearance() }
+}
+const stillAvatarCache = new Map()
+function stillAvatar(url) {
+  if (!stillAvatarCache.has(url)) stillAvatarCache.set(url, (async () => {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error('Não foi possível carregar o avatar.')
+    const bitmap = await createImageBitmap(await response.blob())
+    const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close()
+    return canvas.toDataURL('image/png')
+  })().catch(() => null))
+  return stillAvatarCache.get(url)
+}
+function Avatar({ profile, size = 32, className = '', showPresence = true, freezeGif = false }) {
+  const name = displayName(profile)
+  const avatarUrl = profile?.avatar_url || ''
+  const needsStill = freezeGif && /\.gif(?:[?#]|$)/i.test(avatarUrl)
+  const [still, setStill] = useState({ source: '', url: null })
+  useEffect(() => {
+    if (!needsStill) return
+    let active = true
+    void stillAvatar(avatarUrl).then((url) => { if (active) setStill({ source: avatarUrl, url }) })
+    return () => { active = false }
+  }, [avatarUrl, needsStill])
+  const imageUrl = needsStill ? (still.source === avatarUrl ? still.url : null) : avatarUrl
+  return <span className={`pc-avatar ${className}`} style={{ width: size, height: size, fontSize: Math.max(11, size * 0.36) }}>
+    {imageUrl ? <img src={imageUrl} alt="" /> : <span className="pc-avatar-initials">{initials(name)}</span>}
+    {showPresence && profile?.status && <i className={`pc-presence ${profile.status}`} />}
+  </span>
+}
+
+function ProfileMusicPlayer({ music, ownerName }) {
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => setPlaying(false), [music.videoId])
+  const title = new DOMParser().parseFromString(music.title || 'Vídeo do YouTube', 'text/html').body.textContent || 'Vídeo do YouTube'
+  const channel = new DOMParser().parseFromString(music.channel || 'YouTube', 'text/html').body.textContent || 'YouTube'
+  return <>
+    <div className="pc-profile-music-card">
+      <img src={`https://i.ytimg.com/vi/${music.videoId}/mqdefault.jpg`} alt="" loading="lazy" />
+      <div className="pc-profile-music-info"><b title={title}>{title}</b><span title={channel}>{channel}</span></div>
+      <button type="button" className="pc-profile-music-play" aria-label={playing ? 'Parar música' : `Reproduzir ${title}`} aria-pressed={playing} onClick={() => setPlaying((current) => !current)}>{playing ? <Square size={12} fill="currentColor" /> : <Play size={15} fill="currentColor" />}</button>
+    </div>
+    {playing && <iframe className="pc-profile-music-audio" title={`Áudio da música de ${ownerName}`} tabIndex={-1} src={`https://www.youtube-nocookie.com/embed/${music.videoId}?autoplay=1&playsinline=1&start=${music.startSeconds || 0}&end=${Math.min(music.durationSeconds || 86400, (music.startSeconds || 0) + (music.clipSeconds || 30))}`} allow="autoplay; encrypted-media" />}
+  </>
+}
+
+function SignalBars({ quality }) {
+  const level = quality === 'good' ? 4 : quality === 'medium' ? 2 : 1
+  const label = quality === 'good' ? 'Sinal bom' : quality === 'medium' ? 'Sinal médio' : 'Sinal ruim'
+  return <span className={`pc-signal-bars ${quality}`} role="img" aria-label={label} title={label}>{[1, 2, 3, 4].map((bar) => <i key={bar} className={bar <= level ? 'active' : ''} />)}</span>
+}
+function AudioLinesOffIcon({ size = 20 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 10v11" /><path d="M10 3v1.35" /><path d="M14 14v1" /><path d="M14 8v.35" /><path d="M18 5v7.35" /><path d="M2 10v3" /><path d="m2 2 20 20" /><path d="M22 10v3" /><path d="M6 6v11" /></svg>
+}
+
+function AuthScreen({ onNotice, onAuthenticated, onCancel, switchingAccount = false }) {
+  const [mode, setMode] = useState('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [name, setName] = useState('')
+  const [working, setWorking] = useState(false)
+  async function submit(event) {
+    event.preventDefault()
+    setWorking(true)
+    const result = mode === 'login'
+      ? await accountAuth.auth.signInWithPassword({ email, password })
+      : await accountAuth.auth.signUp({ email, password, options: { data: { username: name || email.split('@')[0], display_name: name || email.split('@')[0] } } })
+    if (result.error) onNotice(result.error.message)
+    else if (result.data.session) await onAuthenticated(result.data.session)
+    else if (mode === 'register' && !result.data.session) onNotice('Conta criada. Confirme o e-mail para entrar.')
+    setWorking(false)
+  }
+  return <div className="auth-page"><form className="auth-card" onSubmit={submit}>
+    <div className="auth-mark">P</div>
+    <h1>{mode === 'login' ? 'Boas-vindas de volta!' : 'Criar uma conta'}</h1>
+    <p>{switchingAccount ? 'Entre com a conta que deseja usar.' : 'Entre para conversar nos seus servidores.'}</p>
+    {mode === 'register' && <label>Nome de exibição<input required value={name} onChange={(e) => setName(e.target.value)} maxLength={40} /></label>}
+    <label>E-mail<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+    <label>Senha<input type="password" required minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+    <button className="primary-button" disabled={working}>{working ? 'Aguarde...' : mode === 'login' ? 'Entrar' : 'Criar conta'}</button>
+    <button type="button" className="text-button" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
+      {mode === 'login' ? 'Precisa de uma conta? Cadastre-se' : 'Já tem conta? Entre'}
+    </button>
+    {onCancel && <button type="button" className="text-button" onClick={onCancel}>Voltar</button>}
+  </form></div>
+}
+
+export default function App() {
+  const [session, setSession] = useState(null)
+  const [authReady, setAuthReady] = useState(!hasSupabase)
+  const [profile, setProfile] = useState(hasSupabase ? null : demoUser)
+  const [servers, setServers] = useState(hasSupabase ? [] : demoServers)
+  const [serverId, setServerId] = useState(hasSupabase ? routeChannel?.[1] || null : 'sample2')
+  const [categories, setCategories] = useState(hasSupabase ? [] : demoCategories)
+  const [channels, setChannels] = useState(hasSupabase ? [] : demoChannels)
+  const [members, setMembers] = useState(hasSupabase ? [] : demoMembers)
+  const [voicePeers, setVoicePeers] = useState([])
+  const [voiceModeration, setVoiceModeration] = useState({})
+  const [channelId, setChannelId] = useState(hasSupabase ? routeChannel?.[2] || null : 'general')
+  const [messages, setMessages] = useState(hasSupabase ? [] : demoMessages)
+  const [draft, setDraft] = useState('')
+  const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false)
+  const [selectedAttachment, setSelectedAttachment] = useState(null)
+  const [sendingMessage, setSendingMessage] = useState(false)
+  const [votingPollId, setVotingPollId] = useState(null)
+  const [creatingPoll, setCreatingPoll] = useState(false)
+  const [pollOpen, setPollOpen] = useState(false)
+  const [pollQuestion, setPollQuestion] = useState('')
+  const [pollOptions, setPollOptions] = useState(['', ''])
+  const photoInputRef = useRef(null)
+  const documentInputRef = useRef(null)
+  const [notice, setNotice] = useState('')
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [knownAccounts, setKnownAccounts] = useState(readAccounts)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+  const accountTrigger = useRef(null)
+  const accountFlyout = useRef(null)
+  useLayoutEffect(() => {
+    if (!profileOpen) { setAccountMenuOpen(false); return }
+    if (!accountMenuOpen) return
+    const trigger = accountTrigger.current
+    const menu = accountFlyout.current
+    const card = trigger.closest('.pc-profile-pop')
+    const position = () => {
+      const button = trigger.getBoundingClientRect()
+      const bounds = card.getBoundingClientRect()
+      const width = menu.offsetWidth, height = menu.offsetHeight
+      const right = bounds.right + 6, left = bounds.left - width - 6
+      const fitsRight = right + width <= innerWidth - 8
+      const fitsLeft = left >= 8
+      const x = fitsRight ? right : fitsLeft ? left : Math.min(button.left, innerWidth - width - 8)
+      const y = fitsRight || fitsLeft ? button.top : button.bottom + height + 6 <= innerHeight ? button.bottom + 6 : button.top - height - 6
+      menu.style.left = Math.max(8, x) + 'px'
+      menu.style.top = Math.max(8, Math.min(y, innerHeight - height - 8)) + 'px'
+    }
+    position()
+    const observer = new ResizeObserver(position)
+    observer.observe(card)
+    observer.observe(menu)
+    window.addEventListener('resize', position)
+    card.addEventListener('scroll', position)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', position)
+      card.removeEventListener('scroll', position)
+    }
+  }, [profileOpen, accountMenuOpen])
+
+  const [accountsModalOpen, setAccountsModalOpen] = useState(false)
+  const [accountOptionsId, setAccountOptionsId] = useState(null)
+  const [addingAccount, setAddingAccount] = useState(false)
+  const [accountBusy, setAccountBusy] = useState(false)
+  const [recadoOpen, setRecadoOpen] = useState(false)
+  const [recadoEnabled, setRecadoEnabled] = useState(!hasSupabase)
+  const [recadoNow, setRecadoNow] = useState(Date.now())
+  const [profileEditorOpen, setProfileEditorOpen] = useState(false)
+  const [profileEditorReady, setProfileEditorReady] = useState(false)
+  const profileEditorLoadedRef = useRef(false)
+  useEffect(() => { applySettings(readSettings()) }, [])
+  const [profileAppearance, setProfileAppearance] = useState(() => savedAppearance(hasSupabase ? null : demoUser.id))
+  useEffect(() => {
+    if (!profile || !Object.prototype.hasOwnProperty.call(profile, 'music_video_id')) return
+    const localMusic = savedAppearance(profile.id).music
+    const fallback = localMusic?.videoId === profile.music_video_id ? localMusic : null
+    const music = cleanAppearance({ music: profile.music_video_id ? { videoId: profile.music_video_id, title: profile.music_title || '', channel: profile.music_channel || '', clipSeconds: profile.music_clip_seconds ?? fallback?.clipSeconds, startSeconds: profile.music_start_seconds ?? fallback?.startSeconds, durationSeconds: profile.music_duration_seconds ?? fallback?.durationSeconds, lyricsOverride: profile.music_lyrics_override ?? fallback?.lyricsOverride } : null }).music
+    setProfileAppearance(current => ({ ...current, music }))
+  }, [profile?.id, profile?.music_video_id, profile?.music_title, profile?.music_channel, profile?.music_clip_seconds, profile?.music_start_seconds, profile?.music_duration_seconds, profile?.music_lyrics_override])
+  const profileEditorRef = useRef(null)
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false)
+  const [hideMutedChannels, setHideMutedChannels] = useState(false)
+  const [serverMenu, setServerMenu] = useState(false)
+  const [context, setContext] = useState(null)
+  const [callModerationMenu, setCallModerationMenu] = useState(null)
+  const [dialog, setDialog] = useState(routeInvite ? { kind: 'join', value: routeInvite[1] } : null)
+  const [settingsVersion, setSettingsVersion] = useState(0)
+  const [soundboardOpen, setSoundboardOpen] = useState(false)
+  const [soundboardVolume, setSoundboardVolume] = useState(() => Number(localStorage.getItem('polcord.soundboard.volume') ?? 80))
+  const [search, setSearch] = useState('')
+  const [showMembers, setShowMembers] = useState(true)
+  const [memberPreview, setMemberPreview] = useState(null)
+  const [mobileNav, setMobileNav] = useState(false)
+  const [mutes, setMutes] = useState(readMutes)
+  const mutedChannels = Object.keys(mutes)
+  useEffect(() => {
+    const refresh = () => setMutes(readMutes())
+    const expirations = Object.values(mutes).filter(until => until > 0)
+    const timer = expirations.length ? setTimeout(refresh, Math.max(0, Math.min(...expirations) - Date.now()) + 1) : undefined
+    const sync = event => { if (event.key === muteKey || event.key === null) refresh() }
+    window.addEventListener('storage', sync)
+    return () => { clearTimeout(timer); window.removeEventListener('storage', sync) }
+  }, [mutes])
+  function changeMute(id, minutes) {
+    const next = readMutes()
+    if (minutes === null) delete next[id]
+    else next[id] = minutes ? Date.now() + minutes * 60000 : 0
+    localStorage.setItem(muteKey, JSON.stringify(next))
+    setMutes(next)
+    setContext(null)
+  }
+  const [unread, setUnread] = useState({})
+  const messageEndRef = useRef(null)
+  const messageLoadVersionRef = useRef(0)
+
+  const user = session?.user || (hasSupabase ? null : demoUser)
+  useRichPresence(user?.id, profile?.status, setProfile, setMembers)
+  useEffect(() => {
+    if (!profileEditorLoadedRef.current || !profileEditorRef.current?.contentWindow) return
+    const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)
+    if (!editorProfile?.id) return
+    setProfileEditorReady(false)
+    profileEditorRef.current.contentWindow.postMessage({ type: 'polcord-profile-init', profile: editorProfile }, location.origin)
+  }, [profile?.id, user?.id])
+  useEffect(() => {
+    const onReady = event => {
+      if (event.origin !== location.origin || event.source !== profileEditorRef.current?.contentWindow || event.data?.type !== 'polcord-profile-ready') return
+      if (event.data.accountId !== (profile?.id || (!hasSupabase ? user?.id || 'demo' : null))) return
+      setProfileEditorReady(true)
+    }
+    window.addEventListener('message', onReady)
+    return () => window.removeEventListener('message', onReady)
+  }, [profile?.id, user?.id])
+  useEffect(() => {
+    if (!profileEditorOpen && profileEditorReady) profileEditorRef.current?.contentWindow?.postMessage({ type: 'polcord-profile-suspend' }, location.origin)
+  }, [profileEditorOpen, profileEditorReady])
+  useEffect(() => {
+    if (profileEditorReady) profileEditorRef.current?.contentWindow?.postMessage({ type: 'polcord-profile-activity-update', profile }, location.origin)
+  }, [profileEditorReady, profile?.activity_name, profile?.activity_details, profile?.activity_started_at, profile?.activity_updated_at])
+  useEffect(() => { setProfileAppearance(savedAppearance(user?.id)) }, [user?.id])
+  useEffect(() => {
+    const timer = window.setInterval(() => setRecadoNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const server = servers.find((item) => item.id === serverId)
+  const channel = channels.find((item) => item.id === channelId)
+  const myRole = members.find((item) => item.user_id === user?.id)?.role
+  const canManage = ['owner', 'admin'].includes(myRole) || !hasSupabase
+  const previewMember = members.find((item) => item.user_id === memberPreview?.userId)
+  const call = useVoiceCall(supabase, user, (error) => setNotice(error))
+  useEffect(() => { setSoundboardOpen(false) }, [serverId, call.joined])
+  useEffect(() => {
+    const refresh = () => setSettingsVersion((version) => version + 1)
+    window.addEventListener('polcord-settings-change', refresh)
+    return () => window.removeEventListener('polcord-settings-change', refresh)
+  }, [])
+  useEffect(() => {
+    const shortcut = (event) => {
+      if (event.key === 'Escape') {
+        setDialog(null)
+        setProfileEditorOpen(false)
+        setRecadoOpen(false)
+        setProfileOpen(false)
+        setStatusMenuOpen(false)
+        setServerMenu(false)
+        setContext(null)
+        setMemberPreview(null)
+        setSoundboardOpen(false)
+        return
+      }
+      if (!(event.ctrlKey || event.metaKey)) return
+      if (event.key === ',') { event.preventDefault(); setDialog({ kind: 'settings' }); return }
+      if (!event.shiftKey) return
+      if (event.key.toLowerCase() === 'm') { event.preventDefault(); call.toggleMute() }
+      if (event.key.toLowerCase() === 'd') { event.preventDefault(); call.toggleDeafen() }
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [call.toggleMute, call.toggleDeafen])
+  const canModerateVoiceUser = (targetId) => !!targetId && targetId !== user?.id && (rolePower[myRole] || 0) > (rolePower[members.find((member) => member.user_id === targetId)?.role] || 1)
+  function openCallModerationMenu(event, targetId, targetChannel) {
+    if (!canModerateVoiceUser(targetId) || targetChannel !== call.channelId) return
+    event.preventDefault()
+    event.stopPropagation()
+    setCallModerationMenu({ targetId, targetChannel, x: Math.min(event.clientX, innerWidth - 230), y: Math.min(event.clientY, innerHeight - 60) })
+  }
+
+  const notify = useCallback((message) => {
+    setNotice(message)
+    if (message) window.setTimeout(() => setNotice((current) => current === message ? '' : current), 6000)
+  }, [])
+  function requireBackend() {
+    if (hasSupabase) return true
+    notify('Prévia visual: conecte um projeto Supabase para salvar alterações.')
+    return false
+  }
+
+  useEffect(() => {
+    if (!profileEditorOpen) return
+    const onMessage = async (event) => {
+      if (event.origin !== location.origin || event.source !== profileEditorRef.current?.contentWindow) return
+      if (event.data?.type === 'polcord-profile-close') { setProfileEditorOpen(false); return }
+      if (event.data?.type === 'polcord-profile-avatar-upload') {
+        if (event.data.file instanceof File) await uploadAvatar(event.data.file)
+        return
+      }
+      if (event.data?.type === 'polcord-profile-banner-upload') {
+        if (event.data.file instanceof File) await uploadBanner(event.data.file)
+        return
+      }
+      if (event.data?.type === 'polcord-profile-avatar-remove') { await removeProfileImage('avatar'); return }
+      if (event.data?.type === 'polcord-profile-banner-remove') { await removeProfileImage('banner'); return }
+      if (event.data?.type === 'polcord-profile-appearance-update') { setProfileAppearance(cleanAppearance(event.data.appearance)); return }
+      if (event.data?.type === 'polcord-profile-music-update') {
+        const music = cleanAppearance({ music: event.data.music }).music
+        if (!user?.id) return
+        const changes = { music_video_id: music?.videoId || null, music_title: music?.title || null, music_channel: music?.channel || null,
+          music_clip_seconds: music?.clipSeconds || 30, music_start_seconds: music?.startSeconds || 0, music_duration_seconds: music?.durationSeconds || null, music_lyrics_override: music?.lyricsOverride || null }
+        if (supabase) {
+          const { error } = await supabase.from('profiles').update(changes).eq('id', user.id)
+          if (error) {
+            const { error: legacyError } = await supabase.from('profiles').update({ music_video_id: changes.music_video_id, music_title: changes.music_title, music_channel: changes.music_channel }).eq('id', user.id)
+            if (legacyError) { notify(legacyError.message); return }
+            notify('Trecho salvo neste aparelho. A sincronização completa aguarda a migração do Supabase.')
+          }
+        }
+        setProfile(current => ({ ...current, ...changes }))
+        setMembers(current => current.map(member => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...changes } } : member))
+        return
+      }
+      if (event.data?.type === 'polcord-profile-recado-update') {
+        await saveRecado({ text: String(event.data.text || '').slice(0, 128), emoji: profile?.custom_status_emoji || '', duration: 'day' })
+        return
+      }
+      if (event.data?.type !== 'polcord-profile-update' || !user?.id) return
+      const incoming = event.data.profile || {}
+      const display_name = typeof incoming.name === 'string' ? incoming.name.trim().slice(0, 40) : ''
+      const username = typeof incoming.username === 'string' ? incoming.username.trim().slice(0, 40) : ''
+      const status = incoming.status
+      if (!display_name || !username || !['online', 'idle', 'dnd', 'invisible'].includes(status)) return
+      const changes = { display_name, username, status }
+      if (supabase) {
+        const { error } = await supabase.from('profiles').update(changes).eq('id', user.id)
+        if (error) { notify(error.message); return }
+      }
+      setProfile((current) => ({ ...current, ...changes }))
+      setMembers((current) => current.map((member) => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...changes } } : member))
+      setMessages((current) => current.map((message) => message.author_id === user.id ? { ...message, profiles: { ...message.profiles, ...changes } } : message))
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [profileEditorOpen, user?.id, notify])
+
+  useEffect(() => {
+    if (!supabase) return
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true) })
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next)
+      if (next) setKnownAccounts(rememberAccount(next))
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
+  useEffect(() => {
+    if (session?.user?.id === profile?.id) setKnownAccounts(rememberAccount(session, profile))
+  }, [session?.user?.id, profile?.id, profile?.display_name, profile?.username, profile?.avatar_url])
+
+  const loadServers = useCallback(async () => {
+    if (!supabase || !user) return
+    const [{ data, error }, profileResult] = await Promise.all([
+      supabase.from('servers').select('id,name,icon_url,owner_id,created_at').order('created_at'),
+      supabase.from('profiles').select('*').eq('id', user.id).single(),
+    ])
+    if (error) return notify(error.message)
+    setServers(data || [])
+    setProfile(profileResult.data)
+    setRecadoEnabled(!!profileResult.data && Object.prototype.hasOwnProperty.call(profileResult.data, 'custom_status'))
+    setServerId((current) => data.some((item) => item.id === current) ? current : data[0]?.id || null)
+  }, [user?.id, notify])
+  useEffect(() => { if (user) loadServers() }, [user?.id, loadServers])
+
+  const loadServer = useCallback(async (id) => {
+    if (!supabase || !id) return
+    const [cat, chan, mem] = await Promise.all([
+      supabase.from('categories').select('*').eq('server_id', id).order('position'),
+      supabase.from('channels').select('*').eq('server_id', id).order('position'),
+      supabase.from('server_members').select('user_id,role,profiles(*)').eq('server_id', id),
+    ])
+    if (cat.error || chan.error || mem.error) return notify(cat.error?.message || chan.error?.message || mem.error?.message)
+    setCategories(cat.data || [])
+    setChannels(chan.data || [])
+    setMembers(mem.data || [])
+    setChannelId((current) => chan.data.some((item) => item.id === current) ? current : chan.data.find((item) => item.type === 'text')?.id || chan.data[0]?.id || null)
+  }, [notify])
+  useEffect(() => { loadServer(serverId) }, [serverId, loadServer])
+
+  useEffect(() => {
+    if (!supabase || !serverId) return
+    const channel = supabase.channel(`profiles:${serverId}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, ({ new: updated }) => {
+        if (updated.id === user?.id) setProfile((current) => ({ ...current, ...updated }))
+        setMembers((current) => current.map((member) => member.user_id === updated.id ? { ...member, profiles: { ...member.profiles, ...updated } } : member))
+        setMessages((current) => current.map((message) => message.author_id === updated.id ? { ...message, profiles: { ...message.profiles, ...updated } } : message))
+      }).subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [serverId, user?.id])
+
+  useEffect(() => {
+    const voiceChannelIds = channels.filter((item) => item.type === 'voice').map((item) => item.id)
+    if (!supabase || !serverId || !voiceChannelIds.length) { setVoicePeers([]); setVoiceModeration({}); return }
+    let active = true
+    let eventVersion = 0
+    let moderationVersion = 0
+    const loadVoicePeers = async () => {
+      const startedAtVersion = eventVersion
+      const { data, error } = await supabase.from('call_peers')
+        .select('channel_id,user_id,heartbeat_at,mic_muted,deafened,sharing_screen,profiles(id,username,display_name,avatar_url)').in('channel_id', voiceChannelIds)
+      if (!active) return
+      if (error) return notify(error.message)
+      if (startedAtVersion !== eventVersion) return
+      const cutoff = Date.now() - 35_000
+      setVoicePeers((data || []).filter((peer) => new Date(peer.heartbeat_at).getTime() > cutoff))
+    }
+    const loadVoiceModeration = async () => {
+      const startedAtVersion = moderationVersion
+      const { data, error } = await supabase.from('call_moderation').select('channel_id,user_id').in('channel_id', voiceChannelIds)
+      if (!active || error || startedAtVersion !== moderationVersion) return
+      setVoiceModeration(Object.fromEntries((data || []).map((row) => [`${row.channel_id}:${row.user_id}`, true])))
+    }
+    const realtime = supabase.channel(`voice-participants:${serverId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'call_peers' }, ({ eventType, new: row, old }) => {
+        const changed = row?.channel_id ? row : old
+        if (!voiceChannelIds.includes(changed?.channel_id) || !changed.user_id) return
+        eventVersion += 1
+        setVoicePeers((current) => {
+          const kept = current.filter((peer) => peer.channel_id !== changed.channel_id || peer.user_id !== changed.user_id)
+          return eventType === 'DELETE' ? kept : [...kept, { ...current.find((peer) => peer.channel_id === changed.channel_id && peer.user_id === changed.user_id), ...row }]
+        })
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'call_moderation' }, ({ eventType, new: row, old }) => {
+        const changed = row?.channel_id ? row : old
+        if (!voiceChannelIds.includes(changed?.channel_id) || !changed.user_id) return
+        moderationVersion += 1
+        setVoiceModeration((current) => ({ ...current, [`${changed.channel_id}:${changed.user_id}`]: eventType !== 'DELETE' }))
+      }).subscribe((status) => { if (status === 'SUBSCRIBED') { void loadVoicePeers(); void loadVoiceModeration() } })
+    const refresh = window.setInterval(() => { void loadVoicePeers(); void loadVoiceModeration() }, 5_000)
+    return () => { active = false; clearInterval(refresh); void supabase.removeChannel(realtime) }
+  }, [serverId, channels, notify])
+
+  const loadMessages = useCallback(async (id) => {
+    if (!supabase || !id) return
+    const version = ++messageLoadVersionRef.current
+    const { data, error } = await supabase.from('messages')
+      .select('id,channel_id,author_id,content,kind,attachment_path,attachment_name,attachment_kind,attachment_mime,attachment_size,created_at,edited_at,profiles:profiles!messages_author_id_fkey(*)')
+      .eq('channel_id', id).order('created_at', { ascending: false }).limit(50)
+    if (error) return notify(error.message)
+    const rows = (data || []).reverse()
+    const pollIds = rows.filter((item) => item.kind === 'poll').map((item) => item.id)
+    const [optionsResult, votesResult] = pollIds.length ? await Promise.all([
+      supabase.from('message_poll_options').select('id,message_id,label,position').in('message_id', pollIds).order('position'),
+      supabase.from('message_poll_votes').select('message_id,user_id,option_id').in('message_id', pollIds),
+    ]) : [{ data: [] }, { data: [] }]
+    if (optionsResult.error || votesResult.error) return notify(optionsResult.error?.message || votesResult.error?.message)
+    const enriched = await Promise.all(rows.map(async (item) => {
+      const pollOptions = (optionsResult.data || []).filter((option) => option.message_id === item.id)
+      const pollVotes = (votesResult.data || []).filter((vote) => vote.message_id === item.id)
+      if (!item.attachment_path) return { ...item, pollOptions, pollVotes }
+      const { data: signed, error: signError } = await supabase.storage.from('chat-attachments').createSignedUrl(item.attachment_path, 1800)
+      return { ...item, pollOptions, pollVotes, attachmentUrl: signError ? null : signed.signedUrl }
+    }))
+    if (version === messageLoadVersionRef.current) setMessages(enriched)
+  }, [notify])
+  useEffect(() => {
+    if (!supabase) { setMessages(demoMessages.filter((item) => item.channel_id === channelId)); return }
+    if (!channelId) return
+    setMessages([])
+    loadMessages(channelId)
+    const subscription = supabase.channel(`messages:${channelId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `channel_id=eq.${channelId}` }, ({ eventType, new: row }) => {
+        void loadMessages(channelId)
+        if (eventType !== 'INSERT' || row?.author_id === user?.id) return
+        const settings = readSettings()
+        const mentioned = row?.content?.includes(`@${profile?.username}`)
+        if (!allowsAlert(user?.id, row.channel_id, settings, mentioned)) return
+        if (settings.sounds !== false && settings.eventSounds?.[mentioned ? 'mention' : 'message'] !== false) playSettingsSound(settings.sound, settings.soundVolume)
+        if (document.hidden && settings.systemNotifications && window.Notification?.permission === 'granted') new Notification('Nova mensagem no POLCORD', { body: (row?.content || 'Nova mensagem').slice(0, 120) })
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'message_poll_options' }, () => loadMessages(channelId))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'message_poll_votes' }, () => loadMessages(channelId))
+      .subscribe()
+    const refreshLinks = window.setInterval(() => loadMessages(channelId), 20 * 60 * 1000)
+    return () => { window.clearInterval(refreshLinks); void supabase.removeChannel(subscription) }
+  }, [channelId, loadMessages, user?.id, profile?.username])
+  useEffect(() => {
+    if (!supabase || !serverId || !channels.length) return
+    const subscription = supabase.channel(`alerts:${serverId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, ({ new: row }) => {
+        if (row.author_id === user?.id || row.channel_id === channelId) return
+        const target = channels.find((item) => item.id === row.channel_id)
+        if (!target) return
+        const settings = readSettings()
+        const mentioned = row.content?.includes(`@${profile?.username}`)
+        if (!allowsAlert(user?.id, row.channel_id, settings, mentioned)) return
+        if (settings.inAppAlerts !== false) notify(`Nova mensagem em #${target.name}`)
+        if (settings.sounds !== false && settings.eventSounds?.[mentioned ? 'mention' : 'message'] !== false) playSettingsSound(settings.sound, settings.soundVolume)
+        if (document.hidden && settings.systemNotifications && window.Notification?.permission === 'granted') new Notification(`Mensagem em #${target.name}`, { body: (row.content || 'Nova mensagem').slice(0, 120) })
+      }).subscribe()
+    return () => { void supabase.removeChannel(subscription) }
+  }, [serverId, channels, channelId, user?.id, profile?.username, notify])
+  useEffect(() => { messageEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [messages.length, channelId])
+  useEffect(() => {
+    if (hasSupabase && serverId && channelId && !location.pathname.startsWith('/invite/')) {
+      history.replaceState(null, '', `/server/${serverId}/channel/${channelId}`)
+    }
+  }, [serverId, channelId])
+
+  const groups = useMemo(() => {
+    const sorted = [...channels].sort((a, b) => a.position - b.position)
+    const result = []
+    for (const type of ['text', 'voice']) {
+      const items = sorted.filter((item) => !item.category_id && item.type === type)
+      if (items.length) result.push({ id: type, name: type === 'text' ? 'Canais de texto' : 'Canais de voz', items })
+    }
+    for (const category of categories) {
+      const items = sorted.filter((item) => item.category_id === category.id)
+      result.push({ id: category.id, name: category.name, items })
+    }
+    return result
+  }, [channels, categories])
+  const filteredMessages = useMemo(() => search.trim()
+    ? messages.filter((item) => item.content.toLowerCase().includes(search.toLowerCase()))
+    : messages, [messages, search])
+  const voiceParticipants = useMemo(() => {
+    const grouped = {}
+    for (const peer of voicePeers) {
+      if (peer.user_id === user?.id && (!call.joined || call.channelId !== peer.channel_id)) continue
+      const participants = (grouped[peer.channel_id] ||= [])
+      participants.push(peer)
+    }
+    if (call.joined && call.channelId && user?.id) {
+      const current = grouped[call.channelId] ||= []
+      if (!current.some((peer) => peer.user_id === user.id)) current.push({ user_id: user.id, profiles: profile })
+    }
+    return grouped
+  }, [voicePeers, call.joined, call.channelId, user?.id, profile])
+
+  async function submitMessage(event) {
+    event?.preventDefault()
+    if (sendingMessage || (!draft.trim() && !selectedAttachment) || !channel || channel.type !== 'text' || !user || !requireBackend()) return
+    setSendingMessage(true)
+    let uploadedPath = null
+    let messageSaved = false
+    try {
+      const content = draft.trim() || (selectedAttachment?.kind === 'photo' ? 'Foto' : selectedAttachment?.file.name.slice(0, 255))
+      const row = { channel_id: channel.id, author_id: user.id, content }
+      if (selectedAttachment) {
+        const { file, kind } = selectedAttachment
+        const extension = file.name.split('.').pop()?.toLowerCase()
+        const allowed = kind === 'photo' ? photoExtensions : documentExtensions
+        if (!allowed.has(extension) || file.size < 1 || file.size > 10 * 1024 * 1024) {
+          notify('Escolha um arquivo válido de até 10 MB.'); return
+        }
+        uploadedPath = `${channel.id}/${user.id}/${crypto.randomUUID()}.${extension}`
+        const mime = attachmentMimeByExtension[extension]
+        const { error: uploadError } = await supabase.storage.from('chat-attachments').upload(uploadedPath, file, { contentType: mime, upsert: false })
+        if (uploadError) { notify(uploadError.message); return }
+        Object.assign(row, { attachment_path: uploadedPath, attachment_name: file.name.slice(0, 255), attachment_kind: kind, attachment_mime: mime, attachment_size: file.size })
+      }
+      const { error } = await supabase.from('messages').insert(row)
+      if (error) {
+        if (uploadedPath) await supabase.storage.from('chat-attachments').remove([uploadedPath])
+        notify(error.message); return
+      }
+      messageSaved = true
+      setDraft('')
+      setSelectedAttachment(null)
+      await loadMessages(channel.id)
+    } catch (error) {
+      if (uploadedPath && !messageSaved) await supabase.storage.from('chat-attachments').remove([uploadedPath])
+      notify(error.message || 'Não foi possível enviar a mensagem.')
+    }
+    finally { setSendingMessage(false) }
+  }
+  async function createPoll(event) {
+    event.preventDefault()
+    const question = pollQuestion.trim()
+    const options = pollOptions.map((option) => option.trim()).filter(Boolean)
+    if (creatingPoll || !question || options.length < 2 || !channel || channel.type !== 'text' || !user || !requireBackend()) return
+    setCreatingPoll(true)
+    try {
+      const { data: message, error } = await supabase.from('messages').insert({ channel_id: channel.id, author_id: user.id, content: question, kind: 'poll' }).select('id').single()
+      if (error) { notify(error.message); return }
+      const { error: optionsError } = await supabase.from('message_poll_options').insert(options.map((label, position) => ({ message_id: message.id, label, position })))
+      if (optionsError) {
+        await supabase.from('messages').delete().eq('id', message.id)
+        notify(optionsError.message); return
+      }
+      setPollOpen(false)
+      setPollQuestion('')
+      setPollOptions(['', ''])
+      await loadMessages(channel.id)
+    } catch (error) { notify(error.message || 'Não foi possível publicar a enquete.') }
+    finally { setCreatingPoll(false) }
+  }
+  async function votePoll(messageId, optionId, currentVote) {
+    if (votingPollId || !user || !requireBackend()) return
+    setVotingPollId(messageId)
+    try {
+      const result = currentVote === optionId
+        ? await supabase.from('message_poll_votes').delete().eq('message_id', messageId).eq('user_id', user.id)
+        : await supabase.from('message_poll_votes').upsert({ message_id: messageId, user_id: user.id, option_id: optionId }, { onConflict: 'message_id,user_id' })
+      if (result.error) notify(result.error.message)
+      else await loadMessages(channelId)
+    } catch (error) { notify(error.message || 'Não foi possível registrar o voto.') }
+    finally { setVotingPollId(null) }
+  }
+  function chooseAttachment(event, kind) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const extension = file.name.split('.').pop()?.toLowerCase()
+    if (!(kind === 'photo' ? photoExtensions : documentExtensions).has(extension) || file.size < 1 || file.size > 10 * 1024 * 1024) {
+      notify('Escolha uma foto ou documento válido de até 10 MB.'); return
+    }
+    setSelectedAttachment({ kind, file })
+  }
+  async function createServer(name) {
+    if (!requireBackend()) return
+    const { data, error } = await supabase.from('servers').insert({ name, owner_id: user.id }).select().single()
+    if (error) return notify(error.message)
+    await loadServers()
+    setServerId(data.id)
+    setDialog(null)
+  }
+  async function createChannel(name, type = 'text', categoryId = null) {
+    if (!requireBackend() || !serverId) return
+    const { data, error } = await supabase.from('channels').insert({ server_id: serverId, category_id: categoryId, name, type, position: channels.length }).select().single()
+    if (error) return notify(error.message)
+    await loadServer(serverId)
+    setChannelId(data.id)
+    setDialog(null)
+  }
+  async function createCategory(name) {
+    if (!requireBackend() || !serverId) return
+    const { error } = await supabase.from('categories').insert({ server_id: serverId, name, position: categories.length })
+    if (error) return notify(error.message)
+    await loadServer(serverId)
+    setDialog(null)
+  }
+  async function joinServer(code) {
+    if (!requireBackend()) return
+    const parsed = code.trim().split('/').pop()
+    const { data, error } = await supabase.rpc('join_server_by_code', { invite_code: parsed })
+    if (error) return notify(error.message)
+    await loadServers()
+    setServerId(data)
+    setDialog(null)
+    history.replaceState(null, '', '/')
+  }
+  async function createInvite() {
+    if (!requireBackend() || !serverId) return
+    const { data, error } = await supabase.from('server_invites').insert({ server_id: serverId, created_by: user.id }).select('code').single()
+    if (error) return notify(error.message)
+    const link = `${location.origin}/invite/${data.code}`
+    await navigator.clipboard.writeText(link)
+    notify('Link de convite copiado')
+  }
+  async function updateStatus(status, onlyIfOnline = false) {
+    if (!onlyIfOnline && !requireBackend()) return
+    if (!user?.id) return
+    if (supabase) {
+      let query = supabase.from('profiles').update({ status }).eq('id', user.id)
+      if (onlyIfOnline) query = query.eq('status', 'online')
+      const { data, error } = await query.select('id').maybeSingle()
+      if (error) return notify(error.message)
+      if (onlyIfOnline && !data) return
+    }
+    setProfile((current) => onlyIfOnline && current?.status !== 'online' ? current : { ...current, status })
+    setMembers((current) => current.map((member) => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, status } } : member))
+    setMessages((current) => current.map((message) => message.author_id === user.id ? { ...message, profiles: { ...message.profiles, status } } : message))
+    if (!onlyIfOnline) setProfileOpen(false)
+  }
+  useEffect(() => {
+    if (!user?.id || profile?.status !== 'online') return
+    let timeout
+    const resetIdleTimer = () => {
+      window.clearTimeout(timeout)
+      timeout = window.setTimeout(() => { void updateStatus('idle', true) }, 30 * 60 * 1000)
+    }
+    window.addEventListener('mousemove', resetIdleTimer, { passive: true })
+    resetIdleTimer()
+    return () => {
+      window.removeEventListener('mousemove', resetIdleTimer)
+      window.clearTimeout(timeout)
+    }
+  }, [user?.id, profile?.status])
+  async function saveRecado({ text, emoji, duration }) {
+    const custom_status = text.trim().slice(0, 128) || null
+    const custom_status_emoji = custom_status ? emoji.trim().slice(0, 16) || null : null
+    const hours = { hour: 1, four_hours: 4, day: 24 }[duration]
+    const custom_status_expires_at = custom_status && hours ? new Date(Date.now() + hours * 60 * 60 * 1000).toISOString() : null
+    const changes = { custom_status, custom_status_emoji, custom_status_expires_at }
+    if (supabase) {
+      const { error } = await supabase.from('profiles').update(changes).eq('id', user.id)
+      if (error) { notify(error.message); return false }
+    }
+    setProfile((current) => ({ ...current, ...changes }))
+    setMembers((current) => current.map((member) => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...changes } } : member))
+    setMessages((current) => current.map((message) => message.author_id === user.id ? { ...message, profiles: { ...message.profiles, ...changes } } : message))
+    setRecadoOpen(false)
+    notify(custom_status ? 'Recado salvo' : 'Recado removido')
+    return true
+  }
+  async function uploadProfileImage(file, kind) {
+    if (!file) return
+    if (!['image/png', 'image/jpeg', 'image/gif'].includes(file.type) || file.size > 10 * 1024 * 1024) return notify('Use JPEG, PNG ou GIF de até 10 MB.')
+    if (!requireBackend()) return
+    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/gif' ? 'gif' : 'jpg'
+    const path = `${user.id}/${kind === 'banner' ? 'banners/' : ''}${crypto.randomUUID()}.${extension}`
+    const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, { contentType: file.type })
+    if (uploadError) return notify(uploadError.message)
+    const { data } = supabase.storage.from('avatars').getPublicUrl(path)
+    const field = kind === 'banner' ? 'banner_url' : 'avatar_url'
+    const { error } = await supabase.from('profiles').update({ [field]: data.publicUrl }).eq('id', user.id)
+    if (error) return notify(error.message)
+    setProfile((current) => ({ ...current, [field]: data.publicUrl }))
+    setMembers((current) => current.map((member) => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, [field]: data.publicUrl } } : member))
+    if (kind === 'avatar') setMessages((current) => current.map((message) => message.author_id === user.id ? { ...message, profiles: { ...message.profiles, avatar_url: data.publicUrl } } : message))
+    profileEditorRef.current?.contentWindow?.postMessage(kind === 'banner' ? { type: 'polcord-profile-banner-update', bannerUrl: data.publicUrl } : { type: 'polcord-profile-avatar-update', avatarUrl: data.publicUrl }, location.origin)
+    notify(kind === 'banner' ? 'Banner atualizado' : 'Foto de perfil atualizada')
+  }
+  async function uploadAvatar(file) { return uploadProfileImage(file, 'avatar') }
+  async function uploadBanner(file) { return uploadProfileImage(file, 'banner') }
+  async function removeProfileImage(kind) {
+    if (!requireBackend() || !user?.id) return
+    const field = kind === 'banner' ? 'banner_url' : 'avatar_url'
+    const { error } = await supabase.from('profiles').update({ [field]: null }).eq('id', user.id)
+    if (error) return notify(error.message)
+    setProfile((current) => ({ ...current, [field]: null }))
+    setMembers((current) => current.map((member) => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, [field]: null } } : member))
+    if (kind === 'avatar') setMessages((current) => current.map((message) => message.author_id === user.id ? { ...message, profiles: { ...message.profiles, avatar_url: null } } : message))
+    profileEditorRef.current?.contentWindow?.postMessage(kind === 'banner' ? { type: 'polcord-profile-banner-update', bannerUrl: null } : { type: 'polcord-profile-avatar-update', avatarUrl: null }, location.origin)
+    notify(kind === 'banner' ? 'Banner removido' : 'Foto de perfil removida')
+  }
+  async function channelAction(action, selected) {
+    setContext(null)
+    if (action === 'read') { setUnread((current) => ({ ...current, [selected.id]: false })); return }
+    if (action === 'invite') return createInvite()
+    if (!canManage || !requireBackend()) return
+    if (action === 'duplicate') return createChannel(`${selected.name}-cópia`, selected.type, selected.category_id)
+    if (action === 'edit') return setDialog({ kind: 'edit-channel', value: selected.name, channel: selected })
+    if (action === 'delete') {
+      if (!window.confirm(`Excluir o canal ${selected.name}?`)) return
+      const { error } = await supabase.from('channels').delete().eq('id', selected.id)
+      if (error) return notify(error.message)
+      await loadServer(serverId)
+    }
+  }
+
+  async function activateAccount(account) {
+    if (!supabase || accountBusy || !account) return
+    if (account.id === user?.id) { setAccountMenuOpen(false); setAccountsModalOpen(false); setProfileOpen(false); return }
+    setAccountBusy(true)
+    setProfile(null); setServers([]); setCategories([]); setChannels([]); setMembers([]); setMessages([])
+    const { data, error } = await supabase.auth.setSession({ access_token: account.accessToken, refresh_token: account.refreshToken })
+    setAccountBusy(false)
+    if (error || !data.session) { setKnownAccounts(forgetAccount(account.id)); return notify('Esta sessão expirou. Entre novamente nessa conta.') }
+    setAccountMenuOpen(false); setAccountsModalOpen(false); setProfileOpen(false); setAccountOptionsId(null)
+  }
+
+  async function addAccountSession(nextSession) {
+    setKnownAccounts(rememberAccount(nextSession))
+    setProfile(null); setServers([]); setCategories([]); setChannels([]); setMembers([]); setMessages([])
+    const { error } = await supabase.auth.setSession({ access_token: nextSession.access_token, refresh_token: nextSession.refresh_token })
+    if (error) return notify(error.message)
+    setAddingAccount(false); setAccountsModalOpen(false); setProfileOpen(false); setAccountMenuOpen(false)
+  }
+
+  async function removeAccount(account) {
+    if (!supabase) return notify('Prévia sem conta conectada')
+    if (!account || accountBusy) return
+    setAccountBusy(true)
+    if (account.id !== user?.id) {
+      const { error: sessionError } = await accountAuth.auth.setSession({ access_token: account.accessToken, refresh_token: account.refreshToken })
+      if (!sessionError) await accountAuth.auth.signOut({ scope: 'local' })
+    } else {
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
+      if (error) { setAccountBusy(false); return notify(error.message) }
+      setProfile(null); setServers([]); setCategories([]); setChannels([]); setMembers([]); setMessages([])
+    }
+    const remaining = forgetAccount(account.id)
+    setKnownAccounts(remaining)
+    setAccountBusy(false); setAccountOptionsId(null); setAccountMenuOpen(false); setProfileOpen(false)
+    if (account.id === user?.id && remaining.length) void activateAccount(remaining[0])
+    if (!remaining.length) setAccountsModalOpen(false)
+  }
+
+  if (!authReady) return <div className="loading-page">Carregando POLCORD...</div>
+  if (hasSupabase && (!session || addingAccount)) return <><AuthScreen onNotice={notify} onAuthenticated={addAccountSession} onCancel={session && addingAccount ? () => setAddingAccount(false) : null} switchingAccount={addingAccount} />{notice && <div className="toast">{notice}</div>}</>
+  const currentRecado = activeRecado(profile, recadoNow)
+  const accountList = [...knownAccounts].sort((a, b) => Number(b.id === user?.id) - Number(a.id === user?.id))
+
+  return <div className="pc-shell" onClick={() => { if (context) setContext(null); if (callModerationMenu) setCallModerationMenu(null); if (serverMenu) setServerMenu(false); if (attachmentMenuOpen) setAttachmentMenuOpen(false); if (memberPreview) setMemberPreview(null); if (profileOpen) { setProfileOpen(false); setStatusMenuOpen(false) } }}>
+    <header className="pc-topline"><span className="pc-top-mark">P</span><strong>{server?.name || 'POLCORD'}</strong><span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
+    <div className="app pc-app">
+      <nav className="rail pc-rail" aria-label="Servidores">
+        <div className="rail-list">
+          <button type="button" className="rail-item pc-server pc-polcord-home" title="POLCORD" aria-label="POLCORD">
+            <span className="pc-server-tile" aria-hidden="true"><img src="/polcord-home-minimalista.png" alt="" /></span>
+          </button>
+          <span className="pc-polcord-divider" role="separator" aria-orientation="horizontal" />
+          {servers.map((item) => <button key={item.id} className={`rail-item pc-server ${serverId === item.id ? 'active' : ''}`} title={item.name} onClick={() => setServerId(item.id)}>
+            <span className="pc-server-tile" style={{ background: item.icon_color || '#5865f2' }}>{item.icon_url ? <img src={item.icon_url} alt="" /> : initials(item.name)}</span>
+          </button>)}
+        </div>
+        <button className="pc-rail-action" aria-label="Criar servidor" title="Criar servidor" onClick={() => setDialog({ kind: 'server' })}><Plus size={22} /></button>
+        <button className="pc-rail-action" aria-label="Entrar por convite" title="Entrar por convite" onClick={() => setDialog({ kind: 'join' })}><Link size={20} /></button>
+        <button className="pc-rail-action" aria-label="Explorar" title="Explorar" onClick={() => notify('Explorar servidores estará disponível após a publicação.')}><Sparkles size={20} /></button>
+      </nav>
+
+      {mobileNav && <div className="pc-mobile-scrim" onClick={() => setMobileNav(false)} />}
+      <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''}`} onClick={(event) => event.stopPropagation()}>
+        <div className="pc-server-heading"><div className="pc-server-name-row"><span>{server?.name || 'Seus servidores'}</span><button type="button" className="pc-server-menu-toggle" aria-label="Opções do servidor" aria-haspopup="menu" aria-expanded={serverMenu} onClick={(event) => { event.stopPropagation(); setServerMenu(!serverMenu) }}><ChevronDown size={24} /></button></div>
+          {serverMenu && <div className="pc-server-menu" role="menu" onClick={(event) => event.stopPropagation()}>
+            <button role="menuitem" onClick={() => { setServerMenu(false); createInvite() }}><Link size={16} /> Convidar para o servidor</button>
+            <button role="menuitem" onClick={() => { setServerMenu(false); notify('Ajustes do servidor estarão disponíveis em breve.') }}><Settings size={16} /> Ajustes do servidor</button>
+            <button role="menuitem" onClick={() => { setServerMenu(false); setDialog({ kind: 'channel' }) }}><Plus size={16} /> Criar Canal</button>
+            <button role="menuitem" onClick={() => { setServerMenu(false); setDialog({ kind: 'category' }) }}><Plus size={16} /> Criar Categoria</button>
+            <button role="menuitem" onClick={() => { setServerMenu(false); notify('Eventos estarão disponíveis em breve.') }}><Plus size={16} /> Criar Evento</button>
+            <hr />
+            <button role="menuitem" onClick={() => { setServerMenu(false); notify('Ajustes de notificações estarão disponíveis em breve.') }}><Bell size={16} /> Ajustes de notificações</button>
+            <button role="menuitem" onClick={() => { setServerMenu(false); notify('Ajustes de privacidade estarão disponíveis em breve.') }}><LockKeyhole size={16} /> Ajustes de Privacidade</button>
+            <button role="menuitemcheckbox" aria-checked={hideMutedChannels} onClick={() => setHideMutedChannels(!hideMutedChannels)}><BellOff size={16} /> Ocultar canais silenciados <span className="pc-menu-check">{hideMutedChannels ? '✓' : ''}</span></button>
+          </div>}
+        </div>
+        <div className="pc-channel-scroll">
+          <button className="pc-event-link" onClick={() => notify('Eventos estará disponível em uma próxima etapa.')}><CalendarDays size={24} strokeWidth={2} /> Eventos</button>
+          {groups.map((group) => <section key={group.id} className="pc-channel-group">
+            <div className="pc-group-heading"><span>{group.name}</span><button title={`Criar canal em ${group.name}`} onClick={() => setDialog({ kind: 'channel', categoryId: group.id === 'text' || group.id === 'voice' ? null : group.id, type: group.id === 'voice' ? 'voice' : 'text' })}><Plus size={16} /></button></div>
+            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} onClick={() => { setChannelId(item.id); setMobileNav(false); if (item.type === 'voice' && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
+              onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setContext({ x: Math.min(event.clientX, innerWidth - 235), y: Math.min(event.clientY, innerHeight - 390), channel: item }) }}>
+              {item.is_private ? <LockKeyhole size={17} /> : item.type === 'voice' ? <Volume2 size={18} /> : <Hash size={18} />}
+              <span>{item.name}</span>{mutedChannels.includes(item.id) && <BellOff size={13} className="pc-channel-end" />}
+            </button>{item.type === 'voice' && voiceParticipants[item.id]?.length > 0 && <div className="pc-voice-participants">{voiceParticipants[item.id].map((peer) => {
+              const isMe = peer.user_id === user?.id
+              const participant = isMe ? profile : peer.profiles || members.find((member) => member.user_id === peer.user_id)?.profiles
+              const inMyCall = item.id === call.channelId
+              const isModerated = !!voiceModeration[`${item.id}:${peer.user_id}`] || (inMyCall && (isMe ? call.serverMuted : call.remoteServerMuted[peer.user_id]))
+              const micMuted = inMyCall && isMe ? call.muted || call.serverMuted : peer.mic_muted || isModerated || (inMyCall && call.remoteMuted[peer.user_id])
+              const headsetMuted = inMyCall && isMe ? call.deafened : peer.deafened
+              const sharingScreen = inMyCall && isMe ? !!call.screenStream : peer.sharing_screen
+              return <div className="pc-voice-participant" key={peer.user_id} title={canModerateVoiceUser(peer.user_id) && inMyCall ? 'Clique com o botão direito para moderar' : displayName(participant)} onContextMenu={(event) => openCallModerationMenu(event, peer.user_id, item.id)}><Avatar profile={participant} size={22} /><span className="pc-voice-name">{displayName(participant)}</span><span className="pc-voice-statuses">{micMuted && <MicOff size={14} className={isModerated ? 'moderated' : ''} aria-label="Microfone desativado" />}{headsetMuted && <HeadphoneOff size={14} aria-label="Áudio desativado" />}{sharingScreen && <span className="pc-voice-live">Ao vivo</span>}</span></div>
+            })}</div>}</div>)}
+          </section>)}
+        </div>
+        {call.joined && <div className="voicebar pc-voicebar"><div className="voicebar-row"><div className="voicebar-info"><b className={`voicebar-status pc-signal-status ${call.quality}`}><SignalBars quality={call.quality} />Voz conectada</b><span>{channels.find((item) => item.id === call.channelId)?.name}</span></div><button className="pc-icon danger" title="Encerrar chamada" aria-label="Encerrar chamada" onClick={() => void call.leave()}><span className="pc-hangup-icon pc-hangup-icon-small" aria-hidden="true" /></button></div><div className="voicebar-controls"><button className={`ctl pc-voicebar-icon ${call.screenStream ? 'on' : ''}`} type="button" title={call.screenStream ? 'Parar compartilhamento de tela' : 'Compartilhar tela'} aria-label={call.screenStream ? 'Parar compartilhamento de tela' : 'Compartilhar tela'} aria-pressed={!!call.screenStream} onClick={call.toggleScreen}>{call.screenStream ? <TvMinimalPlay size={20} /> : <TvMinimal size={20} />}</button><button className={`ctl pc-voicebar-icon ${call.cameraStream ? 'on' : ''}`} type="button" title={call.cameraStream ? 'Desligar câmera' : 'Ligar câmera'} aria-label={call.cameraStream ? 'Desligar câmera' : 'Ligar câmera'} aria-pressed={!!call.cameraStream} onClick={call.toggleCamera}>{call.cameraStream ? <Video size={20} /> : <VideoOff size={20} />}</button><button className={`ctl pc-voicebar-icon ${soundboardOpen ? 'selected' : ''}`} type="button" title={soundboardVolume === 0 ? 'Sons desativados' : 'Sons do servidor'} aria-label={soundboardVolume === 0 ? 'Sons desativados' : 'Sons do servidor'} aria-expanded={soundboardOpen} onClick={(event) => { event.stopPropagation(); setSoundboardOpen((open) => !open) }}>{soundboardVolume === 0 ? <AudioLinesOffIcon size={20} /> : <AudioLines size={20} />}</button></div></div>}
+        <div className="userpanel pc-userpanel"><button className="userpanel-me" onClick={(event) => { event.stopPropagation(); setProfileOpen(!profileOpen) }}><Avatar profile={profile} size={36} freezeGif /><span className="userpanel-names"><b>{displayName(profile)}</b><small>{activeRecado(profile, recadoNow) ? `${profile?.custom_status_emoji || ''} ${activeRecado(profile, recadoNow)}`.trim() : profile?.status === 'idle' ? 'Ausente' : profile?.status === 'dnd' ? 'Não perturbe' : profile?.status === 'invisible' ? 'Invisível' : 'Disponível'}</small></span></button><button className={`pc-icon ${call.muted || call.serverMuted ? 'pc-control-off' : ''}`} title={call.serverMuted ? 'Microfone silenciado pela moderação' : call.muted ? 'Ativar microfone' : 'Desativar microfone'} aria-pressed={call.muted || call.serverMuted} disabled={call.serverMuted} onClick={call.toggleMute}>{call.muted || call.serverMuted ? <MicOff size={18} /> : <Mic size={18} />}</button><button className={`pc-icon ${call.deafened ? 'pc-control-off' : ''}`} title={call.deafened ? 'Ativar áudio' : 'Desativar áudio'} aria-pressed={call.deafened} onClick={call.toggleDeafen}>{call.deafened ? <HeadphoneOff size={18} /> : <Headphones size={18} />}</button><button className="pc-icon" title="Configurações" onClick={() => setDialog({ kind: 'settings' })}><Settings size={18} /></button></div>
+      </aside>
+
+      <main className="main pc-main">
+        {channel?.type === 'voice' ? <div className="pc-voice-page">
+          <div className="pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Volume2 size={20} /><b>{channel.name}</b></div>
+          <div className="pc-voice-content">
+            {call.joined && call.channelId === channel.id ? <><div className={`pc-call-card ${call.speaking.local ? 'speaking' : ''}`}><Avatar profile={profile} size={74} /><span className="pc-call-name">{displayName(profile)}</span>{(call.muted || call.serverMuted) && <div className={`pc-call-muted ${call.serverMuted ? 'moderated' : ''}`} title={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}{(call.screenStream || call.cameraStream) && <video ref={(el) => { const stream = call.screenStream || call.cameraStream; if (el && el.srcObject !== stream) el.srcObject = stream }} autoPlay muted playsInline />}</div>
+            {call.remote.map((peer) => <div className={`pc-call-card ${call.speaking[peer.id] ? 'speaking' : ''}`} key={peer.id} onContextMenu={(event) => openCallModerationMenu(event, peer.id, channel.id)}>
+              <Avatar profile={members.find((item) => item.user_id === peer.id)?.profiles} size={74} />
+              <span className="pc-call-name">{displayName(members.find((item) => item.user_id === peer.id)?.profiles)}</span>
+              {(call.remoteMuted[peer.id] || call.remoteServerMuted[peer.id]) && <div className={`pc-call-muted ${call.remoteServerMuted[peer.id] ? 'moderated' : ''}`} title={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}
+              <audio ref={(el) => { if (!el) return; if (peer.stream && el.srcObject !== peer.stream) el.srcObject = peer.stream; const sink = readSettings().speakerId || ''; if (el.setSinkId && el.dataset.sinkId !== sink) { el.dataset.sinkId = sink; void el.setSinkId(sink).catch(() => {}) } }} autoPlay muted={call.deafened} data-settings-version={settingsVersion} />
+              {!!peer.stream?.getVideoTracks().length && <video ref={(el) => { if (el && el.srcObject !== peer.stream) el.srcObject = peer.stream }} autoPlay muted playsInline />}
+            </div>)}</> : <div className="pc-voice-empty"><Volume2 size={30} /><h2>{call.connecting ? 'Conectando à chamada...' : 'Entre na chamada de voz'}</h2><p>{channel.name}</p><button className="primary-button" disabled={call.connecting} onClick={() => void call.join(channel.id)}>{call.connecting ? 'Aguarde...' : 'Entrar na chamada'}</button></div>}
+          </div>
+          {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><button className={call.muted || call.serverMuted ? 'is-off' : ''} disabled={call.serverMuted} onClick={call.toggleMute} title={call.serverMuted ? 'Microfone silenciado pela moderação' : call.muted ? 'Ativar microfone' : 'Desativar microfone'} aria-label={call.serverMuted ? 'Microfone silenciado pela moderação' : call.muted ? 'Ativar microfone' : 'Desativar microfone'} aria-pressed={call.muted || call.serverMuted}>{call.muted || call.serverMuted ? <MicOff /> : <Mic />}</button><button className={call.deafened ? 'is-off' : ''} onClick={call.toggleDeafen} title={call.deafened ? 'Ativar áudio' : 'Desativar áudio'} aria-label={call.deafened ? 'Ativar áudio' : 'Desativar áudio'} aria-pressed={call.deafened}>{call.deafened ? <HeadphoneOff /> : <Headphones />}</button><button className={call.cameraStream ? 'is-active' : ''} onClick={call.toggleCamera} title={call.cameraStream ? 'Desligar câmera' : 'Ligar câmera'} aria-label={call.cameraStream ? 'Desligar câmera' : 'Ligar câmera'} aria-pressed={!!call.cameraStream}><Video /></button><button className={call.screenStream ? 'is-active' : ''} onClick={call.toggleScreen} title={call.screenStream ? 'Parar transmissão' : 'Transmitir tela'} aria-label={call.screenStream ? 'Parar transmissão' : 'Transmitir tela'} aria-pressed={!!call.screenStream}><MonitorUp /></button><button className="danger" onClick={() => void call.leave()} title="Encerrar chamada" aria-label="Encerrar chamada"><span className="pc-hangup-icon" aria-hidden="true" /></button></div>}
+        </div>
+          : <div className="chat pc-chat"><div className="chat-head pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Hash size={21} /><b className="chat-title">{channel?.name || 'Selecione um canal'}</b><span className="chat-topic">{server?.name}</span><div className="pc-head-spacer" /><button className="pc-icon" title="Notificações" onClick={() => notify('Configurações de notificação disponíveis por canal.')}><Bell size={19} /></button><button className="pc-icon" title="Membros" onClick={() => setShowMembers(!showMembers)}><Users size={19} /></button><div className="pc-search"><Search size={16} /><input placeholder={`Buscar em ${server?.name || 'POLCORD'}`} value={search} onChange={(event) => setSearch(event.target.value)} /></div></div>
+            <div className="messages pc-messages"><div className="pc-chat-intro"><div className="pc-intro-symbol"><Hash size={27} /></div><h1>Bem-vindo a #{channel?.name || 'geral'}!</h1><p>Este é o começo deste canal.</p></div>{filteredMessages.map((item) => {
+              const votes = item.pollVotes || []
+              const ownVote = votes.find((vote) => vote.user_id === user?.id)?.option_id
+              const defaultContent = item.attachment_kind === 'photo' ? 'Foto' : item.attachment_name
+              return <article key={item.id} className="msg pc-message"><Avatar profile={item.profiles} size={38} showPresence={false} /><div><div className="pc-message-meta"><button onClick={() => notify(displayName(item.profiles))}>{displayName(item.profiles)}</button><time>{formatTime(item.created_at)}</time></div>
+                {item.kind === 'poll' ? <div className="pc-poll"><strong>{item.content}</strong><div className="pc-poll-options">{(item.pollOptions || []).map((option) => { const count = votes.filter((vote) => vote.option_id === option.id).length; const percent = votes.length ? Math.round(count / votes.length * 100) : 0; return <button key={option.id} type="button" className={ownVote === option.id ? 'selected' : ''} aria-pressed={ownVote === option.id} disabled={votingPollId === item.id} onClick={() => votePoll(item.id, option.id, ownVote)}><span className="pc-poll-option-fill" style={{ width: `${percent}%` }} /><span className="pc-poll-option-label">{option.label}</span><span className="pc-poll-option-count">{percent}%</span></button> })}</div><small>{votes.length} {votes.length === 1 ? 'voto' : 'votos'} · Escolha uma opção para votar</small></div> : <>
+                  {item.attachment_kind === 'photo' && item.attachmentUrl && <a className="pc-message-photo" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><img src={item.attachmentUrl} alt={item.attachment_name || 'Foto enviada'} loading="lazy" /></a>}
+                  {item.attachment_kind === 'document' && item.attachmentUrl && <a className="pc-message-document" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><FileText size={23} /><span>{item.attachment_name}</span><small>{item.attachment_size ? `${Math.max(1, Math.round(item.attachment_size / 1024))} KB` : ''}</small></a>}
+                  {item.attachment_path && !item.attachmentUrl && <p>Não foi possível abrir este arquivo.</p>}
+                  {(!item.attachment_path || item.content !== defaultContent) && <p>{item.content}</p>}
+                </>}</div>{item.author_id === user?.id && <button className="pc-message-delete" title="Excluir mensagem" onClick={async () => { if (!requireBackend()) return; const { error } = await supabase.from('messages').delete().eq('id', item.id); if (error) notify(error.message); else { if (item.attachment_path) await supabase.storage.from('chat-attachments').remove([item.attachment_path]); loadMessages(channelId) } }}><Trash2 size={15} /></button>}</article>
+            })}<div ref={messageEndRef} /></div>
+            <form className="pc-composer" onSubmit={submitMessage} onClick={(event) => event.stopPropagation()}>
+              {selectedAttachment && <div className="pc-attachment-chip"><span>{selectedAttachment.kind === 'photo' ? <ImageIcon size={16} /> : <FileText size={16} />}{selectedAttachment.file.name}</span><button type="button" aria-label="Remover anexo" onClick={() => setSelectedAttachment(null)}><X size={15} /></button></div>}
+              <div className="pc-attachment-anchor"><button type="button" title="Anexos" aria-label="Anexos" aria-haspopup="menu" aria-expanded={attachmentMenuOpen} onClick={() => setAttachmentMenuOpen((open) => !open)}><Plus size={20} /></button>
+                {attachmentMenuOpen && <div className="pc-attachment-menu" role="menu" aria-label="Anexos"><button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); photoInputRef.current?.click() }}><ImageIcon size={18} /> Foto</button><button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); setPollOpen(true) }}><ListChecks size={18} /> Enquete</button><button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); documentInputRef.current?.click() }}><FileText size={18} /> Documentos</button></div>}
+                <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(event) => chooseAttachment(event, 'photo')} />
+                <input ref={documentInputRef} type="file" accept=".pdf,.doc,.docx,.txt,.odt,.rtf" hidden onChange={(event) => chooseAttachment(event, 'document')} />
+              </div>
+              <textarea value={draft} maxLength={4000} spellCheck={readSettings().spellcheck} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitMessage() } }} placeholder={`Conversar em # ${channel?.name || 'canal'}`} rows={1} /><button type="button" title="Emojis" onClick={() => setDraft((value) => `${value} 😊`)}><Smile size={19} /></button><button type="submit" title="Enviar" disabled={sendingMessage || (!draft.trim() && !selectedAttachment)}><Send size={18} /></button>
+            </form>
+          </div>}
+      </main>
+
+      {showMembers && <aside className="members pc-members"><h3>MEMBROS — {members.length}</h3>{members.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.userId === item.user_id} onClick={(event) => { event.stopPropagation(); if (memberPreview?.userId === item.user_id) { setMemberPreview(null); return } const rect = event.currentTarget.getBoundingClientRect(); setMemberPreview({ userId: item.user_id, left: Math.max(12, rect.left - 310), top: Math.max(12, Math.min(rect.top, innerHeight - 330)) }); setProfileOpen(false); setStatusMenuOpen(false) }}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
+    </div>
+
+    {showMembers && previewMember && <section className="pc-member-preview" style={{ left: memberPreview.left, top: memberPreview.top }} aria-label={`Perfil de ${displayName(previewMember.profiles)}`} onClick={(event) => event.stopPropagation()}>
+      <div className="pc-member-preview-banner" style={previewMember.profiles?.banner_url ? { backgroundImage: `url("${previewMember.profiles.banner_url}")` } : undefined}><button type="button" aria-label="Fechar prévia do perfil" onClick={() => setMemberPreview(null)}><X size={17} /></button></div>
+      <div className="pc-member-preview-body"><Avatar profile={previewMember.profiles} size={66} /><h2>{displayName(previewMember.profiles)}</h2><p className="pc-member-preview-username">@{previewMember.profiles?.username || 'usuario'}</p>
+        {activeRecado(previewMember.profiles, recadoNow) && <p className="pc-member-preview-recado">{previewMember.profiles?.custom_status_emoji} {activeRecado(previewMember.profiles, recadoNow)}</p>}
+        {activeActivity(previewMember.profiles, recadoNow) && <div className="pc-member-preview-detail"><span>ATIVIDADE</span><ActivityCard activity={activeActivity(previewMember.profiles, recadoNow)} compact /></div>}
+        {/^[A-Za-z0-9_-]{11}$/.test(previewMember.profiles?.music_video_id || '') && <div className="pc-member-preview-detail pc-profile-music"><span>MÚSICA</span><ProfileMusicPlayer key={`${previewMember.user_id}:${previewMember.profiles.music_video_id}`} music={{ videoId: previewMember.profiles.music_video_id, title: previewMember.profiles.music_title, channel: previewMember.profiles.music_channel, clipSeconds: previewMember.profiles.music_clip_seconds, startSeconds: previewMember.profiles.music_start_seconds, durationSeconds: previewMember.profiles.music_duration_seconds }} ownerName={displayName(previewMember.profiles)} /></div>}
+        <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><strong>{previewMember.role === 'owner' ? 'Dono do servidor' : previewMember.role === 'admin' ? 'Administrador' : 'Membro'}</strong></div>
+        {previewMember.profiles?.created_at && <div className="pc-member-preview-detail"><span>MEMBRO DESDE</span><strong>{new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(previewMember.profiles.created_at))}</strong></div>}
+      </div>
+    </section>}
+
+    {profileOpen && <div className="pc-profile-pop" style={{ '--profile-pop-bg': profileAppearance.theme, '--profile-pop-banner': profileAppearance.banner }} onClick={(event) => event.stopPropagation()}>
+      <div className="pc-profile-banner" style={profile?.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined} />
+      <div className="pc-profile-body"><div className="pc-profile-avatar-row"><Avatar profile={profile} size={72} showPresence={false} />{recadoEnabled ? <button type="button" className={`pc-profile-recado ${currentRecado || profileAppearance.thought ? 'has-recado' : ''}`} onClick={() => setRecadoOpen(true)}>{currentRecado ? profile?.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{profile.custom_status_emoji}</span> : profileAppearance.thought ? null : <span className="pc-recado-plus"><Plus size={12} /></span>}<span className="pc-recado-text">{currentRecado || profileAppearance.thought || 'Adicionar recado'}</span></button> : profileAppearance.thought && <div className="pc-profile-recado has-recado"><span className="pc-recado-text">{profileAppearance.thought}</span></div>}</div><div className="pc-profile-name-row"><h2 style={{ fontWeight: profileAppearance.style === 'normal' ? 500 : 800, fontStyle: profileAppearance.style === 'italic' ? 'italic' : 'normal', letterSpacing: profileAppearance.style === 'spaced' ? '2px' : undefined }}>{displayName(profile)}</h2></div><p className="pc-profile-username"><span>{profile?.username || ''}</span>{profileAppearance.pronouns && <span className="pc-profile-pronouns"><span className="pc-profile-separator">•</span>{profileAppearance.pronouns}</span>}{profileAppearance.region && <button type="button" className="pc-profile-tag" aria-label={`Editar tag ${profileAppearance.region}`} onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><Gem size={14} aria-hidden="true" /><span>{profileAppearance.region}</span></button>}</p>
+        {profileAppearance.bio && <div className="pc-profile-detail"><strong>Bio</strong><p>{profileAppearance.bio}</p></div>}
+        {activeActivity(profile, recadoNow) && <div className="pc-profile-detail"><strong>Atividade</strong><ActivityCard activity={activeActivity(profile, recadoNow)} /></div>}
+        {profileAppearance.music && <div className="pc-profile-detail pc-profile-music"><strong>Música</strong><ProfileMusicPlayer key={profileAppearance.music.videoId} music={profileAppearance.music} ownerName={displayName(profile)} /></div>}
+        {profileAppearance.activity.length > 0 && <div className="pc-profile-detail"><strong>Atividades</strong>{profileAppearance.activity.map((item, index) => <p key={`${item.name}-${index}`}>{item.name}{item.date && <small> · {item.date}</small>}</p>)}</div>}
+        <div className="pc-profile-actions">
+          <button onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><span className="pc-profile-action-icon"><Settings size={16} /></span>Editar perfil</button>
+          <button type="button" className="pc-status-action-button" aria-haspopup="menu" aria-expanded={statusMenuOpen} onClick={() => setStatusMenuOpen((open) => !open)}><span className="pc-profile-action-icon" aria-hidden="true"><span className={`pc-dot ${profile?.status || 'online'}`} /></span>{statusLabels[profile?.status] || 'Disponível'}<ChevronRight size={16} /></button>
+          {statusMenuOpen && <div className="pc-status-menu" role="menu" aria-label="Status">
+            {[['online', 'Disponível'], ['idle', 'Ausente'], ['dnd', 'Não Perturbe'], ['invisible', 'Invisível']].filter(([status]) => status !== (profile?.status || 'online')).map(([status, title]) => <button key={status} type="button" role="menuitem" onClick={() => { setStatusMenuOpen(false); updateStatus(status) }}>
+              <span className="pc-status-icon-slot" aria-hidden="true">{status === 'idle' ? <svg className="pc-status-icon idle" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></svg> : status === 'dnd' ? <span className="pc-status-icon dnd"><span /></span> : <span className={`pc-dot ${status}`} />}</span>
+              {title}</button>)}
+          </div>}
+          <button type="button" ref={accountTrigger} aria-controls="account-switch-menu" aria-expanded={accountMenuOpen} onClick={() => { setAccountMenuOpen((open) => !open); setStatusMenuOpen(false) }}><span className="pc-profile-action-icon" aria-hidden="true"><ArrowLeftRight size={16} /></span>Mudar de conta<ChevronRight className="pc-account-chevron" size={16} /></button>
+
+        </div>
+        <div className="pc-profile-account-actions"><button type="button" className="pc-logout" onClick={() => removeAccount(accountList.find((account) => account.id === user?.id))}><LogOut size={16} /> Sair da conta</button></div>
+      </div>
+    </div>}
+          {profileOpen && accountMenuOpen && <div ref={accountFlyout} id="account-switch-menu" className="pc-profile-actions pc-account-switch-menu" onClick={(event) => event.stopPropagation()}>
+            {accountList.map((account) => <button type="button" key={account.id} disabled={accountBusy} onClick={() => activateAccount(account)}><Avatar profile={{ display_name: account.name, avatar_url: account.avatarUrl }} size={25} showPresence={false} freezeGif /><span>{account.name}</span>{account.id === user?.id && <span className="pc-account-check">✓</span>}</button>)}
+            <button type="button" className="pc-account-manage-link" onClick={() => { setAccountsModalOpen(true); setAccountMenuOpen(false); setProfileOpen(false) }}>Gerenciar contas</button>
+          </div>}
+    {accountsModalOpen && <div className="pc-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setAccountsModalOpen(false); setAccountOptionsId(null) } }} onClick={(event) => event.stopPropagation()}><section className="pc-modal pc-accounts-modal" role="dialog" aria-modal="true" aria-labelledby="pc-accounts-title"><div className="pc-modal-head"><h2 id="pc-accounts-title">Gerenciar contas</h2><button type="button" aria-label="Fechar" onClick={() => { setAccountsModalOpen(false); setAccountOptionsId(null) }}><X size={20} /></button></div><p>Troque de contas, entre ou saia.</p><div className="pc-accounts-list">{accountList.map((account) => <div className="pc-account-row" key={account.id}><button type="button" className="pc-account-identity" disabled={accountBusy} onClick={() => activateAccount(account)}><Avatar profile={{ display_name: account.name, avatar_url: account.avatarUrl }} size={40} showPresence={false} freezeGif /><span><strong>{account.name}</strong><small>{account.id === user?.id ? 'Conta ativa' : 'Trocar para esta conta'}</small></span></button><button type="button" className="pc-account-options-trigger" aria-label={`Opções de ${account.name}`} aria-expanded={accountOptionsId === account.id} onClick={() => setAccountOptionsId((id) => id === account.id ? null : account.id)}><MoreHorizontal size={22} /></button>{accountOptionsId === account.id && <div className="pc-account-options"><button type="button" disabled={accountBusy} onClick={() => removeAccount(account)}>Sair</button></div>}</div>)}</div><button type="button" className="pc-add-account" onClick={() => { setAccountsModalOpen(false); setAddingAccount(true) }}>Adicionar uma conta</button></section></div>}
+    {recadoOpen && <RecadoDialog profile={profile} now={recadoNow} onClose={() => setRecadoOpen(false)} onSave={saveRecado} />}
+    {pollOpen && <div className="pc-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPollOpen(false) }} onClick={(event) => event.stopPropagation()}><form className="pc-modal pc-poll-modal" onSubmit={createPoll}><div className="pc-modal-head"><h2>Criar enquete</h2><button type="button" aria-label="Fechar" onClick={() => setPollOpen(false)}><X size={19} /></button></div><p>Publique uma pergunta para os membros votarem.</p><label>Pergunta<input autoFocus required maxLength={180} value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} placeholder="Qual é a sua pergunta?" /></label>{pollOptions.map((option, index) => <label key={index}>Opção {index + 1}<input required maxLength={100} value={option} onChange={(event) => setPollOptions((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} placeholder={`Resposta ${index + 1}`} /></label>)}{pollOptions.length < 5 && <button type="button" className="pc-poll-add" onClick={() => setPollOptions((current) => [...current, ''])}><Plus size={16} /> Adicionar opção</button>}<footer><button type="button" onClick={() => setPollOpen(false)}>Cancelar</button><button type="submit" className="primary-button" disabled={creatingPoll}>{creatingPoll ? 'Publicando...' : 'Publicar enquete'}</button></footer></form></div>}
+    {callModerationMenu && <div className="pc-context pc-call-moderation-menu" style={{ left: callModerationMenu.x, top: callModerationMenu.y }} onClick={(event) => event.stopPropagation()}>
+      <button onClick={async () => {
+        const { targetId, targetChannel } = callModerationMenu
+        const shouldMute = !call.remoteServerMuted[targetId]
+        setCallModerationMenu(null)
+        if (await call.moderateMute(targetId, targetChannel, shouldMute)) notify(shouldMute ? 'Usuário silenciado na chamada' : 'Microfone liberado na chamada')
+      }}>{call.remoteServerMuted[callModerationMenu.targetId] ? 'Permitir falar na chamada' : 'Silenciar na chamada'}</button>
+    </div>}
+    {context && <div className="pc-context" style={{ left: Math.max(4, context.x), top: Math.max(4, context.y), maxHeight: `calc(100dvh - ${Math.max(4, context.y) + 4}px)`, overflowY: 'auto' }} onClick={(event) => event.stopPropagation()}>
+      <button onClick={() => channelAction('read', context.channel)}>Marcar como lida</button>
+      <button onClick={() => channelAction('invite', context.channel)}>Convite para o canal</button><hr />
+      {mutedChannels.includes(context.channel.id)
+        ? <button onClick={() => changeMute(context.channel.id, null)}>Reativar canal</button>
+        : <button aria-expanded={!!context.mute} onClick={() => setContext({ ...context, alerts: false, mute: !context.mute })}>Silenciar canal<ChevronRight size={15} style={{ transform: context.mute ? 'rotate(90deg)' : undefined }} /></button>}
+      {context.mute && <fieldset className="pc-alert-options" aria-label="Duração do silêncio">
+        {muteChoices.map(([minutes, label]) => <button key={minutes} onClick={() => changeMute(context.channel.id, minutes)}>{label}</button>)}
+      </fieldset>}
+      <button aria-expanded={!!context.alerts} onClick={() => setContext({ ...context, mute: false, alerts: !context.alerts })}>
+        <span>Config. de notificação<small className="pc-alert-caption">{alertLabels[channelAlerts(user?.id, context.channel.id) === 'inherit' ? (readSettings().mentionsOnly ? 'mentions' : 'all') : channelAlerts(user?.id, context.channel.id)]}</small></span>
+        <ChevronRight size={15} style={{ transform: context.alerts ? 'rotate(90deg)' : undefined }} />
+      </button>
+      {context.alerts && <fieldset className="pc-alert-options" aria-label="Notificações do canal">
+        {Object.entries(alertLabels).map(([value, label]) => <label key={value}>
+          <span>{label}{value === 'inherit' && <small className="pc-alert-caption">{alertLabels[readSettings().mentionsOnly ? 'mentions' : 'all']}</small>}</span>
+          <input type="radio" name="channel-alert" checked={channelAlerts(user?.id, context.channel.id) === value} onChange={() => {
+            localStorage.setItem(alertKey(user?.id, context.channel.id), value)
+            setContext({ ...context, alerts: false })
+          }} />
+        </label>)}
+      </fieldset>}<hr />
+      {canManage && <><button onClick={() => channelAction('edit', context.channel)}>Editar canal</button><button onClick={() => channelAction('duplicate', context.channel)}>Duplicar canal</button><button onClick={() => { setContext(null); setDialog({ kind: 'channel', type: context.channel.type }) }}>Criar canal de {context.channel.type === 'voice' ? 'voz' : 'texto'}</button><button className="danger" onClick={() => channelAction('delete', context.channel)}>Excluir canal</button></>}
+    </div>}
+    <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html" onLoad={(event) => {
+      profileEditorLoadedRef.current = true
+      const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)
+      if (editorProfile?.id) event.currentTarget.contentWindow?.postMessage({ type: 'polcord-profile-init', profile: editorProfile }, location.origin)
+    }} /></div>
+    {soundboardOpen && call.joined && <Soundboard serverId={serverId} serverName={server?.name || 'Servidor'} userId={user?.id} canManage={canManage} onClose={() => setSoundboardOpen(false)} onNotice={notify} onPlay={call.playRegisteredSound} onVolumeChange={setSoundboardVolume} />}
+    {dialog?.kind === 'settings' && <SettingsPanel profile={profile} appearance={profileAppearance} onClose={() => setDialog(null)} onEditProfile={() => { setDialog(null); setProfileEditorOpen(true) }} onLogout={() => leaveAccount(false)} onNotice={notify} onNameChange={async (value) => {
+      if (!requireBackend()) return false
+      const { error } = await supabase.from('profiles').update({ display_name: value }).eq('id', user.id)
+      if (error) { notify(error.message); return false }
+      setProfile((current) => ({ ...current, display_name: value }))
+      notify('Nome atualizado')
+      return true
+    }} />}
+    {dialog && dialog.kind !== 'settings' && <Dialog dialog={dialog} onClose={() => setDialog(null)} onSubmit={async (value, extra) => {
+      if (dialog.kind === 'server') return createServer(value)
+      if (dialog.kind === 'join') return joinServer(value)
+      if (dialog.kind === 'channel') return createChannel(value, extra.type, dialog.categoryId)
+      if (dialog.kind === 'category') return createCategory(value)
+      if (dialog.kind === 'edit-channel') {
+        if (!requireBackend()) return
+        const { error } = await supabase.from('channels').update({ name: value }).eq('id', dialog.channel.id)
+        if (error) return notify(error.message)
+        await loadServer(serverId); setDialog(null)
+      }
+    }} />}
+    {notice && <div className="toast pc-toast" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Fechar"><X size={15} /></button></div>}
+  </div>
+}
+
+function RecadoDialog({ profile, now, onClose, onSave }) {
+  const [text, setText] = useState(activeRecado(profile, now))
+  const [emoji, setEmoji] = useState(activeRecado(profile, now) ? profile?.custom_status_emoji || '' : '')
+  const [duration, setDuration] = useState('day')
+  const [busy, setBusy] = useState(false)
+  async function save(event, clear = false) {
+    event?.preventDefault()
+    if (busy) return
+    setBusy(true)
+    const saved = await onSave({ text: clear ? '' : text, emoji: clear ? '' : emoji, duration })
+    if (!saved) setBusy(false)
+  }
+  return <div className="pc-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }} onClick={(event) => event.stopPropagation()}>
+    <form className="pc-modal pc-recado-modal" onSubmit={save}>
+      <div className="pc-modal-head"><h2>Definir recado</h2><button type="button" onClick={onClose} aria-label="Fechar"><X size={19} /></button></div>
+      <p>Compartilhe uma frase curta com os membros do servidor.</p>
+      <label>Recado<input autoFocus maxLength={128} value={text} onChange={(event) => setText(event.target.value)} placeholder="O que está acontecendo?" /></label>
+      <label>Emoji (opcional)<input maxLength={16} value={emoji} onChange={(event) => setEmoji(event.target.value)} placeholder="😊" /></label>
+      <label>Limpar após<select value={duration} onChange={(event) => setDuration(event.target.value)}><option value="hour">1 hora</option><option value="four_hours">4 horas</option><option value="day">1 dia</option><option value="never">Nunca</option></select></label>
+      <footer>{activeRecado(profile, now) && <button type="button" className="pc-recado-clear" disabled={busy} onClick={(event) => save(event, true)}><Trash2 size={16} /> Limpar</button>}<button type="button" onClick={onClose}>Cancelar</button><button className="primary-button" type="submit" disabled={busy || !text.trim()}>{busy ? 'Salvando...' : 'Salvar'}</button></footer>
+    </form>
+  </div>
+}
+
+function Dialog({ dialog, onClose, onSubmit }) {
+  const [value, setValue] = useState(dialog.value || '')
+  const [type, setType] = useState(dialog.type || 'text')
+  const title = { server: 'Criar servidor', join: 'Entrar em um servidor', channel: 'Criar canal', category: 'Criar categoria', 'edit-channel': 'Editar canal' }[dialog.kind]
+  return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); if (value.trim()) onSubmit(value.trim(), { type }) }}><div className="pc-modal-head"><h2>{title}</h2><button type="button" onClick={onClose}><X size={19} /></button></div><p>{dialog.kind === 'join' ? 'Cole o código ou link de convite.' : 'Escolha um nome para continuar.'}</p><label>{dialog.kind === 'join' ? 'Convite' : 'Nome'}<input autoFocus required maxLength={80} value={value} onChange={(event) => setValue(event.target.value)} /></label>{dialog.kind === 'settings' && <label className="pc-file-label">Foto de perfil<input type="file" accept="image/png,image/jpeg,image/gif" onChange={(event) => onAvatar(event.target.files?.[0])} /></label>}{dialog.kind === 'channel' && <div className="pc-type-row"><button type="button" className={type === 'text' ? 'active' : ''} onClick={() => setType('text')}><Hash size={17} /> Texto</button><button type="button" className={type === 'voice' ? 'active' : ''} onClick={() => setType('voice')}><Volume2 size={17} /> Voz</button></div>}<footer><button type="button" onClick={onClose}>Cancelar</button><button className="primary-button" type="submit">Salvar</button></footer></form></div>
+}

@@ -1,0 +1,566 @@
+import { useEffect, useRef, useState } from 'react'
+import { holdCallSounds, playCallSound, prepareCallSounds, releaseCallSounds } from './callSounds'
+
+// Voz e tela em salas pequenas: WebRTC ponto a ponto, com sinalização via Supabase.
+// Para salas grandes ou NAT restritivo, configure um serviço SFU/TURN antes de publicar.
+const iceServers = [{ urls: 'stun:stun.l.google.com:19302' }]
+function voicePreferences() {
+  try { return JSON.parse(localStorage.getItem('polcord.settings.v1') || '{}') } catch { return {} }
+}
+
+export function useVoiceCall(supabase, user, onError) {
+  const [joined, setJoined] = useState(false)
+  const [connecting, setConnecting] = useState(false)
+  const [channelId, setChannelId] = useState(null)
+  const [muted, setMuted] = useState(false)
+  const [serverMuted, setServerMuted] = useState(false)
+  const [deafened, setDeafened] = useState(false)
+  const [remote, setRemote] = useState([])
+  const [remoteMuted, setRemoteMuted] = useState({})
+  const [remoteServerMuted, setRemoteServerMuted] = useState({})
+  const [quality, setQuality] = useState('medium')
+  const [speaking, setSpeaking] = useState({})
+  const [screenStream, setScreenStream] = useState(null)
+  const [cameraStream, setCameraStream] = useState(null)
+  const deafenedRef = useRef(false)
+  const mutedRef = useRef(false)
+  const serverMutedRef = useRef(false)
+  const state = useRef({ peers: new Map(), stream: null, inputStream: null, gainContext: null, gainNode: null, audioDestination: null, screenAudioSource: null, soundAudios: new Set(), screen: null, camera: null, signal: null, presence: null, moderation: null, heartbeat: null, qualityInterval: null, qualityPending: false, statusUpdate: Promise.resolve(), inboundSamples: new Map(), channelId: null, userId: null, accessToken: null, unloadCleanupSent: false, iceQueue: new Map(), generation: 0, joining: false, connected: false, audioContext: null, meters: new Map(), meterInterval: null })
+  const errorRef = useRef(onError)
+  errorRef.current = onError
+
+  function publishRemote() {
+    setRemote([...state.current.peers.entries()].map(([id, peer]) => ({ id, stream: peer.stream })).filter((peer) => peer.stream))
+  }
+  async function playSoundLocally(path, volume) {
+    if (!path || !state.current.connected || deafenedRef.current) return false
+    const { data, error } = await supabase.storage.from('server-sounds').createSignedUrl(path, 60)
+    if (error) { errorRef.current?.(error.message); return false }
+    if (!state.current.connected) return false
+    const audio = new Audio(data.signedUrl)
+    audio.volume = Math.max(0, Math.min(1, volume))
+    state.current.soundAudios.add(audio)
+    audio.onended = audio.onerror = () => state.current.soundAudios.delete(audio)
+    try { await audio.play(); return true }
+    catch { state.current.soundAudios.delete(audio); errorRef.current?.('Não foi possível reproduzir este som.'); return false }
+  }
+  async function playRegisteredSound(sound, volume = 0.8) {
+    if (!state.current.connected || !state.current.presence) return false
+    const played = await playSoundLocally(sound.storage_path, volume)
+    if (!played && !deafenedRef.current) return false
+    const result = await state.current.presence.send({ type: 'broadcast', event: 'server-sound', payload: { path: sound.storage_path, sender: state.current.userId } })
+    if (result !== 'ok') { errorRef.current?.('Não foi possível enviar o som para a chamada.'); return false }
+    return true
+  }
+  async function refreshModeration(targetChannel) {
+    const { data, error } = await supabase.from('call_moderation').select('user_id').eq('channel_id', targetChannel)
+    if (error) throw error
+    const current = state.current
+    if (current.channelId !== targetChannel) return
+    const mutedByServer = Object.fromEntries((data || []).map((row) => [row.user_id, true]))
+    const localMuted = !!mutedByServer[current.userId]
+    serverMutedRef.current = localMuted
+    current.stream?.getAudioTracks().forEach((track) => { track.enabled = !mutedRef.current && !localMuted })
+    setServerMuted(localMuted)
+    setRemoteServerMuted(mutedByServer)
+  }
+  function stopMeter(id) {
+    const meter = state.current.meters.get(id)
+    if (!meter) return
+    meter.source.disconnect()
+    meter.analyser.disconnect()
+    meter.silentOutput.disconnect()
+    state.current.meters.delete(id)
+    setSpeaking((current) => {
+      if (!(id in current)) return current
+      const next = { ...current }
+      delete next[id]
+      return next
+    })
+  }
+  function pollMeters() {
+    const now = performance.now()
+    const changes = {}
+    for (const [id, meter] of state.current.meters) {
+      let rms = 0
+      if (meter.track.enabled && meter.track.readyState === 'live') {
+        meter.analyser.getFloatTimeDomainData(meter.samples)
+        let sum = 0
+        for (const sample of meter.samples) {
+          sum += sample * sample
+        }
+        rms = Math.sqrt(sum / meter.samples.length)
+      }
+      meter.consecutive = rms >= 0.01 ? meter.consecutive + 1 : 0
+      if (rms >= 0.022 || meter.consecutive >= 2) meter.lastVoice = now
+      const active = meter.lastVoice > 0 && now - meter.lastVoice < 180
+      if (meter.active !== active) {
+        meter.active = active
+        changes[id] = active
+      }
+    }
+    if (Object.keys(changes).length) setSpeaking((current) => ({ ...current, ...changes }))
+  }
+  function startMeter(id, stream) {
+    const track = stream.getAudioTracks()[0]
+    if (!track || state.current.meters.has(id)) return
+    const current = state.current
+    if (!current.audioContext) {
+      current.audioContext = prepareCallSounds()
+      if (!current.audioContext) return
+      current.meterInterval = window.setInterval(pollMeters, 35)
+    }
+    const source = current.audioContext.createMediaStreamSource(new MediaStream([track]))
+    const analyser = current.audioContext.createAnalyser()
+    analyser.fftSize = 512
+    const silentOutput = current.audioContext.createGain()
+    silentOutput.gain.value = 0
+    source.connect(analyser)
+    analyser.connect(silentOutput)
+    silentOutput.connect(current.audioContext.destination)
+    current.meters.set(id, { track, source, analyser, silentOutput, samples: new Float32Array(analyser.fftSize), consecutive: 0, lastVoice: 0, active: false })
+  }
+  function stopAllMeters() {
+    const current = state.current
+    if (current.meterInterval) clearInterval(current.meterInterval)
+    current.meterInterval = null
+    for (const id of [...current.meters.keys()]) stopMeter(id)
+    current.audioContext = null
+    setSpeaking({})
+  }
+  async function measureQuality() {
+    const current = state.current
+    if (!current.channelId || current.qualityPending) return
+    const generation = current.generation
+    current.qualityPending = true
+    let next = 'good'
+    try {
+      if (!navigator.onLine) next = 'bad'
+      else if (current.peers.size) {
+        for (const [id, { pc }] of current.peers) {
+          if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) { next = 'bad'; continue }
+          if (pc.connectionState !== 'connected') { if (next !== 'bad') next = 'medium'; continue }
+          const stats = await pc.getStats()
+          for (const report of stats.values()) {
+            if (report.type === 'candidate-pair' && report.state === 'succeeded' && report.nominated && Number.isFinite(report.currentRoundTripTime)) {
+              const rtt = report.currentRoundTripTime * 1000
+              if (rtt >= 350) next = 'bad'
+              else if (rtt >= 160 && next === 'good') next = 'medium'
+            }
+            if (report.type === 'inbound-rtp' && (report.kind === 'audio' || report.mediaType === 'audio')) {
+              const previous = current.inboundSamples.get(id)
+              const received = report.packetsReceived || 0
+              const lost = report.packetsLost || 0
+              if (previous && previous.reportId === report.id) {
+                const deltaReceived = Math.max(0, received - previous.received)
+                const deltaLost = Math.max(0, lost - previous.lost)
+                const total = deltaReceived + deltaLost
+                if (total >= 20) {
+                  const lossRate = deltaLost / total
+                  if (lossRate >= 0.08) next = 'bad'
+                  else if (lossRate >= 0.025 && next === 'good') next = 'medium'
+                }
+              }
+              current.inboundSamples.set(id, { reportId: report.id, received, lost })
+              if (Number.isFinite(report.jitter)) {
+                if (report.jitter >= 0.06) next = 'bad'
+                else if (report.jitter >= 0.03 && next === 'good') next = 'medium'
+              }
+            }
+          }
+        }
+      } else {
+        const started = performance.now()
+        const { error } = await supabase.from('call_peers').select('user_id').eq('channel_id', current.channelId).eq('user_id', current.userId).limit(1)
+        if (error) next = 'bad'
+        else {
+          const latency = performance.now() - started
+          next = latency >= 800 ? 'bad' : latency >= 350 ? 'medium' : 'good'
+        }
+      }
+    } catch { next = 'bad' }
+    finally {
+      current.qualityPending = false
+      if (generation === current.generation && current.channelId) setQuality(next)
+    }
+  }
+  async function send(kind, toUser, payload) {
+    const current = state.current
+    if (!current.channelId || !current.userId) return
+    const { error } = await supabase.from('call_signals').insert({
+      channel_id: current.channelId, from_user: current.userId, to_user: toUser, kind, payload,
+    })
+    if (error) errorRef.current?.(error.message)
+  }
+  function publishPeerStatus() {
+    const current = state.current
+    if (!current.connected || !current.channelId || !current.userId) return
+    const channel = current.channelId
+    const userId = current.userId
+    current.statusUpdate = current.statusUpdate.then(async () => {
+      if (!current.connected || current.channelId !== channel || current.userId !== userId) return
+      const { error } = await supabase.from('call_peers').update({
+        mic_muted: mutedRef.current,
+        deafened: deafenedRef.current,
+        sharing_screen: !!current.screen,
+      }).eq('channel_id', channel).eq('user_id', userId)
+      if (error) errorRef.current?.(error.message)
+    }).catch((error) => errorRef.current?.(error.message))
+  }
+  function peerFor(id) {
+    const current = state.current
+    if (current.peers.has(id)) return current.peers.get(id)
+    const pc = new RTCPeerConnection({ iceServers })
+    const stream = new MediaStream()
+    for (const track of current.stream?.getTracks() || []) pc.addTrack(track, current.stream)
+    const video = pc.addTransceiver('video', { direction: 'sendrecv' })
+    const videoTrack = current.screen?.getVideoTracks()[0] || current.camera?.getVideoTracks()[0]
+    if (videoTrack) void video.sender.replaceTrack(videoTrack)
+    pc.onicecandidate = (event) => { if (event.candidate) send('ice', id, event.candidate.toJSON()) }
+    pc.ontrack = (event) => {
+      stream.addTrack(event.track)
+      if (event.track.kind === 'audio') startMeter(id, stream)
+      publishRemote()
+    }
+    pc.onconnectionstatechange = () => {
+      if (['failed', 'closed'].includes(pc.connectionState)) {
+        stopMeter(id)
+        current.inboundSamples.delete(id)
+        current.peers.delete(id)
+        pc.close()
+        publishRemote()
+      }
+    }
+    const peer = { pc, stream }
+    current.peers.set(id, peer)
+    return peer
+  }
+  async function handleSignal(signal) {
+    const current = state.current
+    if (!current.channelId || signal.channel_id !== current.channelId || signal.to_user !== current.userId || signal.from_user === current.userId) return
+    const id = signal.from_user
+    try {
+      const { pc } = peerFor(id)
+      if (signal.kind === 'offer') {
+        await pc.setRemoteDescription(signal.payload)
+        for (const ice of current.iceQueue.get(id) || []) await pc.addIceCandidate(ice)
+        current.iceQueue.delete(id)
+        await pc.setLocalDescription(await pc.createAnswer())
+        await send('answer', id, pc.localDescription.toJSON())
+      } else if (signal.kind === 'answer') {
+        await pc.setRemoteDescription(signal.payload)
+        for (const ice of current.iceQueue.get(id) || []) await pc.addIceCandidate(ice)
+        current.iceQueue.delete(id)
+      } else if (signal.kind === 'ice') {
+        if (pc.remoteDescription) await pc.addIceCandidate(signal.payload)
+        else current.iceQueue.set(id, [...current.iceQueue.get(id) || [], signal.payload])
+      }
+    } catch (error) { errorRef.current?.(`Falha na call: ${error.message}`) }
+  }
+  async function offer(id) {
+    const { pc } = peerFor(id)
+    await pc.setLocalDescription(await pc.createOffer())
+    await send('offer', id, pc.localDescription.toJSON())
+  }
+  async function join(nextChannelId) {
+    if (!supabase || !user || !nextChannelId || state.current.joining) return
+    if (state.current.channelId === nextChannelId) return
+    prepareCallSounds()
+    if (state.current.channelId) await leave()
+    holdCallSounds()
+    state.current.joining = true
+    setConnecting(true)
+    const generation = ++state.current.generation
+    state.current.unloadCleanupSent = false
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microfone indisponível neste navegador.')
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error('Sessão expirada. Entre novamente para usar a chamada.')
+      state.current.accessToken = session.access_token
+      const preferences = voicePreferences()
+      const inputStream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: preferences.microphoneId ? { ideal: preferences.microphoneId } : undefined, echoCancellation: preferences.echoCancellation !== false, noiseSuppression: preferences.noiseSuppression !== false, autoGainControl: preferences.autoGain !== false }, video: false })
+      if (generation !== state.current.generation) { inputStream.getTracks().forEach((track) => track.stop()); return }
+      const gainContext = new AudioContext()
+      const source = gainContext.createMediaStreamSource(inputStream)
+      const gainNode = gainContext.createGain()
+      gainNode.gain.value = Math.max(0, Math.min(2, Number(preferences.microphoneGain ?? 100) / 100))
+      const destination = gainContext.createMediaStreamDestination()
+      source.connect(gainNode).connect(destination)
+      const stream = destination.stream
+      stream.getAudioTracks().forEach((track) => { track.enabled = false })
+      const current = state.current
+      current.inputStream = inputStream
+      current.gainContext = gainContext
+      current.gainNode = gainNode
+      current.audioDestination = destination
+      current.stream = stream
+      startMeter('local', stream)
+      current.channelId = nextChannelId
+      current.userId = user.id
+      await refreshModeration(nextChannelId)
+      if (generation !== current.generation) return
+      const signal = supabase.channel(`call-signals:${user.id}:${nextChannelId}`)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'call_signals', filter: `to_user=eq.${user.id}` }, ({ new: row }) => handleSignal(row))
+      const presence = supabase.channel(`call-peers:${nextChannelId}`, { config: { presence: { key: user.id } } })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'call_peers', filter: `channel_id=eq.${nextChannelId}` }, ({ eventType, new: row, old }) => {
+          const id = row?.user_id || old?.user_id
+          if (id && id !== current.userId && current.connected && ['INSERT', 'DELETE'].includes(eventType)) playCallSound(eventType === 'INSERT' ? 'join' : 'leave')
+          if (eventType === 'INSERT' && id && id !== current.userId && current.userId < id && !current.peers.has(id)) {
+            void offer(id).catch((error) => errorRef.current?.(error.message))
+          }
+          if (eventType === 'DELETE' && id && current.peers.has(id)) {
+            stopMeter(id)
+            current.inboundSamples.delete(id)
+            current.peers.get(id).pc.close()
+            current.peers.delete(id)
+            publishRemote()
+          }
+        })
+        .on('presence', { event: 'sync' }, () => {
+          const mutedByUser = {}
+          for (const [id, sessions] of Object.entries(presence.presenceState())) {
+            if (id !== user.id) mutedByUser[id] = sessions.some((session) => session.muted === true)
+          }
+          setRemoteMuted(mutedByUser)
+        })
+        .on('broadcast', { event: 'server-sound' }, ({ payload }) => {
+          if (payload?.sender !== user.id && typeof payload?.path === 'string') {
+            let volume = 80
+            try { volume = Number(localStorage.getItem('polcord.soundboard.volume') ?? 80) } catch { /* usar padrão */ }
+            void playSoundLocally(payload.path, volume / 100)
+          }
+        })
+      const moderation = supabase.channel(`call-moderation:${nextChannelId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'call_moderation' }, ({ new: row, old }) => {
+          if ((row?.channel_id || old?.channel_id) === nextChannelId) void refreshModeration(nextChannelId).catch((error) => errorRef.current?.(error.message))
+        })
+      current.signal = signal
+      current.presence = presence
+      current.moderation = moderation
+      const subscribed = Promise.all([
+        new Promise((resolve, reject) => signal.subscribe((status) => status === 'SUBSCRIBED' ? resolve() : ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status) && reject(new Error('Sinalização indisponível')))),
+        new Promise((resolve, reject) => presence.subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            void presence.track({ muted: mutedRef.current })
+            resolve()
+          } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) reject(new Error('Presença indisponível'))
+        })),
+        new Promise((resolve, reject) => moderation.subscribe((status) => status === 'SUBSCRIBED' ? resolve() : ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status) && reject(new Error('Moderação de voz indisponível')))),
+      ])
+      await Promise.race([subscribed, new Promise((_, reject) => setTimeout(() => reject(new Error('Tempo esgotado ao entrar na call')), 12_000))])
+      if (generation !== current.generation) return
+      await refreshModeration(nextChannelId)
+      if (generation !== current.generation) return
+      const { data: peers, error: peersError } = await supabase.from('call_peers').select('user_id,heartbeat_at').eq('channel_id', nextChannelId)
+      if (peersError) throw peersError
+      const { error: joinError } = await supabase.from('call_peers').upsert({ channel_id: nextChannelId, user_id: user.id, heartbeat_at: new Date().toISOString(), mic_muted: mutedRef.current, deafened: deafenedRef.current, sharing_screen: false })
+      if (joinError) throw joinError
+      if (generation !== current.generation) return
+      current.connected = true
+      setJoined(true)
+      setChannelId(nextChannelId)
+      playCallSound('join')
+      setQuality('medium')
+      void measureQuality()
+      current.qualityInterval = window.setInterval(measureQuality, 8_000)
+      current.heartbeat = window.setInterval(() => {
+        supabase.from('call_peers').update({ heartbeat_at: new Date().toISOString() }).eq('channel_id', nextChannelId).eq('user_id', user.id).then(({ error }) => { if (error) errorRef.current?.(error.message) })
+      }, 10_000)
+      for (const peer of peers || []) {
+        if (peer.user_id !== user.id && user.id < peer.user_id && !current.peers.has(peer.user_id) && Date.now() - new Date(peer.heartbeat_at).getTime() < 60_000) await offer(peer.user_id)
+      }
+    } catch (error) {
+      errorRef.current?.(error.message || 'Não foi possível entrar na call.')
+      if (generation === state.current.generation) await leave()
+    } finally {
+      if (generation === state.current.generation) {
+        state.current.joining = false
+        setConnecting(false)
+      }
+    }
+  }
+  async function leave() {
+    const current = state.current
+    current.generation += 1
+    current.joining = false
+    const oldChannel = current.channelId
+    const oldUser = current.userId
+    if (current.connected) playCallSound('leave')
+    current.connected = false
+    releaseCallSounds()
+    if (current.heartbeat) clearInterval(current.heartbeat)
+    current.heartbeat = null
+    if (current.qualityInterval) clearInterval(current.qualityInterval)
+    current.qualityInterval = null
+    current.inboundSamples.clear()
+    setQuality('medium')
+    for (const { pc } of current.peers.values()) pc.close()
+    current.peers.clear()
+    current.iceQueue.clear()
+    for (const audio of current.soundAudios) { audio.pause(); audio.src = '' }
+    current.soundAudios.clear()
+    stopAllMeters()
+    current.stream?.getTracks().forEach((track) => track.stop())
+    current.inputStream?.getTracks().forEach((track) => track.stop())
+    current.screenAudioSource?.disconnect()
+    if (current.gainContext) void current.gainContext.close().catch(() => {})
+    current.inputStream = null
+    current.gainContext = null
+    current.gainNode = null
+    current.audioDestination = null
+    current.screenAudioSource = null
+    current.screen?.getTracks().forEach((track) => { track.onended = null; track.stop() })
+    current.camera?.getTracks().forEach((track) => { track.onended = null; track.stop() })
+    current.stream = null
+    current.screen = null
+    current.camera = null
+    setScreenStream(null)
+    setCameraStream(null)
+    current.channelId = null
+    current.userId = null
+    setRemote([])
+    setRemoteMuted({})
+    setRemoteServerMuted({})
+    setServerMuted(false)
+    serverMutedRef.current = false
+    setJoined(false)
+    setConnecting(false)
+    setChannelId(null)
+    const removal = oldChannel && oldUser
+      ? supabase?.from('call_peers').delete().eq('channel_id', oldChannel).eq('user_id', oldUser)
+      : null
+    await Promise.all([
+      removal,
+      current.signal && supabase?.removeChannel(current.signal),
+      current.presence && supabase?.removeChannel(current.presence),
+      current.moderation && supabase?.removeChannel(current.moderation),
+    ])
+    current.signal = null
+    current.presence = null
+    current.moderation = null
+  }
+  function toggleMute() {
+    if (serverMutedRef.current) return errorRef.current?.('Seu microfone foi silenciado pela moderação.')
+    const next = !mutedRef.current
+    mutedRef.current = next
+    state.current.stream?.getAudioTracks().forEach((track) => { track.enabled = !next })
+    setMuted(next)
+    if (state.current.connected) void state.current.presence?.track({ muted: next })
+    publishPeerStatus()
+    playCallSound(next ? 'mute' : 'unmute')
+  }
+  async function moderateMute(targetUser, targetChannel, shouldMute) {
+    if (!supabase || !targetUser || !targetChannel) return false
+    const { error } = await supabase.rpc('set_call_moderation_mute', {
+      target_channel: targetChannel, target_user: targetUser, should_mute: shouldMute,
+    })
+    if (error) { errorRef.current?.(error.message); return false }
+    if (state.current.channelId === targetChannel) {
+      try { await refreshModeration(targetChannel) }
+      catch (refreshError) { errorRef.current?.(refreshError.message) }
+    }
+    return true
+  }
+  function toggleDeafen() {
+    const next = !deafenedRef.current
+    deafenedRef.current = next
+    setDeafened(next)
+    publishPeerStatus()
+    playCallSound(next ? 'deafen' : 'undeafen')
+  }
+  async function replaceVideoTrack(track) {
+    await Promise.all([...state.current.peers.values()].map(({ pc }) => {
+      const sender = pc.getTransceivers().find((item) => item.receiver.track.kind === 'video')?.sender
+      return sender?.replaceTrack(track || null)
+    }))
+  }
+  async function toggleCamera() {
+    const current = state.current
+    if (!joined) return errorRef.current?.('Entre na call antes de ligar a câmera.')
+    if (current.camera) {
+      current.camera.getTracks().forEach((track) => track.stop())
+      current.camera = null
+      setCameraStream(null)
+      await replaceVideoTrack(null)
+      return
+    }
+    try {
+      const camera = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+      if (!state.current.channelId) { camera.getTracks().forEach((track) => track.stop()); return }
+      if (current.screen) {
+        current.screen.getTracks().forEach((track) => { track.onended = null; track.stop() })
+        current.screen = null
+        setScreenStream(null)
+        publishPeerStatus()
+        playCallSound('screenStop')
+      }
+      current.camera = camera
+      setCameraStream(camera)
+      camera.getVideoTracks()[0].onended = () => { if (current.camera === camera) void toggleCamera() }
+      await replaceVideoTrack(camera.getVideoTracks()[0])
+    } catch (error) { if (error.name !== 'NotAllowedError') errorRef.current?.(error.message) }
+  }
+  async function toggleScreen() {
+    const current = state.current
+    if (!joined) return errorRef.current?.('Entre na call antes de transmitir a tela.')
+    if (current.screen) {
+      current.screenAudioSource?.disconnect()
+      current.screenAudioSource = null
+      current.screen.getTracks().forEach((track) => { track.onended = null; track.stop() })
+      current.screen = null
+      setScreenStream(null)
+      publishPeerStatus()
+      playCallSound('screenStop')
+      await replaceVideoTrack(null)
+      return
+    }
+    prepareCallSounds()
+    try {
+      const preferences = voicePreferences()
+      const screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: Number(preferences.screenFps || 30) }, height: { ideal: Number(preferences.screenResolution || 720) } }, audio: !!preferences.shareScreenAudio })
+      if (!state.current.channelId) { screen.getTracks().forEach((track) => track.stop()); return }
+      if (screen.getAudioTracks().length && current.gainContext && current.audioDestination) {
+        current.screenAudioSource = current.gainContext.createMediaStreamSource(new MediaStream(screen.getAudioTracks()))
+        current.screenAudioSource.connect(current.audioDestination)
+      }
+      if (current.camera) {
+        current.camera.getTracks().forEach((track) => { track.onended = null; track.stop() })
+        current.camera = null
+        setCameraStream(null)
+      }
+      current.screen = screen
+      setScreenStream(screen)
+      publishPeerStatus()
+      playCallSound('screenStart')
+      const track = screen.getVideoTracks()[0]
+      if (track && 'contentHint' in track) track.contentHint = preferences.screenOptimize === 'detail' ? 'detail' : 'motion'
+      track.onended = () => { if (current.screen === screen) void toggleScreen() }
+      await replaceVideoTrack(track)
+    } catch (error) { if (error.name !== 'NotAllowedError') errorRef.current?.(error.message) }
+  }
+  useEffect(() => {
+    const updateGain = (event) => { if (state.current.gainNode) state.current.gainNode.gain.value = Math.max(0, Math.min(2, Number(event.detail?.microphoneGain ?? 100) / 100)) }
+    window.addEventListener('polcord-settings-change', updateGain)
+    return () => window.removeEventListener('polcord-settings-change', updateGain)
+  }, [])
+  useEffect(() => {
+    if (!supabase) return
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => { state.current.accessToken = session?.access_token || null })
+    const onPageHide = () => {
+      const current = state.current
+      if (!current.channelId || !current.userId || !current.accessToken || current.unloadCleanupSent) return
+      current.unloadCleanupSent = true
+      const baseUrl = import.meta.env.VITE_SUPABASE_URL
+      const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+      if (!baseUrl || !anonKey) return
+      const url = `${baseUrl}/rest/v1/call_peers?channel_id=eq.${encodeURIComponent(current.channelId)}&user_id=eq.${encodeURIComponent(current.userId)}`
+      void fetch(url, { method: 'DELETE', keepalive: true, headers: { apikey: anonKey, Authorization: `Bearer ${current.accessToken}`, Prefer: 'return=minimal' } }).catch(() => {})
+      void leave()
+    }
+    window.addEventListener('beforeunload', onPageHide)
+    window.addEventListener('pagehide', onPageHide)
+    return () => { window.removeEventListener('beforeunload', onPageHide); window.removeEventListener('pagehide', onPageHide); data.subscription.unsubscribe() }
+  }, [supabase])
+  useEffect(() => () => { void leave() }, [])
+  return { joined, connecting, channelId, muted, serverMuted, deafened, remote, remoteMuted, remoteServerMuted, speaking, quality, screenStream, cameraStream, join, leave, toggleMute, moderateMute, toggleDeafen, toggleCamera, toggleScreen, playRegisteredSound }
+}
