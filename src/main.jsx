@@ -5,4 +5,6 @@ import './polcord-base.css'
 import './app.css'
 import './settings-panel.css'
 
+if (window.polcordDesktop?.isDesktop) document.documentElement.dataset.desktop = 'true'
+
 createRoot(document.getElementById('root')).render(<App />)
