@@ -88,8 +88,11 @@
 .music-timeline-tick:first-of-type small { transform: none; }
 .music-timeline-tick.is-last small { transform: translateX(-100%); }
 .music-timeline-selection { position: absolute; top: 3px; z-index: 2; height: 36px; border: 2px solid #fff; border-radius: 7px; background: #ec305344; box-shadow: 0 1px 12px #0008, inset 0 0 0 1px #ec305370; pointer-events: none; }
-.music-timeline-selection::before, .music-timeline-selection::after { content: ''; position: absolute; top: 8px; width: 3px; height: 16px; border-radius: 3px; background: #fff; }
-.music-timeline-selection::before { left: 5px; }.music-timeline-selection::after { right: 5px; }
+.clip-edge { position:absolute; top:-2px; bottom:-2px; width:14px; pointer-events:auto; cursor:ew-resize; touch-action:none; }
+.clip-edge.left { right:100%; margin-right:-3px; }
+.clip-edge.right { left:100%; margin-left:-3px; }
+.clip-edge::after { content:''; position:absolute; top:8px; bottom:8px; width:4px; border-radius:3px; background:white; }
+.clip-edge.left::after { right:0; } .clip-edge.right::after { left:0; }
 .music-timeline-playhead { position: absolute; top: 1px; bottom: 1px; left: 0; width: 2px; transform: translateX(-50%); border-radius: 2px; background: #fff; box-shadow: 0 0 5px #fff; opacity: 0; }
 .music-timeline-playhead.is-playing { opacity: 1; }
 .music-clip > p { font-size: 10px; }

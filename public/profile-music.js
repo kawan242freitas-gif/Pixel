@@ -192,7 +192,7 @@
       return `<span class="music-timeline-tick ${at === duration ? 'is-last' : ''}" style="left:${at / duration * 100}%">${label ? `<small>${time(at)}</small>` : ''}</span>`
     }).join('')
     const extraEnd = duration % 30 ? `<span class="music-timeline-tick is-last" style="left:100%"><small>${time(duration)}</small></span>` : ''
-    return `<div class="music-timeline" id="musicTimeline"><div class="music-timeline-heading"><label>Duração <select id="musicClipLength">${Array.from({length: Math.min(30, duration)}, (_, i) => `<option value="${i+1}" ${i+1 === lengthFor(music) ? "selected" : ""}>${i+1} s</option>`).join("")}</select></label><strong id="musicTimelineValue">${time(start)} – ${time(Math.min(duration, start + lengthFor(music)))}</strong></div><div class="music-timeline-track" id="musicTimelineTrack" role="slider" tabindex="0" aria-label="Início do trecho" aria-valuemin="0" aria-valuemax="${maxStart(music)}" aria-valuenow="${start}" aria-valuetext="${time(start)} até ${time(Math.min(duration, start + lengthFor(music)))}"><div class="music-timeline-rail"></div>${ticks}${extraEnd}<div class="music-timeline-selection" id="musicTimelineSelection" style="left:${start / duration * 100}%;width:${Math.min(lengthFor(music), duration) / duration * 100}%"><span class="music-timeline-playhead" id="musicTimelinePlayhead"></span></div></div></div>`
+    return `<div class="music-timeline" id="musicTimeline"><div class="music-timeline-heading"><span>Duração <b id="clipSecondsLabel">${lengthFor(music)} s</b></span><strong id="musicTimelineValue">${time(start)} – ${time(Math.min(duration, start + lengthFor(music)))}</strong></div><div class="music-timeline-track" id="musicTimelineTrack" role="slider" tabindex="0" aria-label="Trecho da música. Use esquerda e direita para mover, cima e baixo para ajustar a duração." aria-valuemin="0" aria-valuemax="${maxStart(music)}" aria-valuenow="${start}" aria-valuetext="${time(start)} até ${time(Math.min(duration, start + lengthFor(music)))}"><div class="music-timeline-rail"></div>${ticks}${extraEnd}<div class="music-timeline-selection" id="musicTimelineSelection" style="left:${start / duration * 100}%;width:${Math.min(lengthFor(music), duration) / duration * 100}%"><span class="clip-edge left" data-edge="left" title="Arrastar início"></span><span class="clip-edge right" data-edge="right" title="Arrastar fim"></span><span class="music-timeline-playhead" id="musicTimelinePlayhead"></span></div></div></div>`
   }
   function selectedMarkup(music) {
     const start = Math.min(draftStart ?? seconds(music.startSeconds), maxStart(music)), duration = seconds(music.durationSeconds)
@@ -211,9 +211,12 @@
     const startLabel = document.querySelector('#musicStartLabel')
     const duration = timelineDuration(music)
     let dragged = Math.min(draftStart ?? seconds(music.startSeconds), maxStart(music)), grabOffset = 0
+    let edge, anchorX, initialStart, initialLength, previousDraft
     function preview(value) {
       dragged = Math.max(0, Math.min(maxStart(music), Math.round(value)))
       selection.style.left = `${dragged / duration * 100}%`
+      selection.style.width = `${lengthFor(music) / duration * 100}%`
+      document.querySelector("#clipSecondsLabel").textContent = lengthFor(music) + " s"
       label.textContent = `${time(dragged)} – ${time(Math.min(duration, dragged + lengthFor(music)))}`
       startLabel.textContent = time(dragged)
       track.setAttribute('aria-valuenow', dragged)
@@ -221,10 +224,29 @@
     }
     function move(event) {
       const bounds = track.getBoundingClientRect()
+      if (edge) {
+        const offset = Math.round((event.clientX - anchorX) / bounds.width * duration)
+        const end = initialStart + initialLength
+        if (edge === 'left') {
+          const start = Math.max(0, end - 30, Math.min(end - 1, initialStart + offset))
+          draftLength = end - start
+          preview(start)
+        } else {
+          draftLength = Math.max(1, Math.min(30, duration - initialStart, initialLength + offset))
+          preview(initialStart)
+        }
+        return
+      }
       preview((event.clientX - bounds.left - grabOffset) / bounds.width * duration)
     }
     track.addEventListener('pointerdown', event => {
       if (event.button !== 0) return
+      if (!event.isPrimary) return
+      edge = event.target.dataset.edge
+      anchorX = event.clientX
+      initialStart = dragged
+      initialLength = lengthFor(music)
+      previousDraft = draftLength
       const box = selection.getBoundingClientRect()
       grabOffset = event.clientX >= box.left && event.clientX <= box.right ? event.clientX - box.left : box.width / 2
       track.setPointerCapture(event.pointerId)
@@ -232,8 +254,15 @@
     })
     track.addEventListener('pointermove', event => { if (track.hasPointerCapture(event.pointerId)) move(event) })
     track.addEventListener('pointerup', event => { if (track.hasPointerCapture(event.pointerId)) { move(event); track.releasePointerCapture(event.pointerId); setStart(dragged) } })
-    track.addEventListener('pointercancel', () => preview(draftStart ?? music.startSeconds))
+    track.addEventListener('pointercancel', () => { draftLength = previousDraft; preview(initialStart) })
     track.addEventListener('keydown', event => {
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault()
+        draftLength = Math.max(1, Math.min(30, duration - dragged, lengthFor(music) + (event.key === 'ArrowUp' ? 1 : -1)))
+        setStart(dragged)
+        document.querySelector('#musicTimelineTrack')?.focus()
+        return
+      }
       const delta = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : event.key === 'PageDown' ? -30 : event.key === 'PageUp' ? 30 : 0
       const target = event.key === 'Home' ? 0 : event.key === 'End' ? maxStart(music) : delta ? (draftStart ?? seconds(music.startSeconds)) + delta : null
       if (target === null) return
@@ -249,10 +278,6 @@
     document.querySelector('#changeMusic')?.addEventListener('click', () => { previewOpen = false; changing = true; renderMusicTab(); document.querySelector('#musicQuery')?.focus() })
     document.querySelector('#removeMusic')?.addEventListener('click', () => { changing = false; save(null) })
     document.querySelector('#musicSaveStart')?.addEventListener('click', saveStart)
-    document.querySelector('#musicClipLength')?.addEventListener('change', event => {
-      draftLength = Number(event.target.value)
-      setStart(draftStart ?? seconds(music.startSeconds))
-    })
     if (music) bindTimeline(music)
     bindLyricButtons()
     document.querySelector('#musicListen')?.addEventListener('click', () => { previewOpen = !(previewOpen && !showLyrics); showLyrics = false; renderMusicTab() })
