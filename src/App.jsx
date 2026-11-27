@@ -282,12 +282,19 @@ export default function App() {
   useEffect(() => { applySettings(readSettings()) }, [])
   const [profileAppearance, setProfileAppearance] = useState(() => savedAppearance(hasSupabase ? null : demoUser.id))
   useEffect(() => {
-    if (!profile || !Object.prototype.hasOwnProperty.call(profile, 'music_video_id')) return
+    if (!profile?.id) return
     const localMusic = savedAppearance(profile.id).music
     const fallback = localMusic?.videoId === profile.music_video_id ? localMusic : null
-    const music = cleanAppearance({ music: profile.music_video_id ? { videoId: profile.music_video_id, title: profile.music_title || '', channel: profile.music_channel || '', clipSeconds: profile.music_clip_seconds ?? fallback?.clipSeconds, startSeconds: profile.music_start_seconds ?? fallback?.startSeconds, durationSeconds: profile.music_duration_seconds ?? fallback?.durationSeconds, lyricsOverride: profile.music_lyrics_override ?? fallback?.lyricsOverride } : null }).music
-    setProfileAppearance(current => ({ ...current, music }))
-  }, [profile?.id, profile?.music_video_id, profile?.music_title, profile?.music_channel, profile?.music_clip_seconds, profile?.music_start_seconds, profile?.music_duration_seconds, profile?.music_lyrics_override])
+    const hasMusic = Object.prototype.hasOwnProperty.call(profile, 'music_video_id')
+    const music = hasMusic ? cleanAppearance({ music: profile.music_video_id ? { videoId: profile.music_video_id, title: profile.music_title || '', channel: profile.music_channel || '', clipSeconds: profile.music_clip_seconds ?? fallback?.clipSeconds, startSeconds: profile.music_start_seconds ?? fallback?.startSeconds, durationSeconds: profile.music_duration_seconds ?? fallback?.durationSeconds, lyricsOverride: profile.music_lyrics_override ?? fallback?.lyricsOverride } : null }).music : undefined
+    setProfileAppearance(current => ({
+      ...current,
+      ...(Object.prototype.hasOwnProperty.call(profile, 'pronouns') ? { pronouns: profile.pronouns || '' } : {}),
+      ...(Object.prototype.hasOwnProperty.call(profile, 'profile_tag') ? { region: profile.profile_tag || '' } : {}),
+      ...(Object.prototype.hasOwnProperty.call(profile, 'bio') ? { bio: profile.bio || '' } : {}),
+      ...(hasMusic ? { music } : {}),
+    }))
+  }, [profile?.id, profile?.pronouns, profile?.profile_tag, profile?.bio, profile?.music_video_id, profile?.music_title, profile?.music_channel, profile?.music_clip_seconds, profile?.music_start_seconds, profile?.music_duration_seconds, profile?.music_lyrics_override])
   const profileEditorRef = useRef(null)
   const [statusMenuOpen, setStatusMenuOpen] = useState(false)
   const [hideMutedChannels, setHideMutedChannels] = useState(false)
@@ -436,7 +443,19 @@ export default function App() {
       }
       if (event.data?.type === 'polcord-profile-avatar-remove') { await removeProfileImage('avatar'); return }
       if (event.data?.type === 'polcord-profile-banner-remove') { await removeProfileImage('banner'); return }
-      if (event.data?.type === 'polcord-profile-appearance-update') { setProfileAppearance(cleanAppearance(event.data.appearance)); return }
+      if (event.data?.type === 'polcord-profile-appearance-update') {
+        const appearance = cleanAppearance(event.data.appearance)
+        const changes = { pronouns: appearance.pronouns || null, profile_tag: appearance.region || null, bio: appearance.bio || null }
+        setProfileAppearance(appearance)
+        if (supabase && user?.id) {
+          const { error } = await supabase.from('profiles').update(changes).eq('id', user.id)
+          if (error) { notify(error.message); return }
+        }
+        setProfile(current => ({ ...current, ...changes }))
+        setMembers(current => current.map(member => member.user_id === user?.id ? { ...member, profiles: { ...member.profiles, ...changes } } : member))
+        setMessages(current => current.map(message => message.author_id === user?.id ? { ...message, profiles: { ...message.profiles, ...changes } } : message))
+        return
+      }
       if (event.data?.type === 'polcord-profile-music-update') {
         const music = cleanAppearance({ music: event.data.music }).music
         if (!user?.id) return
@@ -1027,11 +1046,17 @@ export default function App() {
 
     {previewMember && <section className="pc-member-preview" style={{ left: memberPreview.left, top: memberPreview.top }} aria-label={`Perfil de ${displayName(previewMember.profiles)}`} onClick={(event) => event.stopPropagation()}>
       <div className="pc-member-preview-banner" style={previewMember.profiles?.banner_url ? { backgroundImage: `url("${previewMember.profiles.banner_url}")` } : undefined}><button type="button" aria-label="Fechar prévia do perfil" onClick={() => setMemberPreview(null)}><X size={17} /></button></div>
-      <div className="pc-member-preview-body"><Avatar profile={previewMember.profiles} size={66} /><h2>{displayName(previewMember.profiles)}</h2><p className="pc-member-preview-username">@{previewMember.profiles?.username || 'usuario'}</p>
+      <div className="pc-member-preview-body"><Avatar profile={previewMember.profiles} size={66} /><h2>{displayName(previewMember.profiles)}</h2><p className="pc-member-preview-username"><span>@{previewMember.profiles?.username || 'usuario'}</span>{previewMember.profiles?.pronouns && <span className="pc-member-preview-pronouns"><span className="pc-profile-separator">•</span>{previewMember.profiles.pronouns}</span>}{previewMember.profiles?.profile_tag && <span className="pc-member-preview-tag"><Gem size={13} aria-hidden="true" /><span>{previewMember.profiles.profile_tag}</span></span>}</p>
         {activeRecado(previewMember.profiles, recadoNow) && <p className="pc-member-preview-recado">{previewMember.profiles?.custom_status_emoji} {activeRecado(previewMember.profiles, recadoNow)}</p>}
+        {previewMember.profiles?.bio && <div className="pc-member-preview-detail"><span>BIO</span><strong>{previewMember.profiles.bio}</strong></div>}
         {activeActivity(previewMember.profiles, recadoNow) && <div className="pc-member-preview-detail"><span>ATIVIDADE</span><ActivityCard activity={activeActivity(previewMember.profiles, recadoNow)} compact /></div>}
+        <div className="pc-member-preview-actions" aria-label={`Ações para ${displayName(previewMember.profiles)}`}>
+          <button type="button" onClick={() => notify('As conversas privadas serão ativadas em breve.')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" /></svg><span>Conversar</span></button>
+          <button type="button" onClick={() => notify('Os pedidos de amizade serão ativados em breve.')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.453 8.911a9 9 0 00-6.696-5.738" /><path d="M21 22a4 4 0 00-8 0" /><path d="M3 12a4 4 0 017.963-.543" /><path d="M3.889 15.9a9 9 0 005.247 4.632" /><circle cx="17" cy="15" r="3" /><circle cx="7" cy="5" r="3" /></svg><span>Adicionar</span></button>
+          <button type="button" onClick={() => notify('O bloqueio de usuários será ativado em breve.')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></svg><span>Bloquear</span></button>
+        </div>
         {/^[A-Za-z0-9_-]{11}$/.test(previewMember.profiles?.music_video_id || '') && <div className="pc-member-preview-detail pc-profile-music"><span>MÚSICA</span><ProfileMusicPlayer key={`${previewMember.user_id}:${previewMember.profiles.music_video_id}`} music={{ videoId: previewMember.profiles.music_video_id, title: previewMember.profiles.music_title, channel: previewMember.profiles.music_channel, clipSeconds: previewMember.profiles.music_clip_seconds, startSeconds: previewMember.profiles.music_start_seconds, durationSeconds: previewMember.profiles.music_duration_seconds }} ownerName={displayName(previewMember.profiles)} /></div>}
-        <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><strong>{previewMember.role === 'owner' ? 'Dono do servidor' : previewMember.role === 'admin' ? 'Administrador' : 'Membro'}</strong></div>
+        <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><strong>{previewMember.role === 'owner' ? 'Dono do servidor' : previewMember.role === 'admin' ? 'Administrador' : ''}</strong></div>
         {previewMember.profiles?.created_at && <div className="pc-member-preview-detail"><span>MEMBRO DESDE</span><strong>{new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(previewMember.profiles.created_at))}</strong></div>}
       </div>
     </section>}
