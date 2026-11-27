@@ -301,6 +301,16 @@ export default function App() {
   const [serverMenu, setServerMenu] = useState(false)
   const [context, setContext] = useState(null)
   const [callModerationMenu, setCallModerationMenu] = useState(null)
+  useEffect(() => {
+    if (!serverMenu && !context) return undefined
+    const dismissMenus = (event) => {
+      if (!(event.target instanceof Element)) return
+      if (serverMenu && !event.target.closest('.pc-server-menu, .pc-server-menu-toggle')) setServerMenu(false)
+      if (context && !event.target.closest('.pc-channel-context')) setContext(null)
+    }
+    document.addEventListener('pointerdown', dismissMenus, true)
+    return () => document.removeEventListener('pointerdown', dismissMenus, true)
+  }, [serverMenu, context])
   const [dialog, setDialog] = useState(routeInvite ? { kind: 'join', value: routeInvite[1] } : null)
   const [settingsVersion, setSettingsVersion] = useState(0)
   const [soundboardOpen, setSoundboardOpen] = useState(false)
@@ -1097,7 +1107,7 @@ export default function App() {
         if (await call.moderateMute(targetId, targetChannel, shouldMute)) notify(shouldMute ? 'Usuário silenciado na chamada' : 'Microfone liberado na chamada')
       }}>{call.remoteServerMuted[callModerationMenu.targetId] ? 'Permitir falar na chamada' : 'Silenciar na chamada'}</button>
     </div>}
-    {context && <div className="pc-context" style={{ left: Math.max(4, context.x), top: Math.max(4, context.y), maxHeight: `calc(100dvh - ${Math.max(4, context.y) + 4}px)`, overflowY: 'auto' }} onClick={(event) => event.stopPropagation()}>
+    {context && <div className="pc-context pc-channel-context" style={{ left: Math.max(4, context.x), top: Math.max(4, context.y), maxHeight: `calc(100dvh - ${Math.max(4, context.y) + 4}px)`, overflowY: 'auto' }} onClick={(event) => event.stopPropagation()}>
       <button onClick={() => channelAction('read', context.channel)}>Marcar como lida</button>
       <button onClick={() => channelAction('invite', context.channel)}>Convite para o canal</button><hr />
       {mutedChannels.includes(context.channel.id)
