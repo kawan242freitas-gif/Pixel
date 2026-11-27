@@ -359,6 +359,20 @@ export default function App() {
   const myRole = members.find((item) => item.user_id === user?.id)?.role
   const canManage = ['owner', 'admin'].includes(myRole) || !hasSupabase
   const previewMember = members.find((item) => item.user_id === memberPreview?.userId)
+  function toggleMemberPreview(event, userId, side = 'right') {
+    event.stopPropagation()
+    if (memberPreview?.userId === userId) {
+      setMemberPreview(null)
+      return
+    }
+    const rect = event.currentTarget.getBoundingClientRect()
+    const left = side === 'left'
+      ? Math.max(12, rect.left - 310)
+      : Math.max(12, Math.min(rect.right + 10, innerWidth - 312))
+    setMemberPreview({ userId, left, top: Math.max(12, Math.min(rect.top, innerHeight - 330)) })
+    setProfileOpen(false)
+    setStatusMenuOpen(false)
+  }
   const call = useVoiceCall(supabase, user, (error) => setNotice(error))
   useEffect(() => { setSoundboardOpen(false) }, [serverId, call.joined])
   useEffect(() => {
@@ -988,7 +1002,7 @@ export default function App() {
               const votes = item.pollVotes || []
               const ownVote = votes.find((vote) => vote.user_id === user?.id)?.option_id
               const defaultContent = item.attachment_kind === 'photo' ? 'Foto' : item.attachment_name
-              return <article key={item.id} className="msg pc-message"><Avatar profile={item.profiles} size={38} showPresence={false} /><div><div className="pc-message-meta"><button onClick={() => notify(displayName(item.profiles))}>{displayName(item.profiles)}</button><time>{formatTime(item.created_at)}</time></div>
+              return <article key={item.id} className="msg pc-message"><button type="button" className="pc-message-author-avatar" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}><Avatar profile={item.profiles} size={38} showPresence={false} /></button><div><div className="pc-message-meta"><button type="button" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}>{displayName(item.profiles)}</button><time>{formatTime(item.created_at)}</time></div>
                 {item.kind === 'poll' ? <div className="pc-poll"><strong>{item.content}</strong><div className="pc-poll-options">{(item.pollOptions || []).map((option) => { const count = votes.filter((vote) => vote.option_id === option.id).length; const percent = votes.length ? Math.round(count / votes.length * 100) : 0; return <button key={option.id} type="button" className={ownVote === option.id ? 'selected' : ''} aria-pressed={ownVote === option.id} disabled={votingPollId === item.id} onClick={() => votePoll(item.id, option.id, ownVote)}><span className="pc-poll-option-fill" style={{ width: `${percent}%` }} /><span className="pc-poll-option-label">{option.label}</span><span className="pc-poll-option-count">{percent}%</span></button> })}</div><small>{votes.length} {votes.length === 1 ? 'voto' : 'votos'} · Escolha uma opção para votar</small></div> : <>
                   {item.attachment_kind === 'photo' && item.attachmentUrl && <a className="pc-message-photo" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><img src={item.attachmentUrl} alt={item.attachment_name || 'Foto enviada'} loading="lazy" /></a>}
                   {item.attachment_kind === 'document' && item.attachmentUrl && <a className="pc-message-document" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><FileText size={23} /><span>{item.attachment_name}</span><small>{item.attachment_size ? `${Math.max(1, Math.round(item.attachment_size / 1024))} KB` : ''}</small></a>}
@@ -1008,10 +1022,10 @@ export default function App() {
           </div>}
       </main>
 
-      {showMembers && <aside className="members pc-members"><h3>MEMBROS — {members.length}</h3>{members.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.userId === item.user_id} onClick={(event) => { event.stopPropagation(); if (memberPreview?.userId === item.user_id) { setMemberPreview(null); return } const rect = event.currentTarget.getBoundingClientRect(); setMemberPreview({ userId: item.user_id, left: Math.max(12, rect.left - 310), top: Math.max(12, Math.min(rect.top, innerHeight - 330)) }); setProfileOpen(false); setStatusMenuOpen(false) }}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
+      {showMembers && <aside className="members pc-members"><h3>MEMBROS — {members.length}</h3>{members.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.userId === item.user_id} onClick={(event) => toggleMemberPreview(event, item.user_id, 'left')}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
     </div>
 
-    {showMembers && previewMember && <section className="pc-member-preview" style={{ left: memberPreview.left, top: memberPreview.top }} aria-label={`Perfil de ${displayName(previewMember.profiles)}`} onClick={(event) => event.stopPropagation()}>
+    {previewMember && <section className="pc-member-preview" style={{ left: memberPreview.left, top: memberPreview.top }} aria-label={`Perfil de ${displayName(previewMember.profiles)}`} onClick={(event) => event.stopPropagation()}>
       <div className="pc-member-preview-banner" style={previewMember.profiles?.banner_url ? { backgroundImage: `url("${previewMember.profiles.banner_url}")` } : undefined}><button type="button" aria-label="Fechar prévia do perfil" onClick={() => setMemberPreview(null)}><X size={17} /></button></div>
       <div className="pc-member-preview-body"><Avatar profile={previewMember.profiles} size={66} /><h2>{displayName(previewMember.profiles)}</h2><p className="pc-member-preview-username">@{previewMember.profiles?.username || 'usuario'}</p>
         {activeRecado(previewMember.profiles, recadoNow) && <p className="pc-member-preview-recado">{previewMember.profiles?.custom_status_emoji} {activeRecado(previewMember.profiles, recadoNow)}</p>}

@@ -135,8 +135,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-message { display: flex; gap: 13px; padding: 7px 22px; margin: 0; }
 .pc-message:hover { background: #151515; }
 .pc-message > div { flex: 1; min-width: 0; }
+.pc-message-author-avatar { align-self: flex-start; display: inline-grid; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.pc-message-author-avatar:hover .pc-avatar { filter: brightness(1.1); }
 .pc-message-meta { display: flex; align-items: baseline; gap: 8px; }
-.pc-message-meta button { background: none; border: 0; color: #fafafa; padding: 0; font-weight: 700; }
+.pc-message-meta button { background: none; border: 0; color: #fafafa; padding: 0; font-weight: 700; cursor: pointer; }
+.pc-message-meta button:hover { text-decoration: underline; }
 .pc-message-meta time { font-size: 11px; color: #787878; }
 .pc-message p { margin: 2px 0 0; color: #d2d2d2; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
 .pc-message-photo { display: block; width: fit-content; max-width: min(360px, 100%); margin-top: 7px; }
