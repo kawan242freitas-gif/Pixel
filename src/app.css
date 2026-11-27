@@ -80,6 +80,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-voicebar { margin: 0; border-radius: 0; border-top: 1px solid #222; padding: 9px 10px; background: #111; }
 .pc-voicebar .voicebar-info { line-height: 1.5; }
 .pc-voicebar .voicebar-info > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-voicebar .pc-voicebar-channel { display:block; max-width:100%; overflow:hidden; padding:0; border:0; border-radius:0; background:transparent; color:inherit; text-align:left; text-overflow:ellipsis; white-space:nowrap; cursor:pointer }
+.pc-voicebar .pc-voicebar-channel:hover { color:#fff; text-decoration:underline }
 .pc-voicebar .pc-signal-status { display: flex; align-items: center; gap: 7px; color: #3ddc84; }
 .pc-voicebar .pc-signal-status.medium { color: #f5b041; }
 .pc-voicebar .pc-signal-status.bad { color: #ff5a5a; }
