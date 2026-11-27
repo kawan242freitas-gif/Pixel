@@ -77,10 +77,24 @@ function activeRecado(profile, now = Date.now()) {
   return profile?.custom_status && (!profile.custom_status_expires_at || new Date(profile.custom_status_expires_at).getTime() > now)
     ? profile.custom_status : ''
 }
+function activityElapsed(startedAt, now) {
+  const start = new Date(startedAt).getTime()
+  const total = Number.isFinite(start) ? Math.max(0, Math.floor((now - start) / 1000)) : 0
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const seconds = total % 60
+  return [hours, minutes, seconds].map(value => String(value).padStart(2, '0')).join(':')
+}
 function ActivityCard({ activity, compact = false }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    setNow(Date.now())
+    if (!activity?.startedAt) return undefined
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [activity?.startedAt])
   if (!activity) return null
-  const elapsed = activity.startedAt ? Math.max(0, Math.floor((Date.now() - new Date(activity.startedAt).getTime()) / 60_000)) : 0
-  return <div className={`pc-activity-card ${compact ? 'compact' : ''}`}><span className="pc-activity-icon"><Gamepad2 size={20} />{activity.icon && <img key={activity.icon} src={activity.icon} alt="" onError={e => { e.currentTarget.hidden = true }} />}</span><span className="pc-activity-copy"><b>{activity.name}</b><small>{activity.details || `Jogando ${activity.name}`}</small><small>{elapsed < 1 ? 'Começou agora' : `Há ${elapsed} min`}</small></span></div>
+  return <div className={`pc-activity-card ${compact ? 'compact' : ''}`}><span className="pc-activity-icon"><Gamepad2 size={20} />{activity.icon && <img key={activity.icon} src={activity.icon} alt="" onError={e => { e.currentTarget.hidden = true }} />}</span><span className="pc-activity-copy"><b>{activity.name}</b><small>Jogando Há {activityElapsed(activity.startedAt, now)}</small>{activity.away && <small className="pc-activity-away">Ausente</small>}</span></div>
 }
 function cleanAppearance(value = {}) {
   const color = (input, fallback) => /^#[0-9a-f]{6}$/i.test(input || '') ? input : fallback

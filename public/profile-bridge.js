@@ -6,6 +6,7 @@
   let savedAppearance = '';
   let accountProfile = null;
   let savedThought = '';
+  let activityProfile = null;
   const gifFrames = new Map();
   const originalCommit = commit;
 
@@ -72,22 +73,42 @@
     };
   }
 
+  function activityElapsed(startedAt) {
+    const start = new Date(startedAt).getTime();
+    const total = Number.isFinite(start) ? Math.max(0, Math.floor((Date.now() - start) / 1000)) : 0;
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    return [hours, minutes, seconds].map(value => String(value).padStart(2, '0')).join(':');
+  }
+
+  function renderActivity() {
+    const profile = activityProfile || {};
+    const section = document.querySelector('#editorActivityPreview');
+    const updated = new Date(profile.activity_updated_at).getTime();
+    const recent = Number.isFinite(updated) && Date.now() - updated < 120000;
+    const logo = document.querySelector('#editorGameLogo');
+    if (profile.activityIcon !== logo.getAttribute('src')) {
+      logo.hidden = true;
+      logo.onload = () => { logo.hidden = false; };
+      if (profile.activityIcon) logo.src = profile.activityIcon;
+      else logo.removeAttribute('src');
+    }
+    section.hidden = !profile.activity_name || !recent || profile.status === 'invisible';
+    document.querySelector('#editorActivityName').textContent = profile.activity_name || '';
+    document.querySelector('#editorActivityDetails').textContent = profile.activity_name ? `Jogando Há ${activityElapsed(profile.activity_started_at)}` : '';
+    const away = profile.activity_details === 'Ausente';
+    const awayLabel = document.querySelector('#editorActivityTime');
+    awayLabel.textContent = away ? 'Ausente' : '';
+    awayLabel.hidden = !away;
+  }
+
+  window.setInterval(renderActivity, 1000);
+
   function showAccountDetails(profile) {
     if (Object.prototype.hasOwnProperty.call(profile, 'activity_name')) {
-      const section = document.querySelector('#editorActivityPreview');
-      const recent = profile.activity_updated_at && Date.now() - new Date(profile.activity_updated_at).getTime() < 120000;
-      const logo = document.querySelector('#editorGameLogo');
-      if (profile.activityIcon !== logo.getAttribute('src')) {
-        logo.hidden = true;
-        logo.onload = () => { logo.hidden = false; };
-        if (profile.activityIcon) logo.src = profile.activityIcon;
-        else logo.removeAttribute('src');
-      }
-      const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(profile.activity_started_at)) / 60000));
-      document.querySelector('#editorActivityTime').textContent = minutes ? 'Há ' + minutes + ' min' : 'Começou agora';
-      section.hidden = !profile.activity_name || !recent || profile.status === 'invisible';
-      document.querySelector('#editorActivityName').textContent = profile.activity_name || '';
-      document.querySelector('#editorActivityDetails').textContent = profile.activity_details || '';
+      activityProfile = { ...(activityProfile || {}), ...profile };
+      renderActivity();
     }
     if (Object.prototype.hasOwnProperty.call(profile, 'avatar_url')) {
       showAvatar(document.querySelector('.avatar > span'), profile.avatar_url);
