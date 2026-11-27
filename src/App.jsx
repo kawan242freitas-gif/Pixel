@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  AtSign, Bell, BellOff, CalendarDays, ChevronDown, ChevronRight, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
+  AtSign, Bell, BellOff, CalendarDays, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
   Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, MoreHorizontal, ArrowLeftRight,
-  MonitorUp, Play, Plus, Search, Send, Settings, Smile, Sparkles, Square, Trash2, Users, Volume2,
+  MessagesSquare, MonitorUp, Play, Plus, Search, Send, Settings, Smile, Sparkles, Square, Trash2, Users, Volume2,
   Video, VideoOff, TvMinimal, TvMinimalPlay, AudioLines, X,
 } from 'lucide-react'
 import { accountAuth, hasSupabase, supabase } from './supabase'
@@ -962,11 +962,11 @@ export default function App() {
           <button className="pc-event-link" onClick={() => notify('Eventos estará disponível em uma próxima etapa.')}><CalendarDays size={24} strokeWidth={2} /> Eventos</button>
           {groups.map((group) => <section key={group.id} className="pc-channel-group">
             <div className="pc-group-heading"><span>{group.name}</span><button title={`Criar canal em ${group.name}`} onClick={() => setDialog({ kind: 'channel', categoryId: group.id === 'text' || group.id === 'voice' ? null : group.id, type: group.id === 'voice' ? 'voice' : 'text' })}><Plus size={16} /></button></div>
-            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} onClick={() => { setChannelId(item.id); setMobileNav(false); if (item.type === 'voice' && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
+            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><div className={`pc-channel-row ${item.type === 'voice' ? 'has-actions' : ''}`}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} onClick={() => { setChannelId(item.id); setMobileNav(false); if (item.type === 'voice' && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
               onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setContext({ x: Math.min(event.clientX, innerWidth - 235), y: Math.min(event.clientY, innerHeight - 390), channel: item }) }}>
               {item.is_private ? <LockKeyhole size={17} /> : item.type === 'voice' ? <Volume2 size={18} /> : <Hash size={18} />}
               <span>{item.name}</span>{mutedChannels.includes(item.id) && <BellOff size={13} className="pc-channel-end" />}
-            </button>{item.type === 'voice' && voiceParticipants[item.id]?.length > 0 && <div className="pc-voice-participants">{voiceParticipants[item.id].map((peer) => {
+            </button>{item.type === 'voice' && <div className="pc-channel-hover-actions"><button type="button" title="Bate-papo" aria-label={`Abrir bate-papo de ${item.name}`} onClick={(event) => { event.stopPropagation(); notify(`Bate-papo de ${item.name} estará disponível em breve.`) }}><MessagesSquare size={16} /></button>{canManage && <button type="button" title="Editar canal" aria-label={`Editar canal ${item.name}`} onClick={(event) => { event.stopPropagation(); setDialog({ kind: 'edit-channel', value: item.name, channel: item }) }}><Cog size={16} /></button>}</div>}</div>{item.type === 'voice' && voiceParticipants[item.id]?.length > 0 && <div className="pc-voice-participants">{voiceParticipants[item.id].map((peer) => {
               const isMe = peer.user_id === user?.id
               const participant = isMe ? profile : peer.profiles || members.find((member) => member.user_id === peer.user_id)?.profiles
               const inMyCall = item.id === call.channelId

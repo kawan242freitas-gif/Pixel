@@ -63,13 +63,21 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-group-heading { color: #818181; display: flex; align-items: center; justify-content: space-between; text-transform: none; font-size: 12px; font-weight: 800; padding: 0 10px 6px 12px; }
 .pc-group-heading button { border: 0; background: none; color: #969696; display: grid; place-items: center; padding: 0; }
 .pc-group-heading button:hover { color: white; }
+.pc-channel-row { position: relative; }
 .pc-channel { width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 9px; background: transparent; color: #aaa; border: 0; border-radius: 9px; text-align: left; font-size: 15px; }
+.pc-channel-row.has-actions .pc-channel { padding-right: 64px; }
 .pc-channel svg { flex: none; color: #848484; }
 .pc-channel span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc-channel:hover { background: #1b1b1b; color: #e8e8e8; }
+.pc-channel-row:hover .pc-channel { background: #1b1b1b; color: #e8e8e8; }
 .pc-channel.selected { background: #292929; color: #f7f7f7; font-weight: 700; }
 .pc-channel.unread { color: #fff; font-weight: 700; }
 .pc-channel-end { margin-left: auto; }
+.pc-channel-hover-actions { position: absolute; z-index: 2; top: 50%; right: 6px; display: inline-flex; align-items: center; gap: 1px; opacity: 0; pointer-events: none; transform: translateY(-50%); transition: opacity 120ms ease; }
+.pc-channel-row:hover .pc-channel-hover-actions,.pc-channel-row:focus-within .pc-channel-hover-actions { opacity: 1; pointer-events: auto; }
+.pc-channel-hover-actions button { width: 25px; height: 25px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #a7a7a7; }
+.pc-channel-hover-actions button:hover,.pc-channel-hover-actions button:focus-visible { background: #303030; color: #fff; }
+.pc-channel-hover-actions button svg { width: 16px; height: 16px; }
 .pc-voice-participants { display: grid; gap: 2px; margin: 3px 0 7px 27px; }
 .pc-voice-participant { min-width: 0; height: 28px; display: flex; align-items: center; gap: 7px; padding: 2px 6px; border-radius: 7px; color: #b9b9b9; font-size: 12px; }
 .pc-voice-participant .pc-presence { display: none; }
