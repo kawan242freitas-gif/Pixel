@@ -8,7 +8,7 @@ const favoriteKey = (userId, serverId) => `polcord.soundboard.favorites.${userId
 const recentKey = (userId, serverId) => `polcord.soundboard.recent.${userId}.${serverId}`
 function savedIds(key) { try { return JSON.parse(localStorage.getItem(key) || '[]') } catch { return [] } }
 
-export default function Soundboard({ serverId, serverName, userId, canManage, onClose, onNotice, onPlay, onVolumeChange }) {
+export default function Soundboard({ anchorRef, serverId, serverName, userId, canManage, onClose, onNotice, onPlay, onVolumeChange }) {
   const [sounds, setSounds] = useState([])
   const [query, setQuery] = useState('')
   const [favorites, setFavorites] = useState(() => savedIds(favoriteKey(userId, serverId)))
@@ -17,6 +17,7 @@ export default function Soundboard({ serverId, serverName, userId, canManage, on
   const [error, setError] = useState('')
   const [volume, setVolume] = useState(() => Number(localStorage.getItem('polcord.soundboard.volume') ?? 80))
   const [showVolume, setShowVolume] = useState(false)
+  const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }))
   const fileInput = useRef(null)
 
   useEffect(() => { setFavorites(savedIds(favoriteKey(userId, serverId))); setRecent(savedIds(recentKey(userId, serverId))) }, [userId, serverId])
@@ -40,6 +41,19 @@ export default function Soundboard({ serverId, serverName, userId, canManage, on
     document.addEventListener('keydown', escape)
     return () => document.removeEventListener('keydown', escape)
   }, [onClose])
+  useEffect(() => {
+    const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight })
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+
+  const anchor = anchorRef?.current?.getBoundingClientRect()
+  const panelWidth = Math.min(360, viewport.width - 16)
+  const panelHeight = Math.min(430, viewport.height - 16)
+  const placement = anchor && viewport.width > 550 ? {
+    left: Math.min(Math.max(8, anchor.right + 8), viewport.width - panelWidth - 8),
+    bottom: Math.min(Math.max(8, viewport.height - anchor.bottom), viewport.height - panelHeight - 8),
+  } : undefined
 
   const matching = useMemo(() => sounds.filter((sound) => `${sound.name} ${sound.emoji || ''}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))), [sounds, query])
   const favoriteSounds = matching.filter((sound) => favorites.includes(sound.id))
@@ -84,7 +98,7 @@ export default function Soundboard({ serverId, serverName, userId, canManage, on
   function tiles(items) {
     return <div className="pc-soundboard-grid">{items.map((sound) => <div className="pc-soundboard-tile" key={sound.id}><button type="button" className="pc-soundboard-play" onClick={() => void play(sound)} title={`Reproduzir ${sound.name}`}><span>{sound.emoji || '🔊'}</span><b>{sound.name}</b></button><button type="button" className={`pc-soundboard-favorite ${favorites.includes(sound.id) ? 'active' : ''}`} onClick={() => toggleFavorite(sound.id)} aria-label={favorites.includes(sound.id) ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}><Star size={13} fill={favorites.includes(sound.id) ? 'currentColor' : 'none'} /></button>{canManage && <button type="button" className="pc-soundboard-remove" onClick={() => void removeSound(sound)} aria-label={`Excluir ${sound.name}`}><Trash2 size={13} /></button>}</div>)}</div>
   }
-  return <div className="pc-soundboard-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="pc-soundboard" role="dialog" aria-modal="false" aria-label={`Sons de ${serverName}`} onMouseDown={(event) => event.stopPropagation()}>
+  return <div className="pc-soundboard-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="pc-soundboard" style={placement} role="dialog" aria-modal="false" aria-label={`Sons de ${serverName}`} onMouseDown={(event) => event.stopPropagation()}>
     <header><strong>Sons</strong><button type="button" onClick={onClose} aria-label="Fechar sons"><X size={18} /></button></header>
     <div className="pc-soundboard-search"><Search size={18} /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Encontre o som perfeito" aria-label="Buscar sons" /><button type="button" title="Volume dos sons" onClick={() => setShowVolume(!showVolume)}><Volume2 size={19} /></button></div>
     {showVolume && <label className="pc-soundboard-volume">Volume: {volume}%<input type="range" min="0" max="100" value={volume} onChange={(event) => { const value = Number(event.target.value); setVolume(value); onVolumeChange(value); localStorage.setItem('polcord.soundboard.volume', String(value)) }} /></label>}
