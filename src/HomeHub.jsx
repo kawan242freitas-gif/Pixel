@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import {
   ArrowLeft, Bell, Bookmark, CalendarDays, Compass, FileText, Film, Heart, Home, Image as ImageIcon,
-  ListChecks, MessageCircle, MoreHorizontal, Paperclip, Play, Search, Send, Share2, Smile,
-  HeadphoneOff, Headphones, Mic, MicOff, Settings, Users, Video,
+  ListChecks, MessageCircle, MoreHorizontal, Paperclip, Phone, Play, Search, Send, Share2, Smile,
+  HeadphoneOff, Headphones, Mic, MicOff, Settings, UserPlus, Users, Video,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
 import './home-hub.css'
@@ -179,15 +179,23 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
         </div>
       </aside>
 
-      {selectedPerson ? <main className="pc-hub-direct-view">
-        <header><button onClick={() => setSelectedPerson(null)} aria-label="Voltar ao feed"><ArrowLeft /></button><Avatar person={selectedPerson} size={42} /><span><b>{nameOf(selectedPerson)}</b><small>@{selectedPerson.username || 'usuario'}</small></span></header>
+      {selectedPerson ? <div className="pc-hub-direct-area"><main className="pc-hub-direct-view">
+        <header><button onClick={() => setSelectedPerson(null)} aria-label="Voltar ao feed"><ArrowLeft /></button><Avatar person={selectedPerson} size={42} /><span><b>{nameOf(selectedPerson)}</b><small>@{selectedPerson.username || 'usuario'}</small></span><div className="pc-hub-direct-actions"><button onClick={() => onNotice(`Chamada de voz com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de voz com ${nameOf(selectedPerson)}`} title="Chamada de voz"><Phone /></button><button onClick={() => onNotice(`Chamada de vídeo com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de vídeo com ${nameOf(selectedPerson)}`} title="Chamada de vídeo"><Video /></button><button onClick={() => onNotice('Mais opções da conversa estarão disponíveis em breve.')} aria-label="Mais opções" title="Mais opções"><MoreHorizontal /></button></div></header>
         <div className="pc-hub-direct-messages">
           {!selectedMessages.length && <div className="pc-hub-direct-empty"><Avatar person={selectedPerson} size={68} /><h2>{nameOf(selectedPerson)}</h2><p>Este é o começo da conversa entre vocês.</p></div>}
           {selectedMessages.map((item) => <div key={item.id} className={`pc-hub-direct-row ${item.sender_id === profile?.id ? 'own' : ''}`}><Avatar person={item.sender_id === profile?.id ? profile : selectedPerson} size={34} /><div><b>{item.sender_id === profile?.id ? nameOf(profile) : nameOf(selectedPerson)}</b><p>{item.content}</p><time>{new Date(item.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time></div></div>)}
           <span ref={directEnd} />
         </div>
         <form className="pc-hub-direct-composer" onSubmit={sendDirect}><button type="button" onClick={() => setDirectDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button><input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button disabled={!directDraft.trim() || sendingDirect} aria-label="Enviar mensagem"><Send /></button></form>
-      </main> : <main className="pc-hub-feed">
+      </main><aside className="pc-hub-direct-profile" aria-label={`Perfil de ${nameOf(selectedPerson)}`}>
+        <div className="pc-hub-direct-profile-banner" style={selectedPerson.banner_url ? { backgroundImage: `url("${selectedPerson.banner_url}")` } : undefined} />
+        <div className="pc-hub-direct-profile-body"><div className="pc-hub-direct-profile-avatar"><Avatar person={selectedPerson} size={78} /><i className={selectedPerson.status || 'online'} /></div><h2>{nameOf(selectedPerson)}</h2><p className="pc-hub-direct-profile-handle">@{selectedPerson.username || 'usuario'}{selectedPerson.pronouns && <span> · {selectedPerson.pronouns}</span>}</p>
+          {selectedPerson.custom_status && <p className="pc-hub-direct-profile-status">{selectedPerson.custom_status_emoji} {selectedPerson.custom_status}</p>}
+          <div className="pc-hub-direct-profile-buttons"><button onClick={() => onNotice(`Pedido de amizade enviado para ${nameOf(selectedPerson)}.`)}><UserPlus />Adicionar</button><button onClick={() => onNotice('Mais opções do perfil estarão disponíveis em breve.')} aria-label="Mais opções do perfil"><MoreHorizontal /></button></div>
+          {selectedPerson.bio && <section><span>Sobre</span><p>{selectedPerson.bio}</p></section>}
+          {selectedPerson.profile_tag && <section><span>Tag</span><p>{selectedPerson.profile_tag}</p></section>}
+        </div>
+      </aside></div> : <main className="pc-hub-feed">
         <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => onNotice('Criador de histórias será aberto em breve.')}><span className="pc-hub-story-ring own"><Avatar person={profile} size={48} /><i>+</i></span><small>Sua história</small></button>{people.filter((person) => person !== profile).slice(0, 7).map((person) => <button key={person.id || person.username} onClick={() => onNotice(`História de ${nameOf(person)}`)}><span className="pc-hub-story-ring"><Avatar person={person} size={48} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
 
         <section className="pc-hub-composer"><div><Avatar person={profile} size={40} /><textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Compartilhe alguma coisa..." rows={1} /><button onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button></div>{attachment && <div className="pc-hub-attachment"><Paperclip size={15} />{attachment.question || attachment.name}<button onClick={() => setAttachment(null)} aria-label="Remover anexo">×</button></div>}<footer><input ref={fileInput} type="file" hidden onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = '' }} /><button onClick={() => openPicker('image')}><ImageIcon />Imagem</button><button onClick={() => openPicker('video')}><Video />Vídeo</button><button onClick={addPoll}><ListChecks />Enquete</button><button onClick={() => openPicker('file')}><Paperclip />Anexo</button><span /><button className="pc-hub-audience" onClick={() => setAudience((value) => value === 'Público' ? 'Amigos' : 'Público')}>{audience}</button><button className="pc-hub-publish" disabled={!draft.trim() && !attachment} onClick={addPost}>Publicar</button></footer></section>

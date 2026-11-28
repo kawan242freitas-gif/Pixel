@@ -21,7 +21,7 @@
 .pc-hub-avatar { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: linear-gradient(145deg,#727dff,#da58ac); color: #fff; font-weight: 800; font-size: 12px; }
 .pc-hub-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .pc-hub-layout { height: calc(100% - 62px); display: grid; grid-template-columns: 235px minmax(340px, 1fr); gap: 14px; padding: 14px; overflow: hidden; }
-.pc-hub-chats, .pc-hub-direct-view, .pc-hub-stories, .pc-hub-composer, .pc-hub-post, .pc-hub-people-grid, .pc-hub-events article { border: 1px solid #29292f; background: #131316; box-shadow: 0 10px 30px #0003; }
+.pc-hub-chats, .pc-hub-direct-view, .pc-hub-direct-profile, .pc-hub-stories, .pc-hub-composer, .pc-hub-post, .pc-hub-people-grid, .pc-hub-events article { border: 1px solid #29292f; background: #131316; box-shadow: 0 10px 30px #0003; }
 .pc-hub-chats { min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; }
 .pc-hub-chats-title { height: 53px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
 .pc-hub-chats-title h2 { margin: 0; font: 800 17px var(--font-display); }
@@ -110,6 +110,7 @@
 .pc-hub-empty { min-height: 220px; display: grid; place-content: center; justify-items: center; color: #74747d; text-align: center; }
 .pc-hub-empty h3 { margin: 10px 0 2px; color: #bbb; }
 .pc-hub-empty p { margin: 0; }
+.pc-hub-direct-area { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 260px; gap: 12px; overflow: hidden; }
 .pc-hub-direct-view { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; }
 .pc-hub-direct-view > header { height: 63px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid #29292f; }
 .pc-hub-direct-view > header > button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: #a5a5ae; }
@@ -118,6 +119,10 @@
 .pc-hub-direct-view > header > span { display: grid; gap: 2px; }
 .pc-hub-direct-view > header b { font-size: 14px; }
 .pc-hub-direct-view > header small { color: #85858e; font-size: 11px; }
+.pc-hub-direct-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.pc-hub-direct-actions button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: #a7a7b0; }
+.pc-hub-direct-actions button:hover { background: #26262d; color: #fff; }
+.pc-hub-direct-actions svg { width: 19px; }
 .pc-hub-direct-messages { min-height: 0; flex: 1; overflow-y: auto; padding: 20px; scrollbar-width: thin; scrollbar-color: #3a3a42 transparent; }
 .pc-hub-direct-empty { min-height: 100%; display: grid; place-content: center; justify-items: center; color: #85858e; text-align: center; }
 .pc-hub-direct-empty h2 { margin: 12px 0 2px; color: #eee; }
@@ -136,9 +141,33 @@
 .pc-hub-direct-composer button:last-child { background: #5865f2; color: #fff; }
 .pc-hub-direct-composer button:disabled { opacity: .42; }
 .pc-hub-direct-composer svg { width: 19px; }
+.pc-hub-direct-profile { min-width: 0; min-height: 0; border-radius: 14px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a3a42 transparent; }
+.pc-hub-direct-profile-banner { height: 104px; background: linear-gradient(135deg,#3945a1,#713f84 60%,#b25a75); background-position: center; background-size: cover; }
+.pc-hub-direct-profile-body { padding: 0 16px 18px; }
+.pc-hub-direct-profile-avatar { position: relative; width: max-content; margin-top: -39px; }
+.pc-hub-direct-profile-avatar .pc-hub-avatar { border: 5px solid #131316; }
+.pc-hub-direct-profile-avatar i { position: absolute; right: 3px; bottom: 5px; width: 15px; height: 15px; border: 3px solid #131316; border-radius: 50%; background: #3ddc84; }
+.pc-hub-direct-profile-avatar i.idle { background: #f5b041; }
+.pc-hub-direct-profile-avatar i.dnd { background: #ff5a5a; }
+.pc-hub-direct-profile-avatar i.invisible { background: #777780; }
+.pc-hub-direct-profile h2 { margin: 10px 0 2px; font: 800 20px var(--font-display); }
+.pc-hub-direct-profile-handle { margin: 0; color: #92929c; font-size: 12px; }
+.pc-hub-direct-profile-status { margin: 14px 0 0; padding: 9px 10px; border-radius: 9px; background: #1d1d22; color: #d6d6dc; font-size: 12px; overflow-wrap: anywhere; }
+.pc-hub-direct-profile-buttons { display: grid; grid-template-columns: 1fr 38px; gap: 7px; margin-top: 14px; }
+.pc-hub-direct-profile-buttons button { height: 38px; display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 9px; background: #24242b; color: #eee; font-size: 12px; font-weight: 700; }
+.pc-hub-direct-profile-buttons button:hover { background: #303038; }
+.pc-hub-direct-profile-buttons svg { width: 17px; }
+.pc-hub-direct-profile-body > section { margin-top: 16px; padding-top: 13px; border-top: 1px solid #29292f; }
+.pc-hub-direct-profile-body > section span { color: #777782; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.pc-hub-direct-profile-body > section p { margin: 6px 0 0; color: #d1d1d6; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
 
 @media (max-width: 1200px) {
   .pc-hub-layout { grid-template-columns: 210px minmax(340px,1fr); }
+  .pc-hub-direct-area { grid-template-columns: minmax(0,1fr) 230px; }
+}
+@media (max-width: 1050px) {
+  .pc-hub-direct-area { grid-template-columns: minmax(0,1fr); }
+  .pc-hub-direct-profile { display: none; }
 }
 @media (max-width: 900px) {
   .pc-hub-topbar { gap: 8px; padding: 0 12px; }
