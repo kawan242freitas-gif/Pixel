@@ -27,6 +27,19 @@ create table public.profiles (
   created_at timestamptz not null default now()
 );
 
+create table public.user_devices (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  device_id text not null check (char_length(device_id) between 8 and 80),
+  device_name text not null check (char_length(device_name) between 1 and 160),
+  device_type text not null check (device_type in ('desktop', 'browser', 'mobile')),
+  platform text not null default '',
+  browser text not null default '',
+  first_login_at timestamptz not null default now(),
+  last_login_at timestamptz not null default now(),
+  last_active_at timestamptz not null default now(),
+  primary key (user_id, device_id)
+);
+
 create table public.servers (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 2 and 80),
@@ -236,6 +249,7 @@ end;
 $$;
 
 alter table public.profiles enable row level security;
+alter table public.user_devices enable row level security;
 alter table public.servers enable row level security;
 alter table public.server_members enable row level security;
 alter table public.categories enable row level security;
@@ -248,6 +262,9 @@ alter table public.call_signals enable row level security;
 
 create policy "profiles_read" on public.profiles for select to authenticated using (true);
 create policy "profiles_update_self" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+create policy "users read own devices" on public.user_devices for select to authenticated using (auth.uid() = user_id);
+create policy "users register own devices" on public.user_devices for insert to authenticated with check (auth.uid() = user_id);
+create policy "users update own devices" on public.user_devices for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 create policy "servers_read_members" on public.servers for select to authenticated using (owner_id = auth.uid() or public.is_server_member(id));
 create policy "servers_create" on public.servers for insert to authenticated with check (owner_id = auth.uid());
@@ -297,7 +314,7 @@ grant execute on function public.is_server_member(uuid) to authenticated;
 grant execute on function public.can_manage_server(uuid) to authenticated;
 grant execute on function public.is_server_owner(uuid) to authenticated;
 grant execute on function public.can_read_channel(uuid) to authenticated;
-grant select, insert, update, delete on public.profiles, public.servers, public.server_members,
+grant select, insert, update, delete on public.profiles, public.user_devices, public.servers, public.server_members,
   public.categories, public.channels, public.messages, public.server_invites,
   public.call_peers, public.call_signals to authenticated;
 revoke all on public.call_moderation from public, anon, authenticated;

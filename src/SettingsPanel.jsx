@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Bell, Brush, Check, CircleUserRound, Code2, Gamepad2, Keyboard, LogOut, Mic, Pencil, Search,
-  ShieldCheck, Sparkles, Volume2, X,
+  Bell, Brush, Check, CircleUserRound, Code2, Gamepad2, Globe2, Keyboard, Laptop, LogOut, Mic, Pencil, RefreshCw, Search,
+  ShieldCheck, Smartphone, Sparkles, Volume2, X,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
 import { NotificationDetails, ShortcutsSettings, VoiceSettings } from './ExtraSettings.jsx'
+import { currentDeviceId, currentDeviceSummary, listUserDevices, registerCurrentDevice } from './deviceSessions'
 
 const KEY = 'polcord.settings.v1'
 function DevicesIcon({ size = 16 }) {
@@ -107,6 +108,9 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
   const [chosenProcess, setChosenProcess] = useState('')
   const [customGameName, setCustomGameName] = useState('')
   const [notificationPermission, setNotificationPermission] = useState(() => window.Notification?.permission || 'unsupported')
+  const [devices, setDevices] = useState([])
+  const [devicesLoading, setDevicesLoading] = useState(false)
+  const [devicesError, setDevicesError] = useState('')
   const wallpaperInput = useRef(null)
   const name = profile?.display_name || profile?.username || 'Usuário'
 
@@ -117,6 +121,21 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
     window.polcordDesktop.listRunningProcesses().then(names => { if (live) setRunningProcesses(Array.isArray(names) ? names : []) }).catch(() => {})
     return () => { live = false }
   }, [section])
+  useEffect(() => {
+    if (section !== 'devices' || !profile?.id) return
+    let live = true
+    const load = async () => {
+      setDevicesLoading(true)
+      await registerCurrentDevice(profile.id)
+      const { data, error } = await listUserDevices(profile.id)
+      if (!live) return
+      setDevices(error ? [currentDeviceSummary()] : data || [])
+      setDevicesError(error ? 'A sincronização dos outros dispositivos precisa ser ativada no Supabase.' : '')
+      setDevicesLoading(false)
+    }
+    void load()
+    return () => { live = false }
+  }, [section, profile?.id])
   useEffect(() => {
     try { localStorage.setItem(KEY, JSON.stringify(settings)) } catch { /* O navegador pode limitar o armazenamento. */ }
     applySettings(settings)
@@ -198,7 +217,7 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
         {section === 'appearance' && <><h2>Aparência</h2><p className="pset-lead">O tema vale só para este aparelho; o papel de parede segue a sua conta.</p><label className="pset-label">PAPEL DE PAREDE</label><div className="pset-wallpapers">{wallpapers.map(([id, label]) => <button key={id} type="button" className={`pset-wallpaper ${id} ${settings.wallpaper === id ? 'active' : ''}`} onClick={() => setSettings((current) => ({ ...current, wallpaper: id, wallpaperUrl: '' }))}><i /><b>{label}</b></button>)}</div><div className="pset-wallpaper-input"><button type="button" className="pset-primary" onClick={() => wallpaperInput.current?.click()}>Enviar imagem ou GIF</button><input ref={wallpaperInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={(event) => { void uploadWallpaper(event.target.files?.[0]); event.target.value = '' }} /><input value={wallpaperLink} onChange={(event) => setWallpaperLink(event.target.value)} placeholder="ou cole um link de imagem" aria-label="Link do papel de parede" /><button type="button" onClick={useWallpaperLink}>Usar link</button></div><p className="pset-help">Imagens e GIFs de até 10 MB.</p><PreferenceRow title="Mostrar o tema e o papel de parede dos servidores" description="Dentro de um servidor que escolheu um visual, ele aparece no lugar do seu." checked={settings.showServerTheme} onChange={(value) => change('showServerTheme', value)} /><label className="pset-label">TEMA</label><div className="pset-themes">{themes.map(([id, label, surface, background, accent]) => <button key={id} type="button" className={settings.theme === id ? 'active' : ''} onClick={() => change('theme', id)}><i style={{ background, color: accent }}><span style={{ background: surface }} /><em style={{ background: accent }} /></i><b>{label}</b></button>)}</div><div className="pset-narrow"><label className="pset-label" htmlFor="psetTextSize">Tamanho do texto: {settings.textSize}%</label><input id="psetTextSize" type="range" min="80" max="130" step="5" value={settings.textSize} onChange={(event) => change('textSize', Number(event.target.value))} /><label className="pset-label">Densidade das mensagens</label><Segmented options={[["comfortable", 'Confortável'], ['compact', 'Compacta']]} value={settings.density} onChange={(value) => change('density', value)} /><label className="pset-label">Molduras no chat</label><Segmented options={[["hover", 'Animar ao passar o mouse'], ['still', 'Paradas'], ['hidden', 'Esconder']]} value={settings.chatFrames} onChange={(value) => change('chatFrames', value)} /><label className="pset-label">Animações</label><Segmented options={[["system", 'Do sistema'], ['all', 'Todas'], ['reduced', 'Reduzidas']]} value={settings.motion} onChange={(value) => change('motion', value)} /><PreferenceRow title="Relógio de 24 horas" checked={settings.clock24} onChange={(value) => change('clock24', value)} /><PreferenceRow title="Corretor ortográfico" description="Mostra sugestões de correção enquanto você escreve." checked={settings.spellcheck} onChange={(value) => change('spellcheck', value)} /></div></>}
         {section === 'notifications' && <><h2>Notificações e sons</h2><div className="pset-narrow"><div className="pset-permission"><span><strong>{notificationPermission === 'granted' ? 'O navegador permite as notificações do POLCORD' : notificationPermission === 'denied' ? 'Notificações bloqueadas no navegador' : 'Notificações do navegador'}</strong><small>Teste: clique, troque de aplicativo e espere 4 segundos.</small></span><button type="button" onClick={testNotification}>Testar notificação</button></div><PreferenceRow title="Notificações do sistema" description="Avisa de novas mensagens com a aba em segundo plano." checked={settings.systemNotifications} onChange={(value) => change('systemNotifications', value)} /><PreferenceRow title="Só quando me mencionarem" checked={settings.mentionsOnly} onChange={(value) => change('mentionsOnly', value)} /><PreferenceRow title="Sons" description="Liga ou desliga todos os sons do app." checked={settings.sounds} onChange={(value) => change('sounds', value)} /><label className="pset-label" htmlFor="psetSoundVolume">Volume dos sons: {settings.soundVolume}%</label><input id="psetSoundVolume" type="range" min="0" max="100" value={settings.soundVolume} onChange={(event) => change('soundVolume', Number(event.target.value))} /><label className="pset-label">SOM DAS NOTIFICAÇÕES</label><div className="pset-sounds">{sounds.map(([id, label, description]) => <div key={id} className={settings.sound === id ? 'active' : ''}><button type="button" onClick={() => change('sound', id)}><strong>{label}</strong><small>{description}</small></button><button type="button" onClick={() => playSettingsSound(id, settings.soundVolume)}>▶ Mensagem</button><button type="button" onClick={() => playSettingsSound(id, settings.soundVolume)}>▶ Menção</button></div>)}</div></div></>}
         {section === 'notifications' && <NotificationDetails settings={settings} change={change} playSound={playSettingsSound} />}
-        {section === 'devices' && <><h2>Dispositivos</h2><p className="pset-lead">Seus dispositivos conectados aparecerão aqui quando estiverem disponíveis.</p></>}
+        {section === 'devices' && <><h2>Dispositivos</h2><p className="pset-lead">Aparelhos e navegadores que fizeram login nesta conta.</p><div className="pset-devices-head"><strong>{devices.length} {devices.length === 1 ? 'dispositivo' : 'dispositivos'}</strong><button type="button" disabled={devicesLoading} onClick={async () => { setDevicesLoading(true); await registerCurrentDevice(profile.id); const { data, error } = await listUserDevices(profile.id); setDevices(error ? [currentDeviceSummary()] : data || []); setDevicesError(error ? 'A sincronização dos outros dispositivos precisa ser ativada no Supabase.' : ''); setDevicesLoading(false) }}><RefreshCw size={15} className={devicesLoading ? 'spin' : ''} /> Atualizar</button></div>{devicesError && <p className="pset-devices-error">{devicesError}</p>}<div className="pset-device-list">{devicesLoading && !devices.length ? <div className="pset-device-empty">Carregando dispositivos...</div> : devices.map((device) => { const current = device.device_id === currentDeviceId(); const online = current || Date.now() - new Date(device.last_active_at).getTime() < 6 * 60_000; const Icon = device.device_type === 'mobile' ? Smartphone : device.device_type === 'desktop' ? Laptop : Globe2; return <article key={device.device_id} className={current ? 'current' : ''}><span className="pset-device-icon"><Icon size={22} /></span><div><strong>{device.device_name}</strong><span>{device.browser}{device.platform ? ` · ${device.platform}` : ''}</span><small>Última atividade: {current ? 'agora' : new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(device.last_active_at))}</small></div><span className={`pset-device-state ${online ? 'online' : ''}`}>{current ? 'Este dispositivo' : online ? 'Ativo' : 'Offline'}</span></article> })}</div></>}
         {section === 'voice' && <VoiceSettings settings={settings} change={change} onNotice={onNotice} />}
         {section === 'shortcuts' && <ShortcutsSettings />}
         {section === 'news' && <><h2>Novidades</h2><p className="pset-lead">As novidades do POLCORD serão mostradas aqui.</p></>}

@@ -11,6 +11,7 @@ import { useVoiceCall } from './useVoiceCall'
 import SettingsPanel, { applySettings, playSettingsSound, readSettings } from './SettingsPanel.jsx'
 import Soundboard from './Soundboard.jsx'
 import { activityIcon, activeActivity, useRichPresence } from './richPresence'
+import { registerCurrentDevice } from './deviceSessions'
 
 const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
@@ -518,6 +519,14 @@ export default function App() {
     })
     return () => data.subscription.unsubscribe()
   }, [])
+  useEffect(() => {
+    if (!session?.user?.id) return
+    const touch = () => { if (document.visibilityState === 'visible') void registerCurrentDevice(session.user.id) }
+    void registerCurrentDevice(session.user.id, true)
+    const timer = window.setInterval(touch, 5 * 60_000)
+    document.addEventListener('visibilitychange', touch)
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', touch) }
+  }, [session?.user?.id])
   useEffect(() => {
     if (session?.user?.id === profile?.id) setKnownAccounts(rememberAccount(session, profile))
   }, [session?.user?.id, profile?.id, profile?.display_name, profile?.username, profile?.avatar_url])
