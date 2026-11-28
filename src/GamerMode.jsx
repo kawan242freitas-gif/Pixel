@@ -1,5 +1,6 @@
 import { Gamepad2, Search, Trophy, Users, Wifi } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { adjacentGameIndex, filterInstalledGames } from './gameNavigation'
 import './gamer-mode.css'
 
 const previewGames = [
@@ -16,6 +17,7 @@ export default function GamerMode({ profile, onNotice }) {
   const [games, setGames] = useState(available ? [] : previewGames)
   const [selectedId, setSelectedId] = useState(null)
   const [loading, setLoading] = useState(available)
+  const carouselRef = useRef(null)
   const selected = useMemo(() => games.find((game) => game.id === selectedId) || games[0], [games, selectedId])
 
   useEffect(() => {
@@ -23,12 +25,32 @@ export default function GamerMode({ profile, onNotice }) {
     let active = true
     desktop.listInstalledGames().then((items) => {
       if (!active) return
-      const installed = Array.isArray(items) ? items : []
+      const installed = filterInstalledGames(items)
       setGames(installed)
       setSelectedId(installed[0]?.id || null)
     }).catch(() => active && onNotice('Não foi possível carregar os jogos instalados.')).finally(() => active && setLoading(false))
     return () => { active = false }
   }, [available, desktop, onNotice])
+
+  function selectRelative(step) {
+    setSelectedId((current) => {
+      const index = adjacentGameIndex(games, current, step)
+      if (index < 0) return current
+      requestAnimationFrame(() => carouselRef.current?.children[index]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }))
+      return games[index].id
+    })
+  }
+
+  useEffect(() => {
+    const navigate = (event) => {
+      if (event.target instanceof HTMLElement && event.target.matches('input,textarea,select,[contenteditable="true"]')) return
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      event.preventDefault()
+      selectRelative(event.key === 'ArrowRight' ? 1 : -1)
+    }
+    window.addEventListener('keydown', navigate)
+    return () => window.removeEventListener('keydown', navigate)
+  }, [games])
 
   async function openGame(game) {
     setSelectedId(game.id)
@@ -54,7 +76,7 @@ export default function GamerMode({ profile, onNotice }) {
 
     <section className="pc-gamer-library" aria-label="Jogos instalados">
       <div className="pc-gamer-library-head"><span><strong>Meus jogos</strong><small>{available ? 'Steam e Epic Games' : 'Prévia visual no navegador'}</small></span><span><Search /> Buscar</span></div>
-      <div className="pc-gamer-carousel">
+      <div ref={carouselRef} className="pc-gamer-carousel" onWheel={(event) => { if (!games.length) return; event.preventDefault(); selectRelative((Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) > 0 ? 1 : -1) }}>
         {loading && [1, 2, 3, 4].map((item) => <span className="pc-game-card loading" key={item} />)}
         {!loading && games.map((game, index) => <button className={`pc-game-card ${selected?.id === game.id ? 'active' : ''}`} style={{ '--pc-card-accent': game.accent || `hsl(${(index * 67 + 145) % 360} 72% 60%)` }} key={game.id} onClick={() => void openGame(game)} aria-label={`Abrir ${game.name}`}>
           <span className="pc-game-art">{game.icon ? <img src={game.icon} alt="" /> : <b>{initials(game.name)}</b>}</span><span className="pc-game-copy"><strong>{game.name}</strong><small>{game.source || 'Instalado'}</small></span>
