@@ -32,7 +32,8 @@
 .pc-gamer-library-head small { color: #7f8994; font-size: 11px; }
 .pc-gamer-library-head > span:last-child { display: flex; align-items: center; gap: 6px; color: #a8b0ba; font-size: 12px; }
 .pc-gamer-library-head svg { width: 15px; }
-.pc-gamer-carousel { display: flex; align-items: end; gap: 12px; min-height: 158px; padding: 6px 2px 2px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #ffffff35 transparent; }
+.pc-gamer-carousel { display: flex; align-items: end; gap: 12px; min-height: 158px; padding: 6px 2px 2px; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; }
+.pc-gamer-carousel::-webkit-scrollbar { display: none; }
 .pc-game-card { width: 150px; height: 124px; flex: none; display: grid; grid-template-rows: 1fr auto; padding: 0; overflow: hidden; border: 1px solid #ffffff1c; border-radius: 13px; background: #12161d; color: #fff; text-align: left; transform-origin: bottom; transition: width .2s,height .2s,transform .2s,border-color .2s; }
 .pc-game-card:hover { transform: translateY(-4px); border-color: #ffffff55; }
 .pc-game-card.active { width: 196px; height: 154px; border-color: var(--pc-card-accent); box-shadow: 0 0 0 2px color-mix(in srgb,var(--pc-card-accent) 24%,transparent),0 14px 30px #0009; }
