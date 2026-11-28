@@ -8,6 +8,13 @@ export function adjacentGameIndex(games, selectedId, step) {
   return (current + step + games.length) % games.length
 }
 
+export function carouselDirectionForKey(event) {
+  if (event?.ctrlKey || event?.metaKey || event?.altKey) return 0
+  if (event?.code === 'ArrowLeft' || event?.code === 'KeyA') return -1
+  if (event?.code === 'ArrowRight' || event?.code === 'KeyD') return 1
+  return 0
+}
+
 export function gameArtworkCandidates(game, verifiedArtwork = '') {
   return [...new Set([
     verifiedArtwork,

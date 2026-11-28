@@ -1,6 +1,6 @@
 import { Gamepad2, Search, Trophy, Users, Wifi } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { adjacentGameIndex, filterInstalledGames, gameArtworkCandidates } from './gameNavigation'
+import { adjacentGameIndex, carouselDirectionForKey, filterInstalledGames, gameArtworkCandidates } from './gameNavigation'
 import './gamer-mode.css'
 
 const previewGames = [
@@ -82,9 +82,10 @@ export default function GamerMode({ profile, onNotice }) {
   useEffect(() => {
     const navigate = (event) => {
       if (event.target instanceof HTMLElement && event.target.matches('input,textarea,select,[contenteditable="true"]')) return
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      const direction = carouselDirectionForKey(event)
+      if (!direction) return
       event.preventDefault()
-      selectRelative(event.key === 'ArrowRight' ? 1 : -1)
+      selectRelative(direction)
     }
     window.addEventListener('keydown', navigate)
     return () => window.removeEventListener('keydown', navigate)
