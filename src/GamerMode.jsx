@@ -1,6 +1,6 @@
 import { Gamepad2, Search, Trophy, Users, Wifi } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { adjacentGameIndex, filterInstalledGames } from './gameNavigation'
+import { adjacentGameIndex, filterInstalledGames, gameArtworkCandidates } from './gameNavigation'
 import './gamer-mode.css'
 
 const previewGames = [
@@ -10,6 +10,14 @@ const previewGames = [
 ]
 
 function initials(name) { return String(name || 'Jogo').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() }
+function GameArtwork({ game }) {
+  const candidates = gameArtworkCandidates(game)
+  const [candidate, setCandidate] = useState(0)
+  useEffect(() => setCandidate(0), [game?.id, game?.icon])
+  return candidates[candidate]
+    ? <img src={candidates[candidate]} alt="" loading="lazy" onError={() => setCandidate((current) => current + 1)} />
+    : <b>{initials(game?.name)}</b>
+}
 
 export default function GamerMode({ profile, onNotice }) {
   const desktop = window.polcordDesktop
@@ -68,7 +76,7 @@ export default function GamerMode({ profile, onNotice }) {
 
     <section className="pc-gamer-hero" aria-live="polite">
       <span className="pc-gamer-eyebrow">BIBLIOTECA LOCAL</span>
-      <div className="pc-gamer-hero-icon">{selected?.icon ? <img src={selected.icon} alt="" /> : <Gamepad2 />}</div>
+      <div className="pc-gamer-hero-icon">{selected ? <GameArtwork game={selected} /> : <Gamepad2 />}</div>
       <h1>{selected?.name || (loading ? 'Procurando jogos…' : 'Sua biblioteca está vazia')}</h1>
       <p>{selected ? `${selected.source || 'Jogo instalado'} · Clique no card para iniciar` : 'Instale um jogo pela Steam ou Epic Games para ele aparecer aqui.'}</p>
       <div className="pc-gamer-stats"><span><b>{games.length}</b> jogos encontrados</span><span><b>LOCAL</b> biblioteca deste computador</span><span><b>PLAY</b> abertura direta</span></div>
@@ -79,7 +87,7 @@ export default function GamerMode({ profile, onNotice }) {
       <div ref={carouselRef} className="pc-gamer-carousel" onWheel={(event) => { if (!games.length) return; event.preventDefault(); selectRelative((Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) > 0 ? 1 : -1) }}>
         {loading && [1, 2, 3, 4].map((item) => <span className="pc-game-card loading" key={item} />)}
         {!loading && games.map((game, index) => <button className={`pc-game-card ${selected?.id === game.id ? 'active' : ''}`} style={{ '--pc-card-accent': game.accent || `hsl(${(index * 67 + 145) % 360} 72% 60%)` }} key={game.id} onClick={() => void openGame(game)} aria-label={`Abrir ${game.name}`}>
-          <span className="pc-game-art">{game.icon ? <img src={game.icon} alt="" /> : <b>{initials(game.name)}</b>}</span><span className="pc-game-copy"><strong>{game.name}</strong><small>{game.source || 'Instalado'}</small></span>
+          <span className="pc-game-art"><GameArtwork game={game} /></span><span className="pc-game-copy"><strong>{game.name}</strong><small>{game.source || 'Instalado'}</small></span>
         </button>)}
       </div>
     </section>
