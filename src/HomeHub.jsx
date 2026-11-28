@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import {
-  ArrowLeft, Bell, Bookmark, CalendarDays, ChevronLeft, ChevronRight, Compass, FileText, Film, Gamepad2, Heart, Home, Image as ImageIcon,
+  Bell, Bookmark, CalendarDays, ChevronLeft, ChevronRight, Compass, FileText, Film, Gamepad2, Heart, Home, Image as ImageIcon,
   ListChecks, MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Phone, Search, Send, Share2, Smile,
   Users, Video, X,
 } from 'lucide-react'
@@ -84,6 +84,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const selectedMessages = selectedPerson ? directMessages.filter((item) =>
     (item.sender_id === profile?.id && item.recipient_id === selectedPerson.id)
     || (item.sender_id === selectedPerson.id && item.recipient_id === profile?.id)) : []
+  const unreadDirectCount = directMessages.filter((item) => item.recipient_id === profile?.id && !item.read_at).length
   const selectedMember = selectedPerson ? members.find((item) => item.user_id === selectedPerson.id) || { user_id: selectedPerson.id, role: 'member', profiles: selectedPerson } : null
   const storyPeople = useMemo(() => people.filter((person) => storyId(person) && storyId(person) !== storyId(profile)), [people, profile])
   const currentStory = storyPerson ? storyInteractions[storyId(storyPerson)] || { liked: false, comments: [] } : { liked: false, comments: [] }
@@ -156,6 +157,23 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     catch { onNotice('Não foi possível copiar a publicação.') }
   }
   useEffect(() => { directEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [selectedMessages.length, selectedPerson?.id])
+  useEffect(() => {
+    if (!selectedPerson?.id || !profile?.id) return undefined
+    const unreadIds = directMessages.filter((item) => item.sender_id === selectedPerson.id && item.recipient_id === profile.id && !item.read_at).map((item) => item.id)
+    if (!unreadIds.length) return undefined
+    let active = true
+    const readAt = new Date().toISOString()
+    async function markConversationRead() {
+      if (hasSupabase) {
+        const { error } = await supabase.from('direct_messages').update({ read_at: readAt })
+          .eq('sender_id', selectedPerson.id).eq('recipient_id', profile.id).is('read_at', null)
+        if (error || !active) return
+      }
+      setDirectMessages((current) => current.map((item) => unreadIds.includes(item.id) ? { ...item, read_at: readAt } : item))
+    }
+    void markConversationRead()
+    return () => { active = false }
+  }, [selectedPerson?.id, profile?.id, directMessages])
   useEffect(() => { setStoryInteractions(readStoryInteractions(profile?.id)) }, [profile?.id])
   useEffect(() => { saveStoryInteractions(profile?.id, storyInteractions) }, [profile?.id, storyInteractions])
   useEffect(() => {
@@ -182,6 +200,13 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   useEffect(() => {
     if (requestedSection?.section === 'gamer') {
       openSection('gamer')
+      onRequestedSectionHandled?.()
+    } else if (requestedSection?.section === 'direct') {
+      const person = people.find((item) => item.id === requestedSection.personId)
+      if (person) {
+        openSection('feed')
+        setSelectedPerson(person)
+      }
       onRequestedSectionHandled?.()
     }
   }, [requestedSection?.id])
@@ -233,7 +258,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
       </aside>
 
       {selectedPerson ? <div className="pc-hub-direct-area"><main className="pc-hub-direct-view">
-        <header><button onClick={() => setSelectedPerson(null)} aria-label="Voltar ao feed"><ArrowLeft /></button><Avatar person={selectedPerson} size={42} /><span><b>{nameOf(selectedPerson)}</b><small>@{selectedPerson.username || 'usuario'}</small></span><div className="pc-hub-direct-actions"><button onClick={() => onNotice(`Chamada de voz com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de voz com ${nameOf(selectedPerson)}`} title="Chamada de voz"><Phone /></button><button onClick={() => onNotice(`Chamada de vídeo com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de vídeo com ${nameOf(selectedPerson)}`} title="Chamada de vídeo"><Video /></button><button onClick={() => onNotice('Mais opções da conversa estarão disponíveis em breve.')} aria-label="Mais opções" title="Mais opções"><MoreHorizontal /></button></div></header>
+        <header><button className="pc-hub-direct-back" onClick={() => setSelectedPerson(null)} aria-label={unreadDirectCount ? `Voltar ao feed, ${unreadDirectCount} mensagens não lidas` : 'Voltar ao feed'}><ChevronLeft />{unreadDirectCount > 0 && <span aria-hidden="true">{unreadDirectCount > 99 ? '99+' : unreadDirectCount}</span>}</button><Avatar person={selectedPerson} size={42} /><span><b>{nameOf(selectedPerson)}</b><small>@{selectedPerson.username || 'usuario'}</small></span><div className="pc-hub-direct-actions"><button onClick={() => onNotice(`Chamada de voz com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de voz com ${nameOf(selectedPerson)}`} title="Chamada de voz"><Phone /></button><button onClick={() => onNotice(`Chamada de vídeo com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de vídeo com ${nameOf(selectedPerson)}`} title="Chamada de vídeo"><Video /></button><button onClick={() => onNotice('Mais opções da conversa estarão disponíveis em breve.')} aria-label="Mais opções" title="Mais opções"><MoreHorizontal /></button></div></header>
         <div className="pc-hub-direct-messages">
           {!selectedMessages.length && <div className="pc-hub-direct-empty"><Avatar person={selectedPerson} size={68} /><h2>{nameOf(selectedPerson)}</h2><p>Este é o começo da conversa entre vocês.</p></div>}
           {selectedMessages.map((item) => <div key={item.id} className={`pc-hub-direct-row ${item.sender_id === profile?.id ? 'own' : ''}`}><Avatar person={item.sender_id === profile?.id ? profile : selectedPerson} size={34} /><div><b>{item.sender_id === profile?.id ? nameOf(profile) : nameOf(selectedPerson)}</b><p>{item.content}</p><time>{new Date(item.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time></div></div>)}

@@ -128,9 +128,10 @@
 .pc-hub-direct-area { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 320px; gap: 12px; overflow: hidden; }
 .pc-hub-direct-view { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; }
 .pc-hub-direct-view > header { height: 63px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid #29292f; }
-.pc-hub-direct-view > header > button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: #a5a5ae; }
-.pc-hub-direct-view > header > button:hover { background: #24242b; color: #fff; }
-.pc-hub-direct-view > header > button svg { width: 19px; }
+.pc-hub-direct-view > header > .pc-hub-direct-back { min-width: 44px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 11px; border: 1px solid #ffffff1c; border-radius: 999px; background: linear-gradient(135deg, #ffffff16, #ffffff08); color: #d8d8df; box-shadow: inset 0 1px 0 #ffffff16, 0 8px 24px #0005; backdrop-filter: blur(18px) saturate(1.35); -webkit-backdrop-filter: blur(18px) saturate(1.35); transition: border-color .15s, background .15s, transform .15s; }
+.pc-hub-direct-view > header > .pc-hub-direct-back:hover { border-color: #ffffff30; background: linear-gradient(135deg, #ffffff24, #ffffff10); color: #fff; transform: translateY(-1px); }
+.pc-hub-direct-back svg { width: 20px; height: 20px; flex: none; }
+.pc-hub-direct-back span { min-width: 20px; height: 20px; display: grid; place-items: center; padding: 0 5px; border-radius: 999px; background: #5865f2; color: #fff; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1px #ffffff1c; }
 .pc-hub-direct-view > header > span { display: grid; gap: 2px; }
 .pc-hub-direct-view > header b { font-size: 14px; }
 .pc-hub-direct-view > header small { color: #85858e; font-size: 11px; }

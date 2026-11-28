@@ -391,6 +391,13 @@ export default function App() {
     notify(unblocking ? 'Usuário desbloqueado' : 'Usuário bloqueado')
   }
 
+  function openDirectConversation(targetId) {
+    setHomeOpen(true)
+    setMobileNav(false)
+    setMemberPreview(null)
+    setHomeSectionRequest({ id: Date.now(), section: 'direct', personId: targetId })
+  }
+
   function renderMemberProfileCard(member, { embedded = false, style, onClose, onConversation } = {}) {
     if (!member?.profiles) return null
     const person = member.profiles
@@ -410,7 +417,7 @@ export default function App() {
         {person.bio && <div className="pc-member-preview-detail"><span>BIO</span><strong>{person.bio}</strong></div>}
         {activity && <div className="pc-member-preview-detail"><span>ATIVIDADE</span><ActivityCard activity={activity} compact /></div>}
         <div className="pc-member-preview-actions" aria-label={`Ações para ${displayName(person)}`}>
-          <button type="button" onClick={onConversation || (() => notify('As conversas privadas serão ativadas em breve.'))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" /></svg><span>Conversar</span></button>
+          <button type="button" onClick={onConversation || (() => openDirectConversation(member.user_id))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" /></svg><span>Conversar</span></button>
           {!isSelf && (isFriend ? <button type="button" className="is-friend" onClick={() => void toggleFriendship(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m16.5 16.5 5 5" /><path d="M2 21a8 8 0 0 1 11.531-7.18" /><path d="m21.5 16.5-5 5" /><circle cx="10" cy="8" r="5" /></svg><span>Amigos</span></button> : <button type="button" onClick={() => void toggleFriendship(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.453 8.911a9 9 0 00-6.696-5.738" /><path d="M21 22a4 4 0 00-8 0" /><path d="M3 12a4 4 0 017.963-.543" /><path d="M3.889 15.9a9 9 0 005.247 4.632" /><circle cx="17" cy="15" r="3" /><circle cx="7" cy="5" r="3" /></svg><span>Adicionar</span></button>)}
           {!isSelf && <button type="button" className={isBlocked ? 'is-blocked' : ''} onClick={() => void toggleBlock(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></svg><span>{isBlocked ? 'Desbloquear' : 'Bloquear'}</span></button>}
         </div>
