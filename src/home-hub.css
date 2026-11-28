@@ -21,6 +21,7 @@
 .pc-hub-top-actions { justify-self: end; display: flex; align-items: center; gap: 5px; }
 .pc-hub-top-actions > .pc-hub-gamer-glass { width: auto; padding: 0 14px; display: flex; gap: 8px; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; background: linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,.035)); color: #f4f4f6; box-shadow: inset 0 1px rgba(255,255,255,.12), 0 8px 24px rgba(0,0,0,.22); backdrop-filter: blur(14px) saturate(145%); -webkit-backdrop-filter: blur(14px) saturate(145%); }
 .pc-hub-top-actions > .pc-hub-gamer-glass:hover { border-color: rgba(255,255,255,.22); background: linear-gradient(135deg, rgba(255,255,255,.17), rgba(255,255,255,.06)); color: #fff; }
+.pc-hub-top-actions > .pc-hub-gamer-glass.active { border-color: color-mix(in srgb,#67e8a5 52%,transparent); background: linear-gradient(135deg,rgba(103,232,165,.2),rgba(255,255,255,.05)); color: #fff; box-shadow: inset 0 1px rgba(255,255,255,.16),0 0 0 1px rgba(103,232,165,.08),0 8px 24px rgba(0,0,0,.22); }
 .pc-hub-gamer-glass span { white-space: nowrap; font-size: 13px; font-weight: 750; }
 .pc-hub-avatar { flex: none; position: relative; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(145deg,#727dff,#da58ac); color: #fff; font-weight: 800; font-size: 12px; }
 .pc-hub-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }

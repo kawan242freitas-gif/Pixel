@@ -48,6 +48,7 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
   const fileInput = useRef(null)
   const fileKind = useRef('image')
   const directEnd = useRef(null)
+  const chatsBeforeGamer = useRef(false)
   useEffect(() => {
     try { localStorage.setItem(storageKey(profile?.id), JSON.stringify(posts)) }
     catch { /* O feed continua utilizável mesmo quando o armazenamento local estiver cheio. */ }
@@ -123,7 +124,16 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
   }
   useEffect(() => { directEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [selectedMessages.length, selectedPerson?.id])
 
-  function openSection(nextSection) { setSelectedPerson(null); setSection(nextSection) }
+  function openSection(nextSection) {
+    if (nextSection === 'gamer' && section !== 'gamer') {
+      chatsBeforeGamer.current = chatsCollapsed
+      setChatsCollapsed(true)
+    } else if (section === 'gamer' && nextSection !== 'gamer') {
+      setChatsCollapsed(chatsBeforeGamer.current)
+    }
+    setSelectedPerson(null)
+    setSection(nextSection)
+  }
   const tabIndex = { feed: 0, discover: 1, friends: 2, gamer: 3, events: 4 }[section]
   function latestMessage(person) {
     return [...directMessages].reverse().find((item) =>
@@ -159,7 +169,7 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
         <button className={!selectedPerson && section === 'gamer' ? 'active' : ''} onClick={() => openSection('gamer')} aria-label="Modo gamer"><Gamepad2 /></button>
         <button className={!selectedPerson && section === 'events' ? 'active' : ''} onClick={() => openSection('events')} aria-label="Eventos"><CalendarDays /></button>
       </nav>
-      <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button><button type="button" className="pc-hub-gamer-glass" aria-label="Modo Gamer"><Gamepad2 /><span>Modo Gamer</span></button></div>
+      <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button><button type="button" className={`pc-hub-gamer-glass ${!selectedPerson && section === 'gamer' ? 'active' : ''}`} aria-label="Modo Gamer" aria-pressed={!selectedPerson && section === 'gamer'} onClick={() => openSection('gamer')}><Gamepad2 /><span>Modo Gamer</span></button></div>
     </header>
 
     <div className={`pc-hub-layout ${selectedPerson ? 'chat-open' : ''}`}>
