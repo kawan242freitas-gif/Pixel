@@ -978,6 +978,7 @@ export default function App() {
           {serverMenu && <div className="pc-server-menu" role="menu" onClick={(event) => event.stopPropagation()}>
             <button role="menuitem" onClick={() => { setServerMenu(false); createInvite() }}><Link size={16} /> Convidar para o servidor</button>
             <button role="menuitem" onClick={() => { setServerMenu(false); notify('Ajustes do servidor estarão disponíveis em breve.') }}><Settings size={16} /> Ajustes do servidor</button>
+            <hr />
             <button role="menuitem" onClick={() => { setServerMenu(false); setDialog({ kind: 'channel' }) }}><Plus size={16} /> Criar Canal</button>
             <button role="menuitem" onClick={() => { setServerMenu(false); setDialog({ kind: 'category' }) }}><Plus size={16} /> Criar Categoria</button>
             <button role="menuitem" onClick={() => { setServerMenu(false); notify('Eventos estarão disponíveis em breve.') }}><Plus size={16} /> Criar Evento</button>
