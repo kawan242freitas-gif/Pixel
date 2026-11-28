@@ -304,16 +304,6 @@ export default function App() {
   const [serverMenu, setServerMenu] = useState(false)
   const [context, setContext] = useState(null)
   const [callModerationMenu, setCallModerationMenu] = useState(null)
-  useEffect(() => {
-    if (!serverMenu && !context) return undefined
-    const dismissMenus = (event) => {
-      if (!(event.target instanceof Element)) return
-      if (serverMenu && !event.target.closest('.pc-server-menu, .pc-server-menu-toggle')) setServerMenu(false)
-      if (context && !event.target.closest('.pc-channel-context')) setContext(null)
-    }
-    document.addEventListener('pointerdown', dismissMenus, true)
-    return () => document.removeEventListener('pointerdown', dismissMenus, true)
-  }, [serverMenu, context])
   const [dialog, setDialog] = useState(routeInvite ? { kind: 'join', value: routeInvite[1] } : null)
   const [settingsVersion, setSettingsVersion] = useState(0)
   const [soundboardOpen, setSoundboardOpen] = useState(false)
@@ -323,6 +313,27 @@ export default function App() {
   const [showMembers, setShowMembers] = useState(true)
   const [homeOpen, setHomeOpen] = useState(false)
   const [memberPreview, setMemberPreview] = useState(null)
+  useEffect(() => {
+    if (!profileOpen && !statusMenuOpen && !accountMenuOpen && !serverMenu && !context && !callModerationMenu && !attachmentMenuOpen && !soundboardOpen && !memberPreview && !accountOptionsId) return undefined
+    const dismissMenus = (event) => {
+      if (!(event.target instanceof Element)) return
+      const target = event.target
+      if (profileOpen && !target.closest('.pc-profile-pop, .pc-account-switch-menu, .userpanel-me, .pc-hub-local-profile, .pc-hub-account')) {
+        setProfileOpen(false); setStatusMenuOpen(false); setAccountMenuOpen(false)
+      }
+      if (statusMenuOpen && !target.closest('.pc-status-menu, .pc-status-action-button')) setStatusMenuOpen(false)
+      if (accountMenuOpen && !target.closest('.pc-account-switch-menu, [aria-controls="account-switch-menu"]')) setAccountMenuOpen(false)
+      if (serverMenu && !target.closest('.pc-server-menu, .pc-server-menu-toggle')) setServerMenu(false)
+      if (context && !target.closest('.pc-channel-context')) setContext(null)
+      if (callModerationMenu && !target.closest('.pc-call-moderation-menu')) setCallModerationMenu(null)
+      if (attachmentMenuOpen && !target.closest('.pc-attachment-anchor')) setAttachmentMenuOpen(false)
+      if (soundboardOpen && !target.closest('.pc-soundboard, .pc-voicebar-icon[aria-expanded="true"]')) setSoundboardOpen(false)
+      if (memberPreview && !target.closest('.pc-member-preview, .pc-member')) setMemberPreview(null)
+      if (accountOptionsId && !target.closest('.pc-account-options, .pc-account-options-trigger')) setAccountOptionsId(null)
+    }
+    document.addEventListener('pointerdown', dismissMenus, true)
+    return () => document.removeEventListener('pointerdown', dismissMenus, true)
+  }, [profileOpen, statusMenuOpen, accountMenuOpen, serverMenu, context, callModerationMenu, attachmentMenuOpen, soundboardOpen, memberPreview, accountOptionsId])
   const [mobileNav, setMobileNav] = useState(false)
   const [mutes, setMutes] = useState(readMutes)
   const mutedChannels = Object.keys(mutes)
