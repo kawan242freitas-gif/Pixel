@@ -14,6 +14,7 @@ import UserDock from './UserDock.jsx'
 import { activityIcon, activeActivity, useRichPresence } from './richPresence'
 import { registerCurrentDevice } from './deviceSessions'
 import { cursorMoved, shouldAutoAway } from './idlePresence'
+import { profileWithPresence, useOnlinePresence } from './profilePresence'
 
 const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
@@ -362,6 +363,8 @@ export default function App() {
   const messageLoadVersionRef = useRef(0)
 
   const user = session?.user || (hasSupabase ? null : demoUser)
+  const onlineUserIds = useOnlinePresence(supabase, user?.id)
+  const visibleMembers = useMemo(() => members.map((member) => ({ ...member, profiles: profileWithPresence(member.profiles, onlineUserIds, user?.id) })), [members, onlineUserIds, user?.id])
   useEffect(() => {
     if (!user?.id || !hasSupabase) { setFriendIds(new Set()); setBlockedIds(new Set()); return undefined }
     let active = true
@@ -440,7 +443,7 @@ export default function App() {
   const channel = channels.find((item) => item.id === channelId)
   const myRole = members.find((item) => item.user_id === user?.id)?.role
   const canManage = ['owner', 'admin'].includes(myRole) || !hasSupabase
-  const previewMember = members.find((item) => item.user_id === memberPreview?.userId)
+  const previewMember = visibleMembers.find((item) => item.user_id === memberPreview?.userId)
   function toggleMemberPreview(event, userId, side = 'right') {
     event.stopPropagation()
     if (memberPreview?.userId === userId) {
@@ -1098,7 +1101,7 @@ export default function App() {
         <button className="pc-rail-action" aria-label="Explorar" title="Explorar" onClick={() => notify('Explorar servidores estará disponível após a publicação.')}><Sparkles size={20} /></button>
       </nav>
 
-      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={members} messages={messages} onNotice={notify} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => setProfileOpen((open) => !open)} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} /></Suspense>}
+      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={visibleMembers} messages={messages} onNotice={notify} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => setProfileOpen((open) => !open)} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} /></Suspense>}
 
       {mobileNav && <div className="pc-mobile-scrim" onClick={() => setMobileNav(false)} />}
       <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''}`} onClick={(event) => event.stopPropagation()}>
@@ -1126,7 +1129,7 @@ export default function App() {
               <span>{item.name}</span>{mutedChannels.includes(item.id) && <BellOff size={13} className="pc-channel-end" />}
             </button>{item.type === 'voice' && <div className="pc-channel-hover-actions"><button type="button" title="Bate-papo" aria-label={`Abrir bate-papo de ${item.name}`} onClick={(event) => { event.stopPropagation(); event.currentTarget.blur(); notify(`Bate-papo de ${item.name} estará disponível em breve.`) }}><MessagesSquare size={16} /></button>{canManage && <button type="button" title="Editar canal" aria-label={`Editar canal ${item.name}`} onClick={(event) => { event.stopPropagation(); event.currentTarget.blur(); setDialog({ kind: 'edit-channel', value: item.name, channel: item }) }}><Cog size={16} /></button>}</div>}</div>{item.type === 'voice' && voiceParticipants[item.id]?.length > 0 && <div className="pc-voice-participants">{voiceParticipants[item.id].map((peer) => {
               const isMe = peer.user_id === user?.id
-              const participant = isMe ? profile : peer.profiles || members.find((member) => member.user_id === peer.user_id)?.profiles
+              const participant = isMe ? profile : profileWithPresence(peer.profiles || members.find((member) => member.user_id === peer.user_id)?.profiles, onlineUserIds, user?.id)
               const inMyCall = item.id === call.channelId
               const isModerated = !!voiceModeration[`${item.id}:${peer.user_id}`] || (inMyCall && (isMe ? call.serverMuted : call.remoteServerMuted[peer.user_id]))
               const micMuted = inMyCall && isMe ? call.muted || call.serverMuted : peer.mic_muted || isModerated || (inMyCall && call.remoteMuted[peer.user_id])
@@ -1145,8 +1148,8 @@ export default function App() {
           <div className="pc-voice-content">
             {call.joined && call.channelId === channel.id ? <><div className={`pc-call-card ${call.speaking.local ? 'speaking' : ''}`}><Avatar profile={profile} size={74} /><span className="pc-call-name">{displayName(profile)}</span>{(call.muted || call.serverMuted) && <div className={`pc-call-muted ${call.serverMuted ? 'moderated' : ''}`} title={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}{(call.screenStream || call.cameraStream) && <video ref={(el) => { const stream = call.screenStream || call.cameraStream; if (el && el.srcObject !== stream) el.srcObject = stream }} autoPlay muted playsInline />}</div>
             {call.remote.map((peer) => <div className={`pc-call-card ${call.speaking[peer.id] ? 'speaking' : ''}`} key={peer.id} onContextMenu={(event) => openCallModerationMenu(event, peer.id, channel.id)}>
-              <Avatar profile={members.find((item) => item.user_id === peer.id)?.profiles} size={74} />
-              <span className="pc-call-name">{displayName(members.find((item) => item.user_id === peer.id)?.profiles)}</span>
+              <Avatar profile={visibleMembers.find((item) => item.user_id === peer.id)?.profiles} size={74} />
+              <span className="pc-call-name">{displayName(visibleMembers.find((item) => item.user_id === peer.id)?.profiles)}</span>
               {(call.remoteMuted[peer.id] || call.remoteServerMuted[peer.id]) && <div className={`pc-call-muted ${call.remoteServerMuted[peer.id] ? 'moderated' : ''}`} title={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}
               <audio ref={(el) => { if (!el) return; if (peer.stream && el.srcObject !== peer.stream) el.srcObject = peer.stream; const sink = readSettings().speakerId || ''; if (el.setSinkId && el.dataset.sinkId !== sink) { el.dataset.sinkId = sink; void el.setSinkId(sink).catch(() => {}) } }} autoPlay muted={call.deafened} data-settings-version={settingsVersion} />
               {!!peer.stream?.getVideoTracks().length && <video ref={(el) => { if (el && el.srcObject !== peer.stream) el.srcObject = peer.stream }} autoPlay muted playsInline />}
@@ -1179,7 +1182,7 @@ export default function App() {
           </div>}
       </main>
 
-      {showMembers && <aside className="members pc-members"><h3>MEMBROS — {members.length}</h3>{members.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.userId === item.user_id} onClick={(event) => toggleMemberPreview(event, item.user_id, 'left')}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
+      {showMembers && <aside className="members pc-members"><h3>MEMBROS — {visibleMembers.length}</h3>{visibleMembers.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.userId === item.user_id} onClick={(event) => toggleMemberPreview(event, item.user_id, 'left')}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
     </div>
 
     {previewMember && <section className="pc-member-preview" style={{ left: memberPreview.left, top: memberPreview.top }} aria-label={`Perfil de ${displayName(previewMember.profiles)}`} onClick={(event) => event.stopPropagation()}>
