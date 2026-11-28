@@ -239,9 +239,9 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     <header className="pc-hub-topbar" aria-hidden={!!selectedPerson} inert={selectedPerson ? '' : undefined}>
       <strong>POLCORD</strong>
       <nav className={`pc-hub-glass-tabs ${selectedPerson || tabIndex === undefined ? 'inactive' : ''}`} style={{ '--pc-tab-index': tabIndex ?? 0 }} aria-label="Navegação da Home">
-        <button className={!selectedPerson && section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')} aria-label="Início"><Home /></button>
-        <button className={!selectedPerson && section === 'discover' ? 'active' : ''} onClick={() => openSection('discover')} aria-label="Descobrir"><Compass /></button>
-        <button className={!selectedPerson && section === 'friends' ? 'active' : ''} onClick={() => openSection('friends')} aria-label="Amigos"><Users /></button>
+        <button className={!selectedPerson && section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')} aria-label="Home"><Home /><span>Home</span></button>
+        <button className={!selectedPerson && section === 'discover' ? 'active' : ''} onClick={() => openSection('discover')} aria-label="Explorar"><Compass /><span>Explorar</span></button>
+        <button className={!selectedPerson && section === 'friends' ? 'active' : ''} onClick={() => openSection('friends')} aria-label="Amigos"><Users /><span>Amigos</span></button>
       </nav>
       <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button><button type="button" className={`pc-hub-gamer-glass ${!selectedPerson && section === 'gamer' ? 'active' : ''}`} aria-label="Modo Gamer" aria-pressed={!selectedPerson && section === 'gamer'} onClick={() => openSection('gamer')}><Gamepad2 /><span>Modo Gamer</span></button></div>
     </header>

@@ -14,12 +14,14 @@
 .pc-hub .pc-hub-chat-search > input:not([type=checkbox]):not([type=color]):not([type=range]),
 .pc-hub .pc-hub-chat-search > input:not([type=checkbox]):not([type=color]):not([type=range]):focus { flex: 1; width: 0; height: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; color: #eee; }
 .pc-hub-glass-tabs { --pc-tab-index: 0; position: relative; isolation: isolate; justify-self: center; display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid #ffffff1f; border-radius: 999px; background: linear-gradient(135deg,#ffffff12,#ffffff07); box-shadow: inset 0 1px 0 #ffffff1f, 0 8px 24px #0006; backdrop-filter: blur(18px) saturate(145%); -webkit-backdrop-filter: blur(18px) saturate(145%); }
-.pc-hub-glass-tabs::before { content: ''; position: absolute; z-index: -1; top: 4px; left: 4px; width: 42px; height: 38px; border-radius: 999px; background: #ffffff24; box-shadow: inset 0 1px 0 #ffffff4d, 0 2px 10px #0005; transform: translateX(calc(var(--pc-tab-index) * 44px)); transition: transform .38s cubic-bezier(.2,.85,.25,1.15), opacity .18s; }
+.pc-hub-glass-tabs::before { content: ''; position: absolute; z-index: -1; top: 4px; left: 4px; width: 90px; height: 38px; border-radius: 999px; background: #ffffff24; box-shadow: inset 0 1px 0 #ffffff4d, 0 2px 10px #0005; transform: translateX(calc(var(--pc-tab-index) * 92px)); transition: transform .38s cubic-bezier(.2,.85,.25,1.15), opacity .18s; }
 .pc-hub-glass-tabs.inactive::before { opacity: 0; }
-.pc-hub-topbar nav button, .pc-hub-top-actions > button { width: 42px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: #8f8f99; }
+.pc-hub-topbar nav button { width: 90px; height: 38px; display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 999px; background: transparent; color: #8f8f99; }
+.pc-hub-top-actions > button { width: 42px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: #8f8f99; }
 .pc-hub-topbar nav button:hover, .pc-hub-top-actions > button:hover { color: #d1d1d7; }
 .pc-hub-topbar nav button.active { color: #fff; }
 .pc-hub-topbar nav svg, .pc-hub-top-actions svg { width: 20px; height: 20px; }
+.pc-hub-topbar nav button span { white-space: nowrap; font-size: 12px; font-weight: 750; }
 .pc-hub-top-actions { justify-self: end; display: flex; align-items: center; gap: 5px; }
 .pc-hub-top-actions > .pc-hub-gamer-glass { width: auto; padding: 0 14px; display: flex; gap: 8px; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; background: linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,.035)); color: #f4f4f6; box-shadow: inset 0 1px rgba(255,255,255,.12), 0 8px 24px rgba(0,0,0,.22); backdrop-filter: blur(14px) saturate(145%); -webkit-backdrop-filter: blur(14px) saturate(145%); }
 .pc-hub-top-actions > .pc-hub-gamer-glass:hover { border-color: rgba(255,255,255,.22); background: linear-gradient(135deg, rgba(255,255,255,.17), rgba(255,255,255,.06)); color: #fff; }
