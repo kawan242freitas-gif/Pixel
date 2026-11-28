@@ -36,7 +36,7 @@
 .pc-hub-chats, .pc-hub-direct-view, .pc-hub-stories, .pc-hub-composer, .pc-hub-post, .pc-hub-people-grid, .pc-hub-events article { border: 1px solid #29292f; background: #131316; box-shadow: 0 10px 30px #0003; }
 .pc-hub-chats { width: var(--pc-hub-chats-width); min-height: 0; grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; transition: width .28s cubic-bezier(.4,0,.2,1); }
 .pc-hub-feed, .pc-hub-direct-area { grid-column: 2; grid-row: 2; margin: 14px 14px 14px 0; }
-.pc-hub-layout.chat-open .pc-hub-direct-area { margin-top: 0; }
+.pc-hub-layout.chat-open .pc-hub-direct-area { margin-block: 0; }
 .pc-hub-chats-title { height: 53px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
 .pc-hub-chats-title h2 { max-width: 180px; margin: 0; overflow: hidden; white-space: nowrap; font: 800 17px var(--font-display); }
 .pc-hub-chats-toggle { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #92929b; }
@@ -125,7 +125,7 @@
 .pc-hub-empty { min-height: 220px; display: grid; place-content: center; justify-items: center; color: #74747d; text-align: center; }
 .pc-hub-empty h3 { margin: 10px 0 2px; color: #bbb; }
 .pc-hub-empty p { margin: 0; }
-.pc-hub-direct-area { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 260px; gap: 12px; overflow: hidden; }
+.pc-hub-direct-area { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 320px; gap: 12px; overflow: hidden; }
 .pc-hub-direct-view { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; }
 .pc-hub-direct-view > header { height: 63px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid #29292f; }
 .pc-hub-direct-view > header > button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: #a5a5ae; }
@@ -205,9 +205,6 @@
 @keyframes pc-story-fade { from { opacity: 0; } }
 @keyframes pc-story-rise { from { opacity: 0; transform: translateY(12px) scale(.985); } }
 
-@media (max-width: 1200px) {
-  .pc-hub-direct-area { grid-template-columns: minmax(0,1fr) 230px; }
-}
 @media (max-width: 1050px) {
   .pc-hub-direct-area { grid-template-columns: minmax(0,1fr); }
   .pc-member-preview-embedded { display: none; }
