@@ -985,7 +985,7 @@ export default function App() {
             <hr />
             <button role="menuitem" onClick={() => { setServerMenu(false); notify('Ajustes de notificações estarão disponíveis em breve.') }}><Bell size={16} /> Ajustes de notificações</button>
             <button role="menuitem" onClick={() => { setServerMenu(false); notify('Ajustes de privacidade estarão disponíveis em breve.') }}><LockKeyhole size={16} /> Ajustes de Privacidade</button>
-            <button role="menuitemcheckbox" aria-checked={hideMutedChannels} onClick={() => setHideMutedChannels(!hideMutedChannels)}><BellOff size={16} /> Ocultar canais silenciados <span className="pc-menu-check">{hideMutedChannels ? '✓' : ''}</span></button>
+            <button role="menuitemcheckbox" aria-checked={hideMutedChannels} onClick={() => setHideMutedChannels(!hideMutedChannels)}><BellOff size={16} /> Ocultar canais silenciados <span className="pc-menu-switch" data-checked={hideMutedChannels} aria-hidden="true"><span /></span></button>
           </div>}
         </div>
         <div className="pc-channel-scroll">
