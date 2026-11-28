@@ -18,8 +18,6 @@
 .pc-hub-topbar nav button:hover, .pc-hub-top-actions > button:hover, .pc-hub-topbar nav button.active { background: #202027; color: #8f9cff; }
 .pc-hub-topbar nav svg, .pc-hub-top-actions svg { width: 20px; height: 20px; }
 .pc-hub-top-actions { display: flex; align-items: center; gap: 5px; }
-.pc-hub-top-actions .pc-hub-account { width: auto; display: flex; align-items: center; gap: 8px; padding: 3px 8px 3px 3px; }
-.pc-hub-account span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #eee; font-size: 13px; font-weight: 700; }
 .pc-hub-avatar { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: linear-gradient(145deg,#727dff,#da58ac); color: #fff; font-weight: 800; font-size: 12px; }
 .pc-hub-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .pc-hub-layout { height: calc(100% - 62px); display: grid; grid-template-columns: 235px minmax(340px, 1fr); gap: 14px; padding: 14px; overflow: hidden; }
@@ -141,7 +139,6 @@
 
 @media (max-width: 1200px) {
   .pc-hub-layout { grid-template-columns: 210px minmax(340px,1fr); }
-  .pc-hub-top-actions .pc-hub-account span { display: none; }
 }
 @media (max-width: 900px) {
   .pc-hub-topbar { gap: 8px; padding: 0 12px; }

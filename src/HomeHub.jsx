@@ -158,7 +158,7 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
         <button onClick={() => openSection('watch')} aria-label="Vídeos"><Play /></button>
         <button onClick={() => openSection('events')} aria-label="Eventos"><CalendarDays /></button>
       </nav>
-      <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button><button className="pc-hub-account" onClick={onOpenProfile}><Avatar person={profile} size={34} /><span>{nameOf(profile)}</span></button></div>
+      <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button></div>
     </header>
 
     <div className={`pc-hub-layout ${selectedPerson ? 'chat-open' : ''}`}>

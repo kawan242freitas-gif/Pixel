@@ -318,7 +318,7 @@ export default function App() {
     const dismissMenus = (event) => {
       if (!(event.target instanceof Element)) return
       const target = event.target
-      if (profileOpen && !target.closest('.pc-profile-pop, .pc-account-switch-menu, .userpanel-me, .pc-hub-userpanel-me, .pc-hub-account')) {
+      if (profileOpen && !target.closest('.pc-profile-pop, .pc-account-switch-menu, .userpanel-me, .pc-hub-userpanel-me')) {
         setProfileOpen(false); setStatusMenuOpen(false); setAccountMenuOpen(false)
       }
       if (statusMenuOpen && !target.closest('.pc-status-menu, .pc-status-action-button')) setStatusMenuOpen(false)
