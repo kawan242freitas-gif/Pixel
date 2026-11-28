@@ -1,10 +1,5 @@
-.pc-gamer-mode { position: relative; min-width: 0; min-height: 0; grid-column: 2; grid-row: 2; margin: 14px 14px 14px 0; overflow: hidden; border: 1px solid #ffffff1c; border-radius: 16px; isolation: isolate; background: radial-gradient(circle at 72% 18%, color-mix(in srgb,var(--pc-game-accent) 22%,transparent), transparent 32%), linear-gradient(135deg,#080b0f 0%,#111722 54%,#090a0d 100%); box-shadow: inset 0 1px #ffffff12,0 18px 46px #0007; }
-.pc-gamer-backdrop { position: absolute; z-index: -1; inset: 0; overflow: hidden; }
-.pc-gamer-backdrop::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg,#05070ae8 0%,#070a0eba 46%,#07090d7a 100%), repeating-linear-gradient(118deg,transparent 0 58px,#ffffff05 59px 60px); }
-.pc-gamer-backdrop span { position: absolute; border: 1px solid color-mix(in srgb,var(--pc-game-accent) 30%,transparent); transform: rotate(36deg); box-shadow: 0 0 60px color-mix(in srgb,var(--pc-game-accent) 12%,transparent); }
-.pc-gamer-backdrop span:nth-child(1) { width: 430px; height: 620px; right: 9%; top: -220px; }
-.pc-gamer-backdrop span:nth-child(2) { width: 250px; height: 490px; right: 31%; bottom: -290px; }
-.pc-gamer-backdrop span:nth-child(3) { width: 180px; height: 340px; left: 7%; top: -160px; }
+.pc-gamer-mode { position: relative; min-width: 0; min-height: 0; grid-column: 2; grid-row: 2; margin: 14px 14px 14px 0; overflow: hidden; border: 1px solid #ffffff1c; border-radius: 16px; isolation: isolate; background: #07090d; box-shadow: inset 0 1px #ffffff12,0 18px 46px #0007; }
+.pc-gamer-backdrop { position: absolute; z-index: -1; inset: -2px; background-image: linear-gradient(90deg,#05070af5 0%,#07090dd4 38%,#07090d70 72%,#07090d96 100%),linear-gradient(0deg,#050609 0%,transparent 58%),var(--pc-game-banner); background-position: center; background-size: cover; filter: saturate(.82) contrast(1.08); transition: filter .25s ease; }
 .pc-gamer-profile { height: 78px; display: flex; align-items: center; gap: 11px; padding: 0 24px; }
 .pc-gamer-avatar { width: 42px; height: 42px; display: grid; place-items: center; overflow: hidden; border: 2px solid #ffffff38; border-radius: 50%; background: #252b35; font-weight: 900; }
 .pc-gamer-avatar img { width: 100%; height: 100%; object-fit: cover; }

@@ -25,25 +25,25 @@ function findVerifiedArtwork(game) {
   return artworkCache.get(name)
 }
 
-function GameArtwork({ game }) {
-  const [verifiedArtwork, setVerifiedArtwork] = useState('')
-  const [lookupFinished, setLookupFinished] = useState(false)
-  const candidates = gameArtworkCandidates(game, verifiedArtwork)
-  const [candidate, setCandidate] = useState(0)
+function useVerifiedArtwork(game) {
+  const [artwork, setArtwork] = useState({ id: '', url: '', ready: false })
   useEffect(() => {
     let active = true
-    setCandidate(0)
-    setVerifiedArtwork('')
-    setLookupFinished(false)
     findVerifiedArtwork(game).then((image) => {
       if (!active) return
-      setVerifiedArtwork(image)
-      setCandidate(0)
-      setLookupFinished(true)
+      setArtwork({ id: game?.id || '', url: image, ready: true })
     })
     return () => { active = false }
   }, [game?.id, game?.name, game?.icon])
-  if (!lookupFinished) return <b>{initials(game?.name)}</b>
+  return artwork.id === game?.id ? artwork : { id: game?.id || '', url: '', ready: false }
+}
+
+function GameArtwork({ game, verifiedArtwork = '' }) {
+  const lookup = useVerifiedArtwork(game)
+  const candidates = gameArtworkCandidates(game, verifiedArtwork || lookup.url)
+  const [candidate, setCandidate] = useState(0)
+  useEffect(() => setCandidate(0), [game?.id, game?.icon, verifiedArtwork, lookup.url])
+  if (!verifiedArtwork && !lookup.ready) return <b>{initials(game?.name)}</b>
   return candidates[candidate]
     ? <img src={candidates[candidate]} alt="" loading="lazy" onError={() => setCandidate((current) => current + 1)} />
     : <b>{initials(game?.name)}</b>
@@ -57,6 +57,7 @@ export default function GamerMode({ profile, onNotice }) {
   const [loading, setLoading] = useState(available)
   const carouselRef = useRef(null)
   const selected = useMemo(() => games.find((game) => game.id === selectedId) || games[0], [games, selectedId])
+  const selectedArtwork = useVerifiedArtwork(selected)
 
   useEffect(() => {
     if (!available) return undefined
@@ -101,13 +102,14 @@ export default function GamerMode({ profile, onNotice }) {
   }
 
   const accent = selected?.accent || '#67e8a5'
-  return <main className="pc-gamer-mode" style={{ '--pc-game-accent': accent }} aria-label="Modo gamer">
-    <div className="pc-gamer-backdrop" aria-hidden="true"><span /><span /><span /></div>
+  const bannerArtwork = selectedArtwork.url || selected?.icon || ''
+  return <main className="pc-gamer-mode" style={{ '--pc-game-accent': accent, '--pc-game-banner': bannerArtwork ? `url(${JSON.stringify(bannerArtwork)})` : 'none' }} aria-label="Modo gamer">
+    <div className="pc-gamer-backdrop" aria-hidden="true" />
     <header className="pc-gamer-profile"><span className="pc-gamer-avatar">{profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : initials(profile?.display_name || profile?.username)}</span><span><strong>{profile?.display_name || profile?.username || 'Jogador'}</strong><small><Wifi size={13} /> Pronto para jogar</small></span><div><button aria-label="Amigos online"><Users /></button><button aria-label="Conquistas"><Trophy /></button></div></header>
 
     <section className="pc-gamer-hero" aria-live="polite">
       <span className="pc-gamer-eyebrow">BIBLIOTECA LOCAL</span>
-      <div className="pc-gamer-hero-icon">{selected ? <GameArtwork game={selected} /> : <Gamepad2 />}</div>
+      <div className="pc-gamer-hero-icon">{selected ? <GameArtwork game={selected} verifiedArtwork={selectedArtwork.url} /> : <Gamepad2 />}</div>
       <h1>{selected?.name || (loading ? 'Procurando jogos…' : 'Sua biblioteca está vazia')}</h1>
       <p>{selected ? `${selected.source || 'Jogo instalado'} · Clique no card para iniciar` : 'Instale um jogo pela Steam ou Epic Games para ele aparecer aqui.'}</p>
       <div className="pc-gamer-stats"><span><b>{games.length}</b> jogos encontrados</span><span><b>LOCAL</b> biblioteca deste computador</span><span><b>PLAY</b> abertura direta</span></div>
