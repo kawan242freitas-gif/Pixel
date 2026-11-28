@@ -1,0 +1,65 @@
+import { Gamepad2, Search, Trophy, Users, Wifi } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import './gamer-mode.css'
+
+const previewGames = [
+  { id: 'preview-1', name: 'Sua biblioteca', source: 'POLCORD', accent: '#67e8a5' },
+  { id: 'preview-2', name: 'Jogos recentes', source: 'No computador', accent: '#8b7cff' },
+  { id: 'preview-3', name: 'Conquistas', source: 'Em breve', accent: '#ff7f5c' },
+]
+
+function initials(name) { return String(name || 'Jogo').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() }
+
+export default function GamerMode({ profile, onNotice }) {
+  const desktop = window.polcordDesktop
+  const available = typeof desktop?.listInstalledGames === 'function' && typeof desktop?.launchGame === 'function'
+  const [games, setGames] = useState(available ? [] : previewGames)
+  const [selectedId, setSelectedId] = useState(null)
+  const [loading, setLoading] = useState(available)
+  const selected = useMemo(() => games.find((game) => game.id === selectedId) || games[0], [games, selectedId])
+
+  useEffect(() => {
+    if (!available) return undefined
+    let active = true
+    desktop.listInstalledGames().then((items) => {
+      if (!active) return
+      const installed = Array.isArray(items) ? items : []
+      setGames(installed)
+      setSelectedId(installed[0]?.id || null)
+    }).catch(() => active && onNotice('Não foi possível carregar os jogos instalados.')).finally(() => active && setLoading(false))
+    return () => { active = false }
+  }, [available, desktop, onNotice])
+
+  async function openGame(game) {
+    setSelectedId(game.id)
+    if (!available || game.id.startsWith('preview-')) return onNotice('A biblioteca de jogos funciona no aplicativo POLCORD para computador.')
+    try {
+      const result = await desktop.launchGame(game.id)
+      onNotice(result?.ok ? `Abrindo ${game.name}` : result?.error || `Não foi possível abrir ${game.name}.`)
+    } catch { onNotice(`Não foi possível abrir ${game.name}.`) }
+  }
+
+  const accent = selected?.accent || '#67e8a5'
+  return <main className="pc-gamer-mode" style={{ '--pc-game-accent': accent }} aria-label="Modo gamer">
+    <div className="pc-gamer-backdrop" aria-hidden="true"><span /><span /><span /></div>
+    <header className="pc-gamer-profile"><span className="pc-gamer-avatar">{profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : initials(profile?.display_name || profile?.username)}</span><span><strong>{profile?.display_name || profile?.username || 'Jogador'}</strong><small><Wifi size={13} /> Pronto para jogar</small></span><div><button aria-label="Amigos online"><Users /></button><button aria-label="Conquistas"><Trophy /></button></div></header>
+
+    <section className="pc-gamer-hero" aria-live="polite">
+      <span className="pc-gamer-eyebrow">BIBLIOTECA LOCAL</span>
+      <div className="pc-gamer-hero-icon">{selected?.icon ? <img src={selected.icon} alt="" /> : <Gamepad2 />}</div>
+      <h1>{selected?.name || (loading ? 'Procurando jogos…' : 'Sua biblioteca está vazia')}</h1>
+      <p>{selected ? `${selected.source || 'Jogo instalado'} · Clique no card para iniciar` : 'Instale um jogo pela Steam ou Epic Games para ele aparecer aqui.'}</p>
+      <div className="pc-gamer-stats"><span><b>{games.length}</b> jogos encontrados</span><span><b>LOCAL</b> biblioteca deste computador</span><span><b>PLAY</b> abertura direta</span></div>
+    </section>
+
+    <section className="pc-gamer-library" aria-label="Jogos instalados">
+      <div className="pc-gamer-library-head"><span><strong>Meus jogos</strong><small>{available ? 'Steam e Epic Games' : 'Prévia visual no navegador'}</small></span><span><Search /> Buscar</span></div>
+      <div className="pc-gamer-carousel">
+        {loading && [1, 2, 3, 4].map((item) => <span className="pc-game-card loading" key={item} />)}
+        {!loading && games.map((game, index) => <button className={`pc-game-card ${selected?.id === game.id ? 'active' : ''}`} style={{ '--pc-card-accent': game.accent || `hsl(${(index * 67 + 145) % 360} 72% 60%)` }} key={game.id} onClick={() => void openGame(game)} aria-label={`Abrir ${game.name}`}>
+          <span className="pc-game-art">{game.icon ? <img src={game.icon} alt="" /> : <b>{initials(game.name)}</b>}</span><span className="pc-game-copy"><strong>{game.name}</strong><small>{game.source || 'Instalado'}</small></span>
+        </button>)}
+      </div>
+    </section>
+  </main>
+}

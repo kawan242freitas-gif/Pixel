@@ -1,14 +1,15 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import {
-  ArrowLeft, Bell, Bookmark, CalendarDays, Compass, FileText, Film, Heart, Home, Image as ImageIcon,
-  ListChecks, MessageCircle, MoreHorizontal, Paperclip, Phone, Play, Search, Send, Share2, Smile,
+  ArrowLeft, Bell, Bookmark, CalendarDays, Compass, FileText, Film, Gamepad2, Heart, Home, Image as ImageIcon,
+  ListChecks, MessageCircle, MoreHorizontal, Paperclip, Phone, Search, Send, Share2, Smile,
   UserPlus, Users, Video,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
 import UserDock from './UserDock.jsx'
+import GamerMode from './GamerMode.jsx'
 import './home-hub.css'
 
-const sectionLabels = { feed: 'Feed', discover: 'Descobrir', friends: 'Amigos', watch: 'Vídeos', saved: 'Salvos', events: 'Eventos' }
+const sectionLabels = { feed: 'Feed', discover: 'Descobrir', friends: 'Amigos', gamer: 'Modo gamer', saved: 'Salvos', events: 'Eventos' }
 const storageKey = (id) => `polcord.home.posts.${id || 'local'}`
 
 function nameOf(person) { return person?.display_name || person?.username || 'Usuário' }
@@ -77,7 +78,6 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
     || (item.sender_id === selectedPerson.id && item.recipient_id === profile?.id)) : []
   const visiblePosts = posts.filter((post) => {
     if (section === 'saved' && !post.saved) return false
-    if (section === 'watch' && !post.media && post.attachment?.kind !== 'video') return false
     return true
   })
 
@@ -123,7 +123,7 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
   useEffect(() => { directEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [selectedMessages.length, selectedPerson?.id])
 
   function openSection(nextSection) { setSelectedPerson(null); setSection(nextSection) }
-  const tabIndex = { feed: 0, discover: 1, friends: 2, watch: 3, events: 4 }[section]
+  const tabIndex = { feed: 0, discover: 1, friends: 2, gamer: 3, events: 4 }[section]
   function latestMessage(person) {
     return [...directMessages].reverse().find((item) =>
       (item.sender_id === profile?.id && item.recipient_id === person.id)
@@ -155,7 +155,7 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
         <button className={!selectedPerson && section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')} aria-label="Início"><Home /></button>
         <button className={!selectedPerson && section === 'discover' ? 'active' : ''} onClick={() => openSection('discover')} aria-label="Descobrir"><Compass /></button>
         <button className={!selectedPerson && section === 'friends' ? 'active' : ''} onClick={() => openSection('friends')} aria-label="Amigos"><Users /></button>
-        <button className={!selectedPerson && section === 'watch' ? 'active' : ''} onClick={() => openSection('watch')} aria-label="Vídeos"><Play /></button>
+        <button className={!selectedPerson && section === 'gamer' ? 'active' : ''} onClick={() => openSection('gamer')} aria-label="Modo gamer"><Gamepad2 /></button>
         <button className={!selectedPerson && section === 'events' ? 'active' : ''} onClick={() => openSection('events')} aria-label="Eventos"><CalendarDays /></button>
       </nav>
       <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button></div>
@@ -188,7 +188,7 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
           {selectedPerson.bio && <section><span>Sobre</span><p>{selectedPerson.bio}</p></section>}
           {selectedPerson.profile_tag && <section><span>Tag</span><p>{selectedPerson.profile_tag}</p></section>}
         </div>
-      </aside></div> : <main className="pc-hub-feed">
+      </aside></div> : section === 'gamer' ? <GamerMode profile={profile} onNotice={onNotice} /> : <main className="pc-hub-feed">
         <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => onNotice('Criador de histórias será aberto em breve.')}><span className="pc-hub-story-ring own"><Avatar person={profile} size={48} /><i>+</i></span><small>Sua história</small></button>{people.filter((person) => person !== profile).slice(0, 7).map((person) => <button key={person.id || person.username} onClick={() => onNotice(`História de ${nameOf(person)}`)}><span className="pc-hub-story-ring"><Avatar person={person} size={48} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
 
         <section className="pc-hub-composer"><div><Avatar person={profile} size={40} /><textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Compartilhe alguma coisa..." rows={1} /><button onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button></div>{attachment && <div className="pc-hub-attachment"><Paperclip size={15} />{attachment.question || attachment.name}<button onClick={() => setAttachment(null)} aria-label="Remover anexo">×</button></div>}<footer><input ref={fileInput} type="file" hidden onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = '' }} /><button onClick={() => openPicker('image')}><ImageIcon />Imagem</button><button onClick={() => openPicker('video')}><Video />Vídeo</button><button onClick={addPoll}><ListChecks />Enquete</button><button onClick={() => openPicker('file')}><Paperclip />Anexo</button><span /><button className="pc-hub-audience" onClick={() => setAudience((value) => value === 'Público' ? 'Amigos' : 'Público')}>{audience}</button><button className="pc-hub-publish" disabled={!draft.trim() && !attachment} onClick={addPost}>Publicar</button></footer></section>
