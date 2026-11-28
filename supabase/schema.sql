@@ -53,6 +53,14 @@ create table public.direct_messages (
 create index direct_messages_sender_created_idx on public.direct_messages(sender_id, created_at desc);
 create index direct_messages_recipient_created_idx on public.direct_messages(recipient_id, created_at desc);
 
+create table public.friendships (
+  user_a uuid not null references public.profiles(id) on delete cascade,
+  user_b uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_a, user_b),
+  check (user_a < user_b)
+);
+
 create table public.servers (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 2 and 80),
@@ -264,6 +272,7 @@ $$;
 alter table public.profiles enable row level security;
 alter table public.user_devices enable row level security;
 alter table public.direct_messages enable row level security;
+alter table public.friendships enable row level security;
 alter table public.servers enable row level security;
 alter table public.server_members enable row level security;
 alter table public.categories enable row level security;
@@ -282,6 +291,9 @@ create policy "users update own devices" on public.user_devices for update to au
 create policy "participants read direct messages" on public.direct_messages for select to authenticated using (auth.uid() in (sender_id, recipient_id));
 create policy "users send direct messages" on public.direct_messages for insert to authenticated with check (auth.uid() = sender_id);
 create policy "recipients mark direct messages read" on public.direct_messages for update to authenticated using (auth.uid() = recipient_id) with check (auth.uid() = recipient_id);
+create policy "friends read their friendships" on public.friendships for select to authenticated using (auth.uid() in (user_a, user_b));
+create policy "users create their friendships" on public.friendships for insert to authenticated with check (auth.uid() in (user_a, user_b));
+create policy "friends remove their friendships" on public.friendships for delete to authenticated using (auth.uid() in (user_a, user_b));
 
 create policy "servers_read_members" on public.servers for select to authenticated using (owner_id = auth.uid() or public.is_server_member(id));
 create policy "servers_create" on public.servers for insert to authenticated with check (owner_id = auth.uid());
@@ -334,6 +346,7 @@ grant execute on function public.can_read_channel(uuid) to authenticated;
 grant select, insert, update, delete on public.profiles, public.user_devices, public.direct_messages, public.servers, public.server_members,
   public.categories, public.channels, public.messages, public.server_invites,
   public.call_peers, public.call_signals to authenticated;
+grant select, insert, delete on public.friendships to authenticated;
 revoke all on public.call_moderation from public, anon, authenticated;
 grant select on public.call_moderation to authenticated;
 grant usage on sequence public.call_signals_id_seq to authenticated;
