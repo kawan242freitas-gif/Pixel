@@ -13,6 +13,7 @@ import Soundboard from './Soundboard.jsx'
 import UserDock from './UserDock.jsx'
 import { activityIcon, activeActivity, useRichPresence } from './richPresence'
 import { registerCurrentDevice } from './deviceSessions'
+import { cursorMoved, shouldAutoAway } from './idlePresence'
 
 const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
@@ -274,6 +275,7 @@ export default function App() {
   const [profileEditorOpen, setProfileEditorOpen] = useState(false)
   const [profileEditorReady, setProfileEditorReady] = useState(false)
   const profileEditorLoadedRef = useRef(false)
+  const autoAwayRef = useRef(false)
   useEffect(() => { applySettings(readSettings()) }, [])
   const [profileAppearance, setProfileAppearance] = useState(() => savedAppearance(hasSupabase ? null : demoUser.id))
   useEffect(() => {
@@ -893,32 +895,65 @@ export default function App() {
     notify('Link de convite copiado')
   }
   async function updateStatus(status, onlyIfOnline = false) {
-    if (!onlyIfOnline && !requireBackend()) return
-    if (!user?.id) return
+    if (!onlyIfOnline && !requireBackend()) return false
+    if (!user?.id) return false
     if (supabase) {
       let query = supabase.from('profiles').update({ status }).eq('id', user.id)
       if (onlyIfOnline) query = query.eq('status', 'online')
       const { data, error } = await query.select('id').maybeSingle()
-      if (error) return notify(error.message)
-      if (onlyIfOnline && !data) return
+      if (error) { notify(error.message); return false }
+      if (onlyIfOnline && !data) return false
     }
     setProfile((current) => onlyIfOnline && current?.status !== 'online' ? current : { ...current, status })
     setMembers((current) => current.map((member) => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, status } } : member))
     setMessages((current) => current.map((message) => message.author_id === user.id ? { ...message, profiles: { ...message.profiles, status } } : message))
     if (!onlyIfOnline) setProfileOpen(false)
+    return true
+  }
+  function rememberAutoAway(value) {
+    autoAwayRef.current = value
+    try {
+      const key = `polcord.auto-away.${user?.id}`
+      if (value) sessionStorage.setItem(key, '1')
+      else sessionStorage.removeItem(key)
+    } catch { /* continua funcionando sem armazenamento da sessão */ }
   }
   useEffect(() => {
-    if (!user?.id || profile?.status !== 'online') return
-    let timeout
-    const resetIdleTimer = () => {
-      window.clearTimeout(timeout)
-      timeout = window.setTimeout(() => { void updateStatus('idle', true) }, 30 * 60 * 1000)
+    if (!user?.id) return
+    let active = true
+    let checking = false
+    let previousCursor = null
+    let lastMouseMove = Date.now()
+    try { autoAwayRef.current = sessionStorage.getItem(`polcord.auto-away.${user.id}`) === '1' } catch { /* usa somente a memória */ }
+
+    const registerMovement = () => {
+      lastMouseMove = Date.now()
+      if (autoAwayRef.current && profile?.status === 'idle') {
+        void updateStatus('online').then((updated) => { if (updated) rememberAutoAway(false) })
+      }
     }
-    window.addEventListener('mousemove', resetIdleTimer, { passive: true })
-    resetIdleTimer()
+    const check = async () => {
+      if (checking) return
+      checking = true
+      try {
+        const cursor = await window.polcordDesktop?.cursorPosition?.()
+        if (!active) return
+        if (cursorMoved(previousCursor, cursor)) registerMovement()
+        if (cursor) previousCursor = cursor
+        if (shouldAutoAway(profile?.status, lastMouseMove)) {
+          rememberAutoAway(true)
+          const updated = await updateStatus('idle', true)
+          if (!updated) rememberAutoAway(false)
+        }
+      } finally { checking = false }
+    }
+    window.addEventListener('mousemove', registerMovement, { passive: true })
+    void check()
+    const interval = window.setInterval(check, window.polcordDesktop?.cursorPosition ? 250 : 1000)
     return () => {
-      window.removeEventListener('mousemove', resetIdleTimer)
-      window.clearTimeout(timeout)
+      active = false
+      window.removeEventListener('mousemove', registerMovement)
+      window.clearInterval(interval)
     }
   }, [user?.id, profile?.status])
   async function saveRecado({ text, emoji, duration }) {
@@ -1157,7 +1192,7 @@ export default function App() {
           <button onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><span className="pc-profile-action-icon"><Settings size={16} /></span>Editar perfil</button>
           <button type="button" className="pc-status-action-button" aria-haspopup="menu" aria-expanded={statusMenuOpen} onClick={() => setStatusMenuOpen((open) => !open)}><span className="pc-profile-action-icon" aria-hidden="true"><span className={`pc-dot ${profile?.status || 'online'}`} /></span>{statusLabels[profile?.status] || 'Disponível'}<ChevronRight size={16} /></button>
           {statusMenuOpen && <div className="pc-status-menu" role="menu" aria-label="Status">
-            {[['online', 'Disponível'], ['idle', 'Ausente'], ['dnd', 'Não Perturbe'], ['invisible', 'Invisível']].filter(([status]) => status !== (profile?.status || 'online')).map(([status, title]) => <button key={status} type="button" role="menuitem" onClick={() => { setStatusMenuOpen(false); updateStatus(status) }}>
+            {[['online', 'Disponível'], ['idle', 'Ausente'], ['dnd', 'Não Perturbe'], ['invisible', 'Invisível']].filter(([status]) => status !== (profile?.status || 'online')).map(([status, title]) => <button key={status} type="button" role="menuitem" onClick={() => { setStatusMenuOpen(false); rememberAutoAway(false); updateStatus(status) }}>
               <span className="pc-status-icon-slot" aria-hidden="true">{status === 'idle' ? <svg className="pc-status-icon idle" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></svg> : status === 'dnd' ? <span className="pc-status-icon dnd"><span /></span> : <span className={`pc-dot ${status}`} />}</span>
               {title}</button>)}
           </div>}
