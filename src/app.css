@@ -32,6 +32,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-top-spacer { display: none; }
 .pc-demo-tag { position: absolute; right: 16px; top: 7px; color: #f3bd59; font-size: 11px; }
 .pc-app { height: calc(100dvh - 32px); grid-template-columns: 60px 286px minmax(0, 1fr) 240px; gap: 8px; padding: 4px 8px 8px 4px; }
+@media (min-width: 1101px) { .pc-app.members-hidden { grid-template-columns: 60px 286px minmax(0, 1fr); } }
 .pc-rail { width: 60px; padding: 4px 0; }
 .pc-rail .rail-list { width: 100%; gap: 12px; align-items: center; }
 .pc-server { width: 52px; height: 52px; padding: 2px; background: none; border: 0; display: grid; place-items: center; }
