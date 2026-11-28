@@ -439,13 +439,16 @@ export function useVoiceCall(supabase, user, onError) {
     current.presence = null
     current.moderation = null
   }
-  function toggleMute() {
-    if (serverMutedRef.current) return errorRef.current?.('Seu microfone foi silenciado pela moderação.')
-    const next = !mutedRef.current
+  function setLocalMute(next) {
     mutedRef.current = next
     state.current.stream?.getAudioTracks().forEach((track) => { track.enabled = !next })
     setMuted(next)
     if (state.current.connected) void state.current.presence?.track({ muted: next })
+  }
+  function toggleMute() {
+    if (serverMutedRef.current) return errorRef.current?.('Seu microfone foi silenciado pela moderação.')
+    const next = !mutedRef.current
+    setLocalMute(next)
     publishPeerStatus()
     playCallSound(next ? 'mute' : 'unmute')
   }
@@ -463,6 +466,7 @@ export function useVoiceCall(supabase, user, onError) {
   }
   function toggleDeafen() {
     const next = !deafenedRef.current
+    if (next && !mutedRef.current) setLocalMute(true)
     deafenedRef.current = next
     setDeafened(next)
     publishPeerStatus()
