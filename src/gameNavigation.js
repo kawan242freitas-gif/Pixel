@@ -8,10 +8,9 @@ export function adjacentGameIndex(games, selectedId, step) {
   return (current + step + games.length) % games.length
 }
 
-export function gameArtworkCandidates(game) {
-  const steamId = String(game?.id || '').match(/^steam:(\d+)$/)?.[1]
+export function gameArtworkCandidates(game, verifiedArtwork = '') {
   return [...new Set([
-    steamId ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamId}/header.jpg` : '',
+    verifiedArtwork,
     game?.icon || '',
   ].filter(Boolean))]
 }

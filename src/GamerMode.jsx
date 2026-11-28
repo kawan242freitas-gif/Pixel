@@ -10,10 +10,40 @@ const previewGames = [
 ]
 
 function initials(name) { return String(name || 'Jogo').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() }
+
+const artworkCache = new Map()
+function findVerifiedArtwork(game) {
+  const name = String(game?.name || '').trim()
+  if (!name || game?.id?.startsWith('preview-')) return Promise.resolve('')
+  if (!artworkCache.has(name)) {
+    const request = fetch(`/api/game-artwork?name=${encodeURIComponent(name)}`)
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => data?.image || '')
+      .catch(() => '')
+    artworkCache.set(name, request)
+  }
+  return artworkCache.get(name)
+}
+
 function GameArtwork({ game }) {
-  const candidates = gameArtworkCandidates(game)
+  const [verifiedArtwork, setVerifiedArtwork] = useState('')
+  const [lookupFinished, setLookupFinished] = useState(false)
+  const candidates = gameArtworkCandidates(game, verifiedArtwork)
   const [candidate, setCandidate] = useState(0)
-  useEffect(() => setCandidate(0), [game?.id, game?.icon])
+  useEffect(() => {
+    let active = true
+    setCandidate(0)
+    setVerifiedArtwork('')
+    setLookupFinished(false)
+    findVerifiedArtwork(game).then((image) => {
+      if (!active) return
+      setVerifiedArtwork(image)
+      setCandidate(0)
+      setLookupFinished(true)
+    })
+    return () => { active = false }
+  }, [game?.id, game?.name, game?.icon])
+  if (!lookupFinished) return <b>{initials(game?.name)}</b>
   return candidates[candidate]
     ? <img src={candidates[candidate]} alt="" loading="lazy" onError={() => setCandidate((current) => current + 1)} />
     : <b>{initials(game?.name)}</b>
