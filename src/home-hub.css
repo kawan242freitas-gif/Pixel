@@ -1,4 +1,5 @@
-.pc-hub { grid-column: 2 / -1; min-width: 0; height: 100%; display: grid; grid-template-columns: var(--pc-navigation-width) minmax(0,1fr); grid-template-rows: 62px minmax(0,1fr); column-gap: 14px; overflow: hidden; border-radius: 15px; background: #0b0b0d; color: #f4f4f5; }
+.pc-hub { --pc-hub-chats-width: var(--pc-navigation-width); grid-column: 2 / -1; min-width: 0; height: 100%; display: grid; grid-template-columns: var(--pc-hub-chats-width) minmax(0,1fr); grid-template-rows: 62px minmax(0,1fr); column-gap: 14px; overflow: hidden; border-radius: 15px; background: #0b0b0d; color: #f4f4f5; transition: grid-template-columns .28s cubic-bezier(.4,0,.2,1), column-gap .28s ease; }
+.pc-hub.chats-collapsed { --pc-hub-chats-width: 50px; column-gap: 8px; }
 .pc-hub-loading { grid-column: 2 / -1; display: grid; place-items: center; border-radius: 15px; background: #0b0b0d; color: #9d9da6; font-weight: 700; }
 .pc-app.home-open > .pc-sidebar,
 .pc-app.home-open > .pc-main,
@@ -20,13 +21,22 @@
 .pc-hub-top-actions { justify-self: end; display: flex; align-items: center; gap: 5px; }
 .pc-hub-avatar { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: linear-gradient(145deg,#727dff,#da58ac); color: #fff; font-weight: 800; font-size: 12px; }
 .pc-hub-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.pc-hub-layout { min-width: 0; min-height: 0; height: 100%; grid-column: 1 / -1; grid-row: 1 / -1; display: grid; grid-template-columns: var(--pc-navigation-width) minmax(340px,1fr); grid-template-rows: 62px minmax(0,1fr); column-gap: 14px; overflow: hidden; }
+.pc-hub-layout { min-width: 0; min-height: 0; height: 100%; grid-column: 1 / -1; grid-row: 1 / -1; display: grid; grid-template-columns: var(--pc-hub-chats-width) minmax(340px,1fr); grid-template-rows: 62px minmax(0,1fr); column-gap: inherit; overflow: hidden; transition: grid-template-columns .28s cubic-bezier(.4,0,.2,1), column-gap .28s ease; }
 .pc-hub-chats, .pc-hub-direct-view, .pc-hub-direct-profile, .pc-hub-stories, .pc-hub-composer, .pc-hub-post, .pc-hub-people-grid, .pc-hub-events article { border: 1px solid #29292f; background: #131316; box-shadow: 0 10px 30px #0003; }
-.pc-hub-chats { width: var(--pc-navigation-width); min-height: 0; grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; }
+.pc-hub-chats { width: var(--pc-hub-chats-width); min-height: 0; grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; transition: width .28s cubic-bezier(.4,0,.2,1); }
 .pc-hub-feed, .pc-hub-direct-area { grid-column: 2; grid-row: 2; margin: 14px 14px 14px 0; }
 .pc-hub-chats-title { height: 53px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
-.pc-hub-chats-title h2 { margin: 0; font: 800 17px var(--font-display); }
-.pc-hub-chats-title svg { color: #92929b; }
+.pc-hub-chats-title h2 { max-width: 180px; margin: 0; overflow: hidden; white-space: nowrap; font: 800 17px var(--font-display); }
+.pc-hub-chats-toggle { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #92929b; }
+.pc-hub-chats-toggle:hover { background: #24242b; color: #fff; }
+.pc-hub-chats-toggle svg { width: 18px; height: 18px; }
+.pc-hub-chats-title h2, .pc-hub-chat-search, .pc-hub-chat-list, .pc-hub-chats .pc-user-dock { transition: max-width .2s ease, opacity .16s ease, transform .2s ease, visibility 0s; }
+.pc-hub.chats-collapsed .pc-hub-chats-title { justify-content: center; padding: 0; }
+.pc-hub.chats-collapsed .pc-hub-chats-title h2,
+.pc-hub.chats-collapsed .pc-hub-chat-search,
+.pc-hub.chats-collapsed .pc-hub-chat-list,
+.pc-hub.chats-collapsed .pc-hub-chats .pc-user-dock { visibility: hidden; opacity: 0; pointer-events: none; transform: translateX(-10px); transition: max-width .2s ease, opacity .12s ease, transform .2s ease, visibility 0s .2s; }
+.pc-hub.chats-collapsed .pc-hub-chats-title h2 { max-width: 0; }
 .pc-hub-chat-search { height: 38px; flex: none; display: flex; align-items: center; gap: 7px; margin: 0 10px 8px; padding: 0 10px; border: 1px solid #303038; border-radius: 9px; background: #1b1b20; color: #8c8c95; }
 .pc-hub-chat-list { min-height: 0; flex: 1; overflow-y: auto; padding: 0 7px 8px; scrollbar-width: thin; scrollbar-color: #3a3a42 transparent; }
 .pc-hub-chat-list > button { width: 100%; display: grid; grid-template-columns: 39px minmax(0,1fr); align-items: center; gap: 9px; padding: 8px; border: 0; border-radius: 9px; background: transparent; text-align: left; }

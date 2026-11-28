@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import {
   ArrowLeft, Bell, Bookmark, CalendarDays, Compass, FileText, Film, Gamepad2, Heart, Home, Image as ImageIcon,
-  ListChecks, MessageCircle, MoreHorizontal, Paperclip, Phone, Search, Send, Share2, Smile,
+  ListChecks, MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Phone, Search, Send, Share2, Smile,
   UserPlus, Users, Video,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
@@ -36,6 +36,7 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
   }, [profile, members])
   const [section, setSection] = useState('feed')
   const [messageQuery, setMessageQuery] = useState('')
+  const [chatsCollapsed, setChatsCollapsed] = useState(false)
   const [selectedPerson, setSelectedPerson] = useState(null)
   const [directDraft, setDirectDraft] = useState('')
   const [directMessages, setDirectMessages] = useState([])
@@ -148,7 +149,7 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
     setSendingDirect(false)
   }
 
-  return <section className="pc-hub" aria-label="Home do POLCORD">
+  return <section className={`pc-hub ${chatsCollapsed ? 'chats-collapsed' : ''}`} aria-label="Home do POLCORD">
     <header className="pc-hub-topbar">
       <strong>POLCORD</strong>
       <nav className={`pc-hub-glass-tabs ${selectedPerson || tabIndex === undefined ? 'inactive' : ''}`} style={{ '--pc-tab-index': tabIndex ?? 0 }} aria-label="Navegação da Home">
@@ -162,8 +163,8 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
     </header>
 
     <div className={`pc-hub-layout ${selectedPerson ? 'chat-open' : ''}`}>
-      <aside className="pc-hub-chats">
-        <div className="pc-hub-chats-title"><h2>Conversas</h2><MessageCircle size={19} /></div>
+      <aside id="pc-hub-conversations" className="pc-hub-chats">
+        <div className="pc-hub-chats-title"><h2>Conversas</h2><button type="button" className="pc-hub-chats-toggle" aria-controls="pc-hub-conversations" aria-expanded={!chatsCollapsed} aria-label={chatsCollapsed ? 'Expandir conversas' : 'Recolher conversas'} title={chatsCollapsed ? 'Expandir conversas' : 'Recolher conversas'} onClick={() => setChatsCollapsed((value) => !value)}>{chatsCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</button></div>
         <label className="pc-hub-chat-search"><Search size={16} /><input value={messageQuery} onChange={(event) => setMessageQuery(event.target.value)} placeholder="Buscar conversas" /></label>
         <div className="pc-hub-chat-list">{filteredPeople.map((person) => {
           const latest = latestMessage(person)
