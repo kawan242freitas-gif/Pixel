@@ -261,7 +261,19 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         <header><button className="pc-hub-direct-back" onClick={() => setSelectedPerson(null)} aria-label={unreadDirectCount ? `Voltar ao feed, ${unreadDirectCount} mensagens não lidas` : 'Voltar ao feed'}><ChevronLeft />{unreadDirectCount > 0 && <span aria-hidden="true">{unreadDirectCount > 99 ? '99+' : unreadDirectCount}</span>}</button><Avatar person={selectedPerson} size={42} /><span><b>{nameOf(selectedPerson)}</b><small>@{selectedPerson.username || 'usuario'}</small></span><div className="pc-hub-direct-actions"><button onClick={() => onNotice(`Chamada de voz com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de voz com ${nameOf(selectedPerson)}`} title="Chamada de voz"><Phone /></button><button onClick={() => onNotice(`Chamada de vídeo com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de vídeo com ${nameOf(selectedPerson)}`} title="Chamada de vídeo"><Video /></button><button onClick={() => onNotice('Mais opções da conversa estarão disponíveis em breve.')} aria-label="Mais opções" title="Mais opções"><MoreHorizontal /></button></div></header>
         <div className="pc-hub-direct-messages">
           {!selectedMessages.length && <div className="pc-hub-direct-empty"><Avatar person={selectedPerson} size={68} /><h2>{nameOf(selectedPerson)}</h2><p>Este é o começo da conversa entre vocês.</p></div>}
-          {selectedMessages.map((item) => <div key={item.id} className={`pc-hub-direct-row ${item.sender_id === profile?.id ? 'own' : ''}`}><Avatar person={item.sender_id === profile?.id ? profile : selectedPerson} size={34} /><div><b>{item.sender_id === profile?.id ? nameOf(profile) : nameOf(selectedPerson)}</b><p>{item.content}</p><time>{new Date(item.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time></div></div>)}
+          {selectedMessages.map((item, index) => {
+            const own = item.sender_id === profile?.id
+            const grouped = selectedMessages[index - 1]?.sender_id === item.sender_id
+            const sender = own ? profile : selectedPerson
+            return <article key={item.id} className={`pc-hub-direct-row ${own ? 'own' : ''} ${grouped ? 'grouped' : ''}`} aria-label={`${nameOf(sender)}: ${item.content}`} data-from={own ? 'user' : 'assistant'}>
+              <Avatar person={sender} size={34} />
+              <div className="pc-hub-direct-content">
+                {!grouped && <b>{nameOf(sender)}</b>}
+                <div className="pc-hub-direct-bubble" data-glass-motion>{item.content}</div>
+                <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>
+              </div>
+            </article>
+          })}
           <span ref={directEnd} />
         </div>
         <form className="pc-hub-direct-composer" onSubmit={sendDirect}><button type="button" onClick={() => setDirectDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button><input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button disabled={!directDraft.trim() || sendingDirect} aria-label="Enviar mensagem"><Send /></button></form>
