@@ -159,7 +159,7 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
         <button className={!selectedPerson && section === 'gamer' ? 'active' : ''} onClick={() => openSection('gamer')} aria-label="Modo gamer"><Gamepad2 /></button>
         <button className={!selectedPerson && section === 'events' ? 'active' : ''} onClick={() => openSection('events')} aria-label="Eventos"><CalendarDays /></button>
       </nav>
-      <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button></div>
+      <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button><button type="button" className="pc-hub-gamer-glass" aria-label="Modo Gamer"><Gamepad2 /><span>Modo Gamer</span></button></div>
     </header>
 
     <div className={`pc-hub-layout ${selectedPerson ? 'chat-open' : ''}`}>
