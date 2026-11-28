@@ -22,8 +22,12 @@
 .pc-hub-top-actions > .pc-hub-gamer-glass { width: auto; padding: 0 14px; display: flex; gap: 8px; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; background: linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,.035)); color: #f4f4f6; box-shadow: inset 0 1px rgba(255,255,255,.12), 0 8px 24px rgba(0,0,0,.22); backdrop-filter: blur(14px) saturate(145%); -webkit-backdrop-filter: blur(14px) saturate(145%); }
 .pc-hub-top-actions > .pc-hub-gamer-glass:hover { border-color: rgba(255,255,255,.22); background: linear-gradient(135deg, rgba(255,255,255,.17), rgba(255,255,255,.06)); color: #fff; }
 .pc-hub-gamer-glass span { white-space: nowrap; font-size: 13px; font-weight: 750; }
-.pc-hub-avatar { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: linear-gradient(145deg,#727dff,#da58ac); color: #fff; font-weight: 800; font-size: 12px; }
-.pc-hub-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pc-hub-avatar { flex: none; position: relative; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(145deg,#727dff,#da58ac); color: #fff; font-weight: 800; font-size: 12px; }
+.pc-hub-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.pc-hub-presence { position: absolute; right: -1px; bottom: 0; width: 12px; height: 12px; border: 3px solid #111114; border-radius: 50%; background: #38d58a; }
+.pc-hub-presence.idle { background: #f5b041; }
+.pc-hub-presence.dnd { background: #ff5a5a; }
+.pc-hub-presence.invisible { background: #111114; box-shadow: inset 0 0 0 2px #777; }
 .pc-hub-layout { min-width: 0; min-height: 0; height: 100%; grid-column: 1 / -1; grid-row: 1 / -1; display: grid; grid-template-columns: var(--pc-hub-chats-width) minmax(340px,1fr); grid-template-rows: 62px minmax(0,1fr); column-gap: inherit; overflow: hidden; transition: grid-template-columns .28s cubic-bezier(.4,0,.2,1), column-gap .28s ease; }
 .pc-hub-chats, .pc-hub-direct-view, .pc-hub-direct-profile, .pc-hub-stories, .pc-hub-composer, .pc-hub-post, .pc-hub-people-grid, .pc-hub-events article { border: 1px solid #29292f; background: #131316; box-shadow: 0 10px 30px #0003; }
 .pc-hub-chats { width: var(--pc-hub-chats-width); min-height: 0; grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; transition: width .28s cubic-bezier(.4,0,.2,1); }

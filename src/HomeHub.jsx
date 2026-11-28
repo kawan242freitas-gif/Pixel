@@ -14,8 +14,8 @@ const storageKey = (id) => `polcord.home.posts.${id || 'local'}`
 
 function nameOf(person) { return person?.display_name || person?.username || 'Usuário' }
 function initials(person) { return nameOf(person).split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() }
-function Avatar({ person, size = 40 }) {
-  return <span className="pc-hub-avatar" style={{ width: size, height: size }}>{person?.avatar_url ? <img src={person.avatar_url} alt="" /> : initials(person)}</span>
+function Avatar({ person, size = 40, showPresence = false }) {
+  return <span className="pc-hub-avatar" style={{ width: size, height: size }}>{person?.avatar_url ? <img src={person.avatar_url} alt="" /> : initials(person)}{showPresence && person?.status && <i className={`pc-hub-presence ${person.status}`} />}</span>
 }
 function seedPosts(profile, people) {
   const other = people.find((person) => person !== profile) || profile
@@ -170,7 +170,7 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
           const latest = latestMessage(person)
           return <button key={person.id || person.username} className={selectedPerson?.id === person.id ? 'active' : ''} onClick={() => setSelectedPerson(person)}><Avatar person={person} size={39} /><span><b>{nameOf(person)}</b><small>{latest?.content || 'Iniciar uma conversa'}</small></span></button>
         })}{!filteredPeople.length && <p>Nenhuma conversa encontrada.</p>}</div>
-        <UserDock profile={profile} avatar={<Avatar person={profile} size={36} />} call={call} channelName={callChannelName} onOpenCall={onOpenCall} onOpenProfile={onOpenProfile} onOpenSettings={onOpenSettings} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={onToggleSoundboard} />
+        <UserDock profile={profile} avatar={<Avatar person={profile} size={36} showPresence />} call={call} channelName={callChannelName} onOpenCall={onOpenCall} onOpenProfile={onOpenProfile} onOpenSettings={onOpenSettings} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={onToggleSoundboard} />
       </aside>
 
       {selectedPerson ? <div className="pc-hub-direct-area"><main className="pc-hub-direct-view">
