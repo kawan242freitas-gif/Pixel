@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Clapperboard, Clock3, Cog, Grid2X2, Link2, Menu, Play, Popcorn, RefreshCw, X } from 'lucide-react'
-import { normalizeCinemaUrl, readCinemaRecents, saveCinemaRecent } from './cinemaChannel.js'
+import { ArrowLeft, ArrowRight, Clapperboard, Clock3, Grid2X2, Link2, Menu, Play, Popcorn, RefreshCw, X } from 'lucide-react'
+import { normalizeCinemaUrl, readCinemaRecents } from './cinemaChannel.js'
 
 const services = [
   { id: 'netflix', name: 'Netflix', mark: 'N', url: 'https://www.netflix.com' },
@@ -15,16 +15,13 @@ const services = [
 
 export default function CinemaChannel({ channel, call, onOpenChannels, onNotice }) {
   const [selected, setSelected] = useState('netflix')
-  const [link, setLink] = useState('')
-  const [recents, setRecents] = useState(() => readCinemaRecents(channel.id))
+  const [recents] = useState(() => readCinemaRecents(channel.id))
   const [browserUrl, setBrowserUrl] = useState('')
   const [address, setAddress] = useState('')
   const [browserTitle, setBrowserTitle] = useState('')
   const [browserLoading, setBrowserLoading] = useState(false)
   const [browserHistory, setBrowserHistory] = useState({ back: false, forward: false })
-  const linkInput = useRef(null)
   const browser = useRef(null)
-  const service = services.find((item) => item.id === selected)
   const hasInternalBrowser = Boolean(window.polcordDesktop?.webview)
 
   useEffect(() => {
@@ -80,21 +77,7 @@ export default function CinemaChannel({ channel, call, onOpenChannels, onNotice 
 
   function choose(item) {
     setSelected(item.id)
-    if (item.id === 'other') {
-      requestAnimationFrame(() => linkInput.current?.focus())
-      return
-    }
-    setLink('')
-    openBrowser(item.url, item.name)
-  }
-
-  function watchTogether() {
-    const url = normalizeCinemaUrl(link, service?.url)
-    if (!url) return onNotice('Cole um link válido começando com http:// ou https://.')
-    if (!call.joined || call.channelId !== channel.id) void call.join(channel.id)
-    const recent = { name: link.trim() ? 'Link compartilhado' : service.name, url, service: service.id, watchedAt: Date.now() }
-    setRecents(saveCinemaRecent(channel.id, recent))
-    openBrowser(url, recent.name)
+    if (item.url) openBrowser(item.url, item.name)
   }
 
   function navigateAddress(event) {
@@ -124,12 +107,10 @@ export default function CinemaChannel({ channel, call, onOpenChannels, onNotice 
 
   return <section className="pc-cinema-page" aria-label="Modo Cinema">
     <button className="pc-mobile-menu pc-cinema-mobile-menu" title="Canais" onClick={onOpenChannels}><Menu size={20} /></button>
-    <button className="pc-cinema-preferences" type="button" onClick={() => onNotice('As preferências do cinema estarão disponíveis em breve.')}><Cog size={18} /> Preferências do cinema</button>
     <div className="pc-cinema-stage">
       <div className="pc-cinema-heading"><Clapperboard size={46} /><h1>Modo Cinema</h1><p>Escolha um serviço de streaming para assistir em grupo</p><span className={call.joined && call.channelId === channel.id ? 'connected' : ''}>{call.connecting ? 'Conectando...' : call.joined && call.channelId === channel.id ? 'Chamada conectada' : 'Entre na chamada para assistir junto'}</span></div>
       <div className="pc-cinema-services">{services.map((item) => <button key={item.id} type="button" className={`pc-cinema-service ${item.id} ${selected === item.id ? 'selected' : ''}`} aria-pressed={selected === item.id} onClick={() => choose(item)}><span>{item.mark === 'grid' ? <Grid2X2 size={42} /> : item.mark}</span><b>{item.name}</b></button>)}</div>
-      <div className="pc-cinema-launch"><label><Link2 size={20} /><input ref={linkInput} value={link} onChange={(event) => setLink(event.target.value)} placeholder="Colar link (YouTube, Drive, etc...)" aria-label="Link para assistir junto" /></label><button type="button" onClick={watchTogether}><Play size={20} fill="currentColor" /> Assistir juntos</button></div>
-      <section className="pc-cinema-recents"><h2><Clock3 size={20} /> Recentes</h2><div>{recents.length ? recents.map((item) => <button key={item.url} type="button" onClick={() => { setLink(item.url); setSelected(item.service || 'other'); openBrowser(item.url, item.name) }}><i><Popcorn size={24} /></i><span><b>{item.name}</b><small>{item.url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0]}</small></span><Play size={22} /></button>) : <p>Os links assistidos neste canal aparecerão aqui.</p>}</div></section>
+      <section className="pc-cinema-recents"><h2><Clock3 size={20} /> Recentes</h2><div>{recents.length ? recents.map((item) => <button key={item.url} type="button" onClick={() => { setSelected(item.service || 'other'); openBrowser(item.url, item.name) }}><i><Popcorn size={24} /></i><span><b>{item.name}</b><small>{item.url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0]}</small></span><Play size={22} /></button>) : <p>Os links assistidos neste canal aparecerão aqui.</p>}</div></section>
     </div>
   </section>
 }
