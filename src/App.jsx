@@ -3,7 +3,7 @@ import {
   AtSign, Bell, BellOff, CalendarDays, Camera, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
   Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, MoreHorizontal, ArrowLeftRight,
   MessagesSquare, MonitorUp, Play, Plus, Search, Send, Settings, Smile, Sparkles, Square, Trash2, Users, Volume2,
-  Video, X,
+  Video, X, Popcorn,
 } from 'lucide-react'
 import { accountAuth, hasSupabase, supabase } from './supabase'
 import { forgetAccount, readAccounts, rememberAccount } from './accountSessions'
@@ -17,6 +17,7 @@ import { cursorMoved, shouldAutoAway } from './idlePresence'
 import { profileWithPresence, useOnlinePresence } from './profilePresence'
 import { useGamerVoiceCommand } from './voiceCommands.js'
 import { useAvatarImage } from './avatarImage.js'
+import CinemaChannel from './CinemaChannel.jsx'
 
 const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
@@ -59,6 +60,7 @@ const demoChannels = [
   { id: 'general', name: 'geral', type: 'text', category_id: null, position: 0 },
   { id: 'announcements', name: 'avisos', type: 'text', category_id: null, position: 1 },
   { id: 'lounge', name: 'Sala de estar', type: 'voice', category_id: null, position: 2 },
+  { id: 'cinema', name: 'Modo Cinema', type: 'voice', category_id: null, position: 3 },
   { id: 'restricted', name: 'Sem Acesso', type: 'text', category_id: 'demo-category', position: 3, is_private: true },
   { id: 'partners', name: 'Parcerias', type: 'text', category_id: 'demo-category', position: 4 },
   { id: 'orders', name: 'Encomendas', type: 'text', category_id: 'demo-category', position: 5 },
@@ -79,6 +81,8 @@ const attachmentMimeByExtension = {
 }
 const photoExtensions = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif'])
 const documentExtensions = new Set(['pdf', 'doc', 'docx', 'txt', 'odt', 'rtf'])
+const isCinemaChannel = (channel) => channel?.type === 'cinema' || (channel?.type === 'voice' && channel?.name?.trim().toLocaleLowerCase('pt-BR') === 'modo cinema')
+const isCallChannel = (channel) => channel?.type === 'voice' || isCinemaChannel(channel)
 const routeChannel = location.pathname.match(/^\/server\/([^/]+)\/channel\/([^/]+)\/?$/)
 const routeInvite = location.pathname.match(/^\/invite\/([^/]+)\/?$/)
 
@@ -661,7 +665,7 @@ export default function App() {
   }, [serverId, user?.id])
 
   useEffect(() => {
-    const voiceChannelIds = channels.filter((item) => item.type === 'voice').map((item) => item.id)
+    const voiceChannelIds = channels.filter(isCallChannel).map((item) => item.id)
     if (!supabase || !serverId || !voiceChannelIds.length) { setVoicePeers([]); setVoiceModeration({}); return }
     let active = true
     let eventVersion = 0
@@ -773,7 +777,7 @@ export default function App() {
     const sorted = [...channels].sort((a, b) => a.position - b.position)
     const result = []
     for (const type of ['text', 'voice']) {
-      const items = sorted.filter((item) => !item.category_id && item.type === type)
+      const items = sorted.filter((item) => !item.category_id && (type === 'voice' ? isCallChannel(item) : item.type === type))
       if (items.length) result.push({ id: type, name: type === 'text' ? 'Canais de texto' : 'Canais de voz', items })
     }
     for (const category of categories) {
@@ -905,6 +909,15 @@ export default function App() {
   }
   async function createChannel(name, type = 'text', categoryId = null) {
     if (!requireBackend() || !serverId) return
+    const existingCinema = type === 'voice' && name.trim().toLocaleLowerCase('pt-BR') === 'modo cinema'
+      ? channels.find(isCinemaChannel)
+      : null
+    if (existingCinema) {
+      setChannelId(existingCinema.id)
+      setDialog(null)
+      notify('Este servidor já possui um canal Modo Cinema.')
+      return
+    }
     const { data, error } = await supabase.from('channels').insert({ server_id: serverId, category_id: categoryId, name, type, position: channels.length }).select().single()
     if (error) return notify(error.message)
     await loadServer(serverId)
@@ -1051,8 +1064,8 @@ export default function App() {
     if (action === 'read') { setUnread((current) => ({ ...current, [selected.id]: false })); return }
     if (action === 'invite') return createInvite()
     if (!canManage || !requireBackend()) return
-    if (action === 'duplicate') return createChannel(`${selected.name}-cópia`, selected.type, selected.category_id)
-    if (action === 'edit') return setDialog({ kind: 'edit-channel', value: selected.name, channel: selected })
+    if (action === 'duplicate') return isCinemaChannel(selected) ? notify('Cada servidor pode ter apenas um canal Modo Cinema.') : createChannel(`${selected.name}-cópia`, selected.type, selected.category_id)
+    if (action === 'edit') return isCinemaChannel(selected) ? notify('O nome do canal Modo Cinema é fixo.') : setDialog({ kind: 'edit-channel', value: selected.name, channel: selected })
     if (action === 'delete') {
       if (!window.confirm(`Excluir o canal ${selected.name}?`)) return
       const { error } = await supabase.from('channels').delete().eq('id', selected.id)
@@ -1144,11 +1157,11 @@ export default function App() {
           <button className="pc-event-link" onClick={() => notify('Eventos estará disponível em uma próxima etapa.')}><CalendarDays size={24} strokeWidth={2} /> Eventos</button>
           {groups.map((group) => <section key={group.id} className="pc-channel-group">
             <div className="pc-group-heading"><span>{group.name}</span><button title={`Criar canal em ${group.name}`} onClick={() => setDialog({ kind: 'channel', categoryId: group.id === 'text' || group.id === 'voice' ? null : group.id, type: group.id === 'voice' ? 'voice' : 'text' })}><Plus size={16} /></button></div>
-            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><div className={`pc-channel-row ${item.type === 'voice' ? 'has-actions' : ''}`}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} onClick={() => { setChannelId(item.id); setMobileNav(false); if (item.type === 'voice' && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
+            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><div className={`pc-channel-row ${isCallChannel(item) ? 'has-actions' : ''} ${isCinemaChannel(item) ? 'cinema' : ''}`}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} onClick={() => { setChannelId(item.id); setMobileNav(false); if (isCallChannel(item) && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
               onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setContext({ x: Math.min(event.clientX, innerWidth - 235), y: Math.min(event.clientY, innerHeight - 390), channel: item }) }}>
-              {item.is_private ? <LockKeyhole size={17} /> : item.type === 'voice' ? <Volume2 size={18} /> : <Hash size={18} />}
+              {item.is_private ? <LockKeyhole size={17} /> : isCinemaChannel(item) ? <Popcorn size={18} /> : item.type === 'voice' ? <Volume2 size={18} /> : <Hash size={18} />}
               <span>{item.name}</span>{mutedChannels.includes(item.id) && <BellOff size={13} className="pc-channel-end" />}
-            </button>{item.type === 'voice' && <div className="pc-channel-hover-actions"><button type="button" title="Bate-papo" aria-label={`Abrir bate-papo de ${item.name}`} onClick={(event) => { event.stopPropagation(); event.currentTarget.blur(); notify(`Bate-papo de ${item.name} estará disponível em breve.`) }}><MessagesSquare size={16} /></button>{canManage && <button type="button" title="Editar canal" aria-label={`Editar canal ${item.name}`} onClick={(event) => { event.stopPropagation(); event.currentTarget.blur(); setDialog({ kind: 'edit-channel', value: item.name, channel: item }) }}><Cog size={16} /></button>}</div>}</div>{item.type === 'voice' && voiceParticipants[item.id]?.length > 0 && <div className="pc-voice-participants">{voiceParticipants[item.id].map((peer) => {
+            </button>{isCallChannel(item) && <div className="pc-channel-hover-actions"><button type="button" title="Bate-papo" aria-label={`Abrir bate-papo de ${item.name}`} onClick={(event) => { event.stopPropagation(); event.currentTarget.blur(); notify(`Bate-papo de ${item.name} estará disponível em breve.`) }}><MessagesSquare size={16} /></button>{canManage && <button type="button" title="Editar canal" aria-label={`Editar canal ${item.name}`} onClick={(event) => { event.stopPropagation(); event.currentTarget.blur(); channelAction('edit', item) }}><Cog size={16} /></button>}</div>}</div>{isCallChannel(item) && voiceParticipants[item.id]?.length > 0 && <div className="pc-voice-participants">{voiceParticipants[item.id].map((peer) => {
               const isMe = peer.user_id === user?.id
               const participant = isMe ? profile : profileWithPresence(peer.profiles || members.find((member) => member.user_id === peer.user_id)?.profiles, onlineUserIds, user?.id)
               const inMyCall = item.id === call.channelId
@@ -1164,7 +1177,8 @@ export default function App() {
       </aside>
 
       <main className="main pc-main">
-        {channel?.type === 'voice' ? <div className="pc-voice-page">
+        {isCinemaChannel(channel) ? <CinemaChannel channel={channel} call={call} onOpenChannels={() => setMobileNav(true)} onNotice={notify} />
+          : channel?.type === 'voice' ? <div className="pc-voice-page">
           <div className="pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Volume2 size={20} /><b>{channel.name}</b></div>
           <div className="pc-voice-content">
             {call.joined && call.channelId === channel.id ? <><div className={`pc-call-card ${call.speaking.local ? 'speaking' : ''}`}><Avatar profile={profile} size={74} /><span className="pc-call-name">{displayName(profile)}</span>{(call.muted || call.serverMuted) && <div className={`pc-call-muted ${call.serverMuted ? 'moderated' : ''}`} title={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}{(call.screenStream || call.cameraStream) && <video ref={(el) => { const stream = call.screenStream || call.cameraStream; if (el && el.srcObject !== stream) el.srcObject = stream }} autoPlay muted playsInline />}</div>
@@ -1266,7 +1280,7 @@ export default function App() {
           }} />
         </label>)}
       </fieldset>}<hr />
-      {canManage && <><button onClick={() => channelAction('edit', context.channel)}>Editar canal</button><button onClick={() => channelAction('duplicate', context.channel)}>Duplicar canal</button><button onClick={() => { setContext(null); setDialog({ kind: 'channel', type: context.channel.type }) }}>Criar canal de {context.channel.type === 'voice' ? 'voz' : 'texto'}</button><button className="danger" onClick={() => channelAction('delete', context.channel)}>Excluir canal</button></>}
+      {canManage && <><button onClick={() => channelAction('edit', context.channel)}>Editar canal</button><button onClick={() => channelAction('duplicate', context.channel)}>Duplicar canal</button><button onClick={() => { setContext(null); setDialog({ kind: 'channel', type: isCinemaChannel(context.channel) ? 'cinema' : context.channel.type, value: isCinemaChannel(context.channel) ? 'Modo Cinema' : '' }) }}>Criar canal de {isCinemaChannel(context.channel) ? 'cinema' : context.channel.type === 'voice' ? 'voz' : 'texto'}</button><button className="danger" onClick={() => channelAction('delete', context.channel)}>Excluir canal</button></>}
     </div>}
     <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html" onLoad={(event) => {
       profileEditorLoadedRef.current = true
@@ -1285,7 +1299,7 @@ export default function App() {
     {dialog && dialog.kind !== 'settings' && <Dialog dialog={dialog} onClose={() => setDialog(null)} onNotice={notify} onSubmit={async (value, extra) => {
       if (dialog.kind === 'server') return createServer(value, extra.icon, extra.color)
       if (dialog.kind === 'join') return joinServer(value)
-      if (dialog.kind === 'channel') return createChannel(value, extra.type, dialog.categoryId)
+      if (dialog.kind === 'channel') return createChannel(value, extra.type === 'cinema' ? 'voice' : extra.type, dialog.categoryId)
       if (dialog.kind === 'category') return createCategory(value)
       if (dialog.kind === 'edit-channel') {
         if (!requireBackend()) return
@@ -1336,7 +1350,12 @@ function Dialog({ dialog, onClose, onSubmit, onNotice }) {
     setIcon(file)
     setIconPreview(URL.createObjectURL(file))
   }
-  const submit = (event) => { event.preventDefault(); if (value.trim()) onSubmit(value.trim(), { type, icon, color }) }
+  const chooseChannelType = (nextType) => {
+    setType(nextType)
+    if (nextType === 'cinema') setValue('Modo Cinema')
+    else if (value === 'Modo Cinema') setValue('')
+  }
+  const submit = (event) => { event.preventDefault(); if (value.trim()) onSubmit(type === 'cinema' ? 'Modo Cinema' : value.trim(), { type, icon, color }) }
   if (dialog.kind === 'server') return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal pc-server-create-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
     <div className="pc-modal-head"><h2>Personalize o seu servidor</h2><button type="button" onClick={onClose} aria-label="Fechar"><X size={21} /></button></div>
     <p>Deixe seu novo servidor com a sua cara dando um nome e um ícone a ele. Se quiser, é possível mudar depois.</p>
@@ -1346,5 +1365,5 @@ function Dialog({ dialog, onClose, onSubmit, onNotice }) {
     <small className="pc-server-create-note">Ao criar um servidor, você concorda com as <span>diretrizes da comunidade</span> do POLCORD.</small>
     <footer><button type="button" className="pc-server-create-back" onClick={onClose}>Voltar</button><button className="primary-button" type="submit">Criar</button></footer>
   </form></div>
-  return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}><div className="pc-modal-head"><h2>{title}</h2><button type="button" onClick={onClose}><X size={19} /></button></div><p>{dialog.kind === 'join' ? 'Cole o código ou link de convite.' : 'Escolha um nome para continuar.'}</p><label>{dialog.kind === 'join' ? 'Convite' : 'Nome'}<input autoFocus required maxLength={80} value={value} onChange={(event) => setValue(event.target.value)} /></label>{dialog.kind === 'channel' && <div className="pc-type-row"><button type="button" className={type === 'text' ? 'active' : ''} onClick={() => setType('text')}><Hash size={17} /> Texto</button><button type="button" className={type === 'voice' ? 'active' : ''} onClick={() => setType('voice')}><Volume2 size={17} /> Voz</button></div>}<footer><button type="button" onClick={onClose}>Cancelar</button><button className="primary-button" type="submit">Salvar</button></footer></form></div>
+  return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}><div className="pc-modal-head"><h2>{title}</h2><button type="button" onClick={onClose}><X size={19} /></button></div><p>{dialog.kind === 'join' ? 'Cole o código ou link de convite.' : 'Escolha um nome para continuar.'}</p><label>{dialog.kind === 'join' ? 'Convite' : 'Nome'}<input autoFocus required maxLength={80} readOnly={dialog.kind === 'channel' && type === 'cinema'} value={value} onChange={(event) => setValue(event.target.value)} /></label>{dialog.kind === 'channel' && <div className="pc-type-row"><button type="button" className={type === 'text' ? 'active' : ''} onClick={() => chooseChannelType('text')}><Hash size={17} /> Texto</button><button type="button" className={type === 'voice' ? 'active' : ''} onClick={() => chooseChannelType('voice')}><Volume2 size={17} /> Voz</button><button type="button" className={`pc-cinema-type ${type === 'cinema' ? 'active' : ''}`} onClick={() => chooseChannelType('cinema')}><Popcorn size={17} /> Modo Cinema</button></div>}<footer><button type="button" onClick={onClose}>Cancelar</button><button className="primary-button" type="submit">Salvar</button></footer></form></div>
 }
