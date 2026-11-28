@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   AtSign, Bell, BellOff, CalendarDays, Camera, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
   Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, MoreHorizontal, ArrowLeftRight,
@@ -11,6 +11,8 @@ import { useVoiceCall } from './useVoiceCall'
 import SettingsPanel, { applySettings, playSettingsSound, readSettings } from './SettingsPanel.jsx'
 import Soundboard from './Soundboard.jsx'
 import { activityIcon, activeActivity, useRichPresence } from './richPresence'
+
+const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
 const alertLabels = { inherit: 'Usar padrão da categoria', all: 'Todas as mensagens', mentions: 'Apenas @menções', none: 'Nada' }
 const alertKey = (user, channel) => `polcord.notifications.${user}.${channel}`
@@ -318,6 +320,7 @@ export default function App() {
   const [soundboardVolume, setSoundboardVolume] = useState(() => Number(localStorage.getItem('polcord.soundboard.volume') ?? 80))
   const [search, setSearch] = useState('')
   const [showMembers, setShowMembers] = useState(true)
+  const [homeOpen, setHomeOpen] = useState(false)
   const [memberPreview, setMemberPreview] = useState(null)
   const [mobileNav, setMobileNav] = useState(false)
   const [mutes, setMutes] = useState(readMutes)
@@ -966,14 +969,14 @@ export default function App() {
 
   return <div className="pc-shell" onClick={() => { if (context) setContext(null); if (callModerationMenu) setCallModerationMenu(null); if (serverMenu) setServerMenu(false); if (attachmentMenuOpen) setAttachmentMenuOpen(false); if (memberPreview) setMemberPreview(null); if (profileOpen) { setProfileOpen(false); setStatusMenuOpen(false) } }}>
     <header className="pc-topline"><span className="pc-top-mark">P</span><strong>{server?.name || 'POLCORD'}</strong><span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
-    <div className={`app pc-app ${showMembers ? '' : 'members-hidden'}`}>
+    <div className={`app pc-app ${showMembers ? '' : 'members-hidden'} ${homeOpen ? 'home-open' : ''}`}>
       <nav className="rail pc-rail" aria-label="Servidores">
         <div className="rail-list">
-          <button type="button" className="rail-item pc-server pc-polcord-home" title="POLCORD" aria-label="POLCORD">
+          <button type="button" className={`rail-item pc-server pc-polcord-home ${homeOpen ? 'active' : ''}`} title="Home do POLCORD" aria-label="Abrir Home do POLCORD" aria-current={homeOpen ? 'page' : undefined} onClick={() => { setHomeOpen(true); setMobileNav(false) }}>
             <span className="pc-server-tile" aria-hidden="true"><img src="/polcord-home-minimalista.png" alt="" /></span>
           </button>
           <span className="pc-polcord-divider" role="separator" aria-orientation="horizontal" />
-          {servers.map((item) => <button key={item.id} className={`rail-item pc-server ${serverId === item.id ? 'active' : ''}`} title={item.name} onClick={() => setServerId(item.id)}>
+          {servers.map((item) => <button key={item.id} className={`rail-item pc-server ${!homeOpen && serverId === item.id ? 'active' : ''}`} title={item.name} onClick={() => { setHomeOpen(false); setServerId(item.id) }}>
             <span className="pc-server-tile" style={{ background: item.icon_color || '#5865f2' }}>{item.icon_url ? <img src={item.icon_url} alt="" /> : initials(item.name)}</span>
           </button>)}
         </div>
@@ -981,6 +984,8 @@ export default function App() {
         <button className="pc-rail-action" aria-label="Entrar por convite" title="Entrar por convite" onClick={() => setDialog({ kind: 'join' })}><Link size={20} /></button>
         <button className="pc-rail-action" aria-label="Explorar" title="Explorar" onClick={() => notify('Explorar servidores estará disponível após a publicação.')}><Sparkles size={20} /></button>
       </nav>
+
+      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={members} messages={messages} onNotice={notify} onOpenProfile={() => setProfileOpen(true)} /></Suspense>}
 
       {mobileNav && <div className="pc-mobile-scrim" onClick={() => setMobileNav(false)} />}
       <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''}`} onClick={(event) => event.stopPropagation()}>
