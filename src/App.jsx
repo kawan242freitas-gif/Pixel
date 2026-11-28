@@ -318,7 +318,7 @@ export default function App() {
     const dismissMenus = (event) => {
       if (!(event.target instanceof Element)) return
       const target = event.target
-      if (profileOpen && !target.closest('.pc-profile-pop, .pc-account-switch-menu, .userpanel-me, .pc-hub-local-profile, .pc-hub-account')) {
+      if (profileOpen && !target.closest('.pc-profile-pop, .pc-account-switch-menu, .userpanel-me, .pc-hub-userpanel-me, .pc-hub-account')) {
         setProfileOpen(false); setStatusMenuOpen(false); setAccountMenuOpen(false)
       }
       if (statusMenuOpen && !target.closest('.pc-status-menu, .pc-status-action-button')) setStatusMenuOpen(false)
@@ -1005,7 +1005,7 @@ export default function App() {
         <button className="pc-rail-action" aria-label="Explorar" title="Explorar" onClick={() => notify('Explorar servidores estará disponível após a publicação.')}><Sparkles size={20} /></button>
       </nav>
 
-      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={members} messages={messages} onNotice={notify} onOpenProfile={() => setProfileOpen(true)} /></Suspense>}
+      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={members} messages={messages} onNotice={notify} call={call} onOpenProfile={(event) => { event.stopPropagation(); setProfileOpen((open) => !open) }} onOpenSettings={() => setDialog({ kind: 'settings' })} /></Suspense>}
 
       {mobileNav && <div className="pc-mobile-scrim" onClick={() => setMobileNav(false)} />}
       <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''}`} onClick={(event) => event.stopPropagation()}>

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, useEffect } from 'react'
 import {
   ArrowLeft, Bell, Bookmark, CalendarDays, Compass, FileText, Film, Heart, Home, Image as ImageIcon,
   ListChecks, MessageCircle, MoreHorizontal, Paperclip, Play, Search, Send, Share2, Smile,
-  Settings, Users, Video,
+  HeadphoneOff, Headphones, Mic, MicOff, Settings, Users, Video,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
 import './home-hub.css'
@@ -27,7 +27,7 @@ function readPosts(profile, people) {
   catch { return seedPosts(profile, people) }
 }
 
-export default function HomeHub({ profile, members, messages, onNotice, onOpenProfile }) {
+export default function HomeHub({ profile, members, messages, onNotice, onOpenProfile, onOpenSettings, call }) {
   const people = useMemo(() => {
     const seen = new Set(), rows = [profile, ...(members || []).map((item) => item.profiles)].filter(Boolean)
     return rows.filter((person) => { const key = person.id || person.username || nameOf(person); if (seen.has(key)) return false; seen.add(key); return true })
@@ -169,7 +169,15 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
           const latest = latestMessage(person)
           return <button key={person.id || person.username} className={selectedPerson?.id === person.id ? 'active' : ''} onClick={() => setSelectedPerson(person)}><Avatar person={person} size={39} /><span><b>{nameOf(person)}</b><small>{latest?.content || 'Iniciar uma conversa'}</small></span></button>
         })}{!filteredPeople.length && <p>Nenhuma conversa encontrada.</p>}</div>
-        <button className="pc-hub-local-profile" onClick={onOpenProfile}><Avatar person={profile} size={38} /><span><b>{nameOf(profile)}</b><small>{profile?.custom_status || 'Disponível'}</small></span><Settings size={18} /></button>
+        <div className="pc-hub-userpanel">
+          <button className="pc-hub-userpanel-me" onClick={onOpenProfile}>
+            <Avatar person={profile} size={36} />
+            <span><b>{nameOf(profile)}</b><small>{profile?.custom_status || (profile?.status === 'idle' ? 'Ausente' : profile?.status === 'dnd' ? 'Não perturbe' : profile?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span>
+          </button>
+          <button className={`pc-hub-user-control ${call?.muted || call?.serverMuted ? 'is-off' : ''}`} title={call?.serverMuted ? 'Microfone silenciado pela moderação' : call?.muted ? 'Ativar microfone' : 'Desativar microfone'} aria-label={call?.serverMuted ? 'Microfone silenciado pela moderação' : call?.muted ? 'Ativar microfone' : 'Desativar microfone'} aria-pressed={!!(call?.muted || call?.serverMuted)} disabled={call?.serverMuted} onClick={call?.toggleMute}>{call?.muted || call?.serverMuted ? <MicOff size={18} /> : <Mic size={18} />}</button>
+          <button className={`pc-hub-user-control ${call?.deafened ? 'is-off' : ''}`} title={call?.deafened ? 'Ativar áudio' : 'Desativar áudio'} aria-label={call?.deafened ? 'Ativar áudio' : 'Desativar áudio'} aria-pressed={!!call?.deafened} onClick={call?.toggleDeafen}>{call?.deafened ? <HeadphoneOff size={18} /> : <Headphones size={18} />}</button>
+          <button className="pc-hub-user-control" title="Configurações" aria-label="Configurações" onClick={onOpenSettings}><Settings size={18} /></button>
+        </div>
       </aside>
 
       {selectedPerson ? <main className="pc-hub-direct-view">
