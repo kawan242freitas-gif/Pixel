@@ -73,6 +73,7 @@ create table public.servers (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 2 and 80),
   icon_url text,
+  icon_color text not null default '#5865f2' check (icon_color in ('#5865f2','#0ea5e9','#14b8a6','#22c55e','#f59e0b','#f43f5e','#a855f7','#64748b')),
   owner_id uuid not null references public.profiles(id),
   created_at timestamptz not null default now()
 );

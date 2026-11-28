@@ -18,6 +18,14 @@ import { cursorMoved, shouldAutoAway } from './idlePresence'
 const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
 const alertLabels = { inherit: 'Usar padrão da categoria', all: 'Todas as mensagens', mentions: 'Apenas @menções', none: 'Nada' }
+const serverColors = ['#5865f2', '#0ea5e9', '#14b8a6', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#64748b']
+const defaultServerColor = serverColors[0]
+const serverColorsKey = 'polcord.server-colors'
+const validServerColor = (color) => serverColors.includes(color) ? color : defaultServerColor
+function readServerColors() { try { return JSON.parse(localStorage.getItem(serverColorsKey) || '{}') } catch { return {} } }
+function rememberServerColor(id, color) {
+  try { localStorage.setItem(serverColorsKey, JSON.stringify({ ...readServerColors(), [id]: validServerColor(color) })) } catch { /* a cor do banco continua valendo */ }
+}
 const alertKey = (user, channel) => `polcord.notifications.${user}.${channel}`
 const muteKey = 'polcord.clone.muted'
 const muteChoices = [[15, 'Por 15 minutos'], [60, 'Por 1 hora'], [180, 'Por 3 horas'], [480, 'Por 8 horas'], [1440, 'Por 24 horas'], [0, 'Até eu ligá-las de novo']]
@@ -586,15 +594,19 @@ export default function App() {
 
   const loadServers = useCallback(async () => {
     if (!supabase || !user) return
-    const [{ data, error }, profileResult] = await Promise.all([
+    const [{ data, error }, profileResult, colorsResult] = await Promise.all([
       supabase.from('servers').select('id,name,icon_url,owner_id,created_at').order('created_at'),
       supabase.from('profiles').select('*').eq('id', user.id).single(),
+      supabase.from('servers').select('id,icon_color'),
     ])
     if (error) return notify(error.message)
-    setServers(data || [])
+    const savedColors = readServerColors()
+    const databaseColors = Object.fromEntries((colorsResult.data || []).map((item) => [item.id, item.icon_color]))
+    const serverRows = (data || []).map((item) => ({ ...item, icon_color: validServerColor(databaseColors[item.id] || savedColors[item.id]) }))
+    setServers(serverRows)
     setProfile(profileResult.data)
     setRecadoEnabled(!!profileResult.data && Object.prototype.hasOwnProperty.call(profileResult.data, 'custom_status'))
-    setServerId((current) => data.some((item) => item.id === current) ? current : data[0]?.id || null)
+    setServerId((current) => serverRows.some((item) => item.id === current) ? current : serverRows[0]?.id || null)
   }, [user?.id, notify])
   useEffect(() => { if (user) loadServers() }, [user?.id, loadServers])
 
@@ -843,7 +855,7 @@ export default function App() {
     }
     setSelectedAttachment({ kind, file })
   }
-  async function createServer(name, icon) {
+  async function createServer(name, icon, color) {
     if (!requireBackend()) return
     let iconPath = null, iconUrl = null
     if (icon) {
@@ -854,9 +866,15 @@ export default function App() {
       if (uploadError) return notify(uploadError.message)
       iconUrl = supabase.storage.from('avatars').getPublicUrl(iconPath).data.publicUrl
     }
-    const { data, error } = await supabase.from('servers').insert({ name, owner_id: user.id, icon_url: iconUrl }).select().single()
+    const iconColor = validServerColor(color)
+    let result = await supabase.from('servers').insert({ name, owner_id: user.id, icon_url: iconUrl, icon_color: iconColor }).select().single()
+    if (result.error && (result.error.code === 'PGRST204' || /icon_color/i.test(result.error.message))) {
+      result = await supabase.from('servers').insert({ name, owner_id: user.id, icon_url: iconUrl }).select().single()
+    }
+    const { data, error } = result
     if (error && iconPath) await supabase.storage.from('avatars').remove([iconPath])
     if (error) return notify(error.message)
+    rememberServerColor(data.id, iconColor)
     await loadServers()
     setServerId(data.id)
     setDialog(null)
@@ -1072,7 +1090,7 @@ export default function App() {
           </button>
           <span className="pc-polcord-divider" role="separator" aria-orientation="horizontal" />
           {servers.map((item) => <button key={item.id} className={`rail-item pc-server ${!homeOpen && serverId === item.id ? 'active' : ''}`} title={item.name} onClick={() => { setHomeOpen(false); setServerId(item.id) }}>
-            <span className="pc-server-tile" style={{ background: item.icon_color || '#5865f2' }}>{item.icon_url ? <img src={item.icon_url} alt="" /> : initials(item.name)}</span>
+            <span className="pc-server-tile" style={{ background: validServerColor(item.icon_color) }}>{item.icon_url ? <img src={item.icon_url} alt="" /> : initials(item.name)}</span>
           </button>)}
         </div>
         <button className="pc-rail-action" aria-label="Criar servidor" title="Criar servidor" onClick={() => setDialog({ kind: 'server', value: `Servidor de ${displayName(profile)}` })}><Plus size={22} /></button>
@@ -1256,7 +1274,7 @@ export default function App() {
       return true
     }} />}
     {dialog && dialog.kind !== 'settings' && <Dialog dialog={dialog} onClose={() => setDialog(null)} onNotice={notify} onSubmit={async (value, extra) => {
-      if (dialog.kind === 'server') return createServer(value, extra.icon)
+      if (dialog.kind === 'server') return createServer(value, extra.icon, extra.color)
       if (dialog.kind === 'join') return joinServer(value)
       if (dialog.kind === 'channel') return createChannel(value, extra.type, dialog.categoryId)
       if (dialog.kind === 'category') return createCategory(value)
@@ -1300,6 +1318,7 @@ function Dialog({ dialog, onClose, onSubmit, onNotice }) {
   const [type, setType] = useState(dialog.type || 'text')
   const [icon, setIcon] = useState(null)
   const [iconPreview, setIconPreview] = useState('')
+  const [color, setColor] = useState(defaultServerColor)
   useEffect(() => () => { if (iconPreview) URL.revokeObjectURL(iconPreview) }, [iconPreview])
   const title = { server: 'Criar servidor', join: 'Entrar em um servidor', channel: 'Criar canal', category: 'Criar categoria', 'edit-channel': 'Editar canal' }[dialog.kind]
   function chooseIcon(file) {
@@ -1308,11 +1327,12 @@ function Dialog({ dialog, onClose, onSubmit, onNotice }) {
     setIcon(file)
     setIconPreview(URL.createObjectURL(file))
   }
-  const submit = (event) => { event.preventDefault(); if (value.trim()) onSubmit(value.trim(), { type, icon }) }
+  const submit = (event) => { event.preventDefault(); if (value.trim()) onSubmit(value.trim(), { type, icon, color }) }
   if (dialog.kind === 'server') return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal pc-server-create-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
     <div className="pc-modal-head"><h2>Personalize o seu servidor</h2><button type="button" onClick={onClose} aria-label="Fechar"><X size={21} /></button></div>
     <p>Deixe seu novo servidor com a sua cara dando um nome e um ícone a ele. Se quiser, é possível mudar depois.</p>
     <label className="pc-server-icon-upload" aria-label="Enviar ícone do servidor">{iconPreview ? <img src={iconPreview} alt="Prévia do ícone do servidor" /> : <><Camera size={22} /><span>Enviar</span></>}<i><Plus size={15} /></i><input type="file" accept="image/png,image/jpeg,image/gif" onChange={(event) => chooseIcon(event.target.files?.[0])} /></label>
+    <fieldset className="pc-server-color-field"><legend>Cor do servidor</legend><div className="pc-glass-swatch-group" role="radiogroup" aria-label="Cor do servidor">{serverColors.map((item) => <button key={item} type="button" role="radio" aria-checked={color === item} aria-label={`Selecionar cor ${item}`} title={item} className="pc-glass-swatch" style={{ '--swatch-color': item }} onClick={() => setColor(item)}><span /></button>)}</div></fieldset>
     <label className="pc-server-name-label"><span>Nome do servidor <b>*</b></span><input autoFocus required minLength={2} maxLength={80} value={value} onChange={(event) => setValue(event.target.value)} /></label>
     <small className="pc-server-create-note">Ao criar um servidor, você concorda com as <span>diretrizes da comunidade</span> do POLCORD.</small>
     <footer><button type="button" className="pc-server-create-back" onClick={onClose}>Voltar</button><button className="primary-button" type="submit">Criar</button></footer>
