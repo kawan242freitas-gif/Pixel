@@ -16,12 +16,15 @@ const knownGames = [
 ]
 
 const normalized = value => String(value || '').trim().toLowerCase().replace(/\.exe$/, '')
+const variableProcessPrefixes = new Set(['fivem', 'redm'])
+const processMatches = (expected, actual) => actual === expected || (variableProcessPrefixes.has(expected) && actual.startsWith(`${expected}_`))
 export function detectedGame(processes, customGames = []) {
   const running = new Set((Array.isArray(processes) ? processes : []).map(normalized))
   for (const item of Array.isArray(customGames) ? customGames : []) {
-    if (running.has(normalized(item?.process)) && typeof item?.name === 'string' && item.name.trim()) return item.name.trim().slice(0, 80)
+    const expected = normalized(item?.process)
+    if ([...running].some(actual => processMatches(expected, actual)) && typeof item?.name === 'string' && item.name.trim()) return item.name.trim().slice(0, 80)
   }
-  return knownGames.find(([process]) => running.has(process))?.[1] || ''
+  return knownGames.find(([process]) => [...running].some(actual => processMatches(process, actual)))?.[1] || ''
 }
 
 function iconPath(id, name) {
@@ -59,7 +62,7 @@ export function useRichPresence(userId, status, setProfile, setMembers) {
         if (cancelled) return
         const now = Date.now()
         const canTrackForeground = typeof foreground === 'string' && foreground.length > 0
-        const gameInForeground = canTrackForeground && normalized(source) === normalized(foreground)
+        const gameInForeground = canTrackForeground && (normalized(source) === normalized(foreground) || detectedGame([foreground], settings.activityCustomGames) === name)
         if (name !== lastName) {
           startedAt = name ? new Date(now).toISOString() : null
           backgroundSince = name && canTrackForeground && !gameInForeground ? now : null
