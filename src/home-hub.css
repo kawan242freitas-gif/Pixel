@@ -9,7 +9,10 @@
 .pc-hub-topbar { height: 62px; display: flex; align-items: center; gap: 18px; padding: 0 22px; border-bottom: 1px solid #26262b; background: #111114; }
 .pc-hub-topbar > strong { flex: none; font: 900 22px var(--font-display); letter-spacing: -.5px; }
 .pc-hub-search { width: min(330px, 28vw); height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 13px; border: 1px solid #303037; border-radius: 19px; background: #1a1a1f; color: #8e8e98; }
-.pc-hub-search input, .pc-hub-chat-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #eee; }
+.pc-hub .pc-hub-search > input:not([type=checkbox]):not([type=color]):not([type=range]),
+.pc-hub .pc-hub-chat-search > input:not([type=checkbox]):not([type=color]):not([type=range]),
+.pc-hub .pc-hub-search > input:not([type=checkbox]):not([type=color]):not([type=range]):focus,
+.pc-hub .pc-hub-chat-search > input:not([type=checkbox]):not([type=color]):not([type=range]):focus { flex: 1; width: 0; height: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; color: #eee; }
 .pc-hub-topbar nav { display: flex; align-items: center; justify-content: center; gap: 5px; flex: 1; }
 .pc-hub-topbar nav button, .pc-hub-top-actions > button { width: 42px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 12px; background: transparent; color: #9d9da6; }
 .pc-hub-topbar nav button:hover, .pc-hub-top-actions > button:hover, .pc-hub-topbar nav button.active { background: #202027; color: #8f9cff; }
