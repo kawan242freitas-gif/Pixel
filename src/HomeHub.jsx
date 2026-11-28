@@ -29,7 +29,7 @@ function readPosts(profile, people) {
   catch { return seedPosts(profile, people) }
 }
 
-export default function HomeHub({ profile, members, messages, onNotice, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
+export default function HomeHub({ profile, members, messages, requestedSection, onNotice, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
   const people = useMemo(() => {
     const seen = new Set(), rows = [profile, ...(members || []).map((item) => item.profiles)].filter(Boolean)
     return rows.filter((person) => { const key = person.id || person.username || nameOf(person); if (seen.has(key)) return false; seen.add(key); return true })
@@ -134,6 +134,9 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
     setSelectedPerson(null)
     setSection(nextSection)
   }
+  useEffect(() => {
+    if (requestedSection?.section === 'gamer') openSection('gamer')
+  }, [requestedSection?.id])
   const tabIndex = { feed: 0, discover: 1, friends: 2, gamer: 3, events: 4 }[section]
   function latestMessage(person) {
     return [...directMessages].reverse().find((item) =>

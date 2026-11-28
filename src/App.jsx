@@ -15,6 +15,7 @@ import { activityIcon, activeActivity, useRichPresence } from './richPresence'
 import { registerCurrentDevice } from './deviceSessions'
 import { cursorMoved, shouldAutoAway } from './idlePresence'
 import { profileWithPresence, useOnlinePresence } from './profilePresence'
+import { useGamerVoiceCommand } from './voiceCommands.js'
 
 const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
@@ -315,6 +316,7 @@ export default function App() {
   const [search, setSearch] = useState('')
   const [showMembers, setShowMembers] = useState(true)
   const [homeOpen, setHomeOpen] = useState(false)
+  const [homeSectionRequest, setHomeSectionRequest] = useState(null)
   const [memberPreview, setMemberPreview] = useState(null)
   const [friendIds, setFriendIds] = useState(() => new Set())
   const [blockedIds, setBlockedIds] = useState(() => new Set())
@@ -500,6 +502,11 @@ export default function App() {
     setNotice(message)
     if (message) window.setTimeout(() => setNotice((current) => current === message ? '' : current), 6000)
   }, [])
+  useGamerVoiceCommand(() => {
+    setHomeOpen(true)
+    setMobileNav(false)
+    setHomeSectionRequest({ id: Date.now(), section: 'gamer' })
+  }, notify, !!profile?.id)
   function requireBackend() {
     if (hasSupabase) return true
     notify('Prévia visual: conecte um projeto Supabase para salvar alterações.')
@@ -1101,7 +1108,7 @@ export default function App() {
         <button className="pc-rail-action" aria-label="Explorar" title="Explorar" onClick={() => notify('Explorar servidores estará disponível após a publicação.')}><Sparkles size={20} /></button>
       </nav>
 
-      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={visibleMembers} messages={messages} onNotice={notify} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => setProfileOpen((open) => !open)} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} /></Suspense>}
+      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onNotice={notify} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => setProfileOpen((open) => !open)} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} /></Suspense>}
 
       {mobileNav && <div className="pc-mobile-scrim" onClick={() => setMobileNav(false)} />}
       <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''}`} onClick={(event) => event.stopPropagation()}>

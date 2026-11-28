@@ -10,6 +10,12 @@ const previewGames = [
 ]
 
 function initials(name) { return String(name || 'Jogo').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() }
+function playedTime(minutes) {
+  if (!Number.isFinite(minutes)) return 'Não disponível'
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60), remainder = minutes % 60
+  return remainder ? `${hours} h ${remainder} min` : `${hours} h`
+}
 
 const artworkCache = new Map()
 function findVerifiedArtwork(game) {
@@ -112,7 +118,7 @@ export default function GamerMode({ profile, onNotice }) {
       <div className="pc-gamer-hero-icon">{selected ? <GameArtwork game={selected} verifiedArtwork={selectedArtwork.url} /> : <Gamepad2 />}</div>
       <h1>{selected?.name || (loading ? 'Procurando jogos…' : 'Sua biblioteca está vazia')}</h1>
       <p>{selected ? `${selected.source || 'Jogo instalado'} · Clique no card para iniciar` : 'Instale um jogo pela Steam ou Epic Games para ele aparecer aqui.'}</p>
-      <div className="pc-gamer-stats"><span><b>{games.length}</b> jogos encontrados</span><span><b>LOCAL</b> biblioteca deste computador</span><span><b>PLAY</b> abertura direta</span></div>
+      <div className="pc-gamer-stats"><span><b>{playedTime(selected?.playtimeMinutes)}</b> tempo jogado</span><span><b>{selected?.source || 'Local'}</b> plataforma</span><span><b>{games.length}</b> jogos encontrados</span></div>
     </section>
 
     <section className="pc-gamer-library" aria-label="Jogos instalados">
