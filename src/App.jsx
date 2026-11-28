@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  AtSign, Bell, BellOff, CalendarDays, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
+  AtSign, Bell, BellOff, CalendarDays, Camera, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
   Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, MoreHorizontal, ArrowLeftRight,
   MessagesSquare, MonitorUp, Play, Plus, Search, Send, Settings, Smile, Sparkles, Square, Trash2, Users, Volume2,
   Video, VideoOff, TvMinimal, TvMinimalPlay, AudioLines, X,
@@ -778,9 +778,19 @@ export default function App() {
     }
     setSelectedAttachment({ kind, file })
   }
-  async function createServer(name) {
+  async function createServer(name, icon) {
     if (!requireBackend()) return
-    const { data, error } = await supabase.from('servers').insert({ name, owner_id: user.id }).select().single()
+    let iconPath = null, iconUrl = null
+    if (icon) {
+      if (!['image/png', 'image/jpeg', 'image/gif'].includes(icon.type) || icon.size < 1 || icon.size > 10 * 1024 * 1024) return notify('Use JPEG, PNG ou GIF de até 10 MB.')
+      const extension = icon.type === 'image/png' ? 'png' : icon.type === 'image/gif' ? 'gif' : 'jpg'
+      iconPath = `${user.id}/server-icons/${crypto.randomUUID()}.${extension}`
+      const { error: uploadError } = await supabase.storage.from('avatars').upload(iconPath, icon, { contentType: icon.type })
+      if (uploadError) return notify(uploadError.message)
+      iconUrl = supabase.storage.from('avatars').getPublicUrl(iconPath).data.publicUrl
+    }
+    const { data, error } = await supabase.from('servers').insert({ name, owner_id: user.id, icon_url: iconUrl }).select().single()
+    if (error && iconPath) await supabase.storage.from('avatars').remove([iconPath])
     if (error) return notify(error.message)
     await loadServers()
     setServerId(data.id)
@@ -967,7 +977,7 @@ export default function App() {
             <span className="pc-server-tile" style={{ background: item.icon_color || '#5865f2' }}>{item.icon_url ? <img src={item.icon_url} alt="" /> : initials(item.name)}</span>
           </button>)}
         </div>
-        <button className="pc-rail-action" aria-label="Criar servidor" title="Criar servidor" onClick={() => setDialog({ kind: 'server' })}><Plus size={22} /></button>
+        <button className="pc-rail-action" aria-label="Criar servidor" title="Criar servidor" onClick={() => setDialog({ kind: 'server', value: `Servidor de ${displayName(profile)}` })}><Plus size={22} /></button>
         <button className="pc-rail-action" aria-label="Entrar por convite" title="Entrar por convite" onClick={() => setDialog({ kind: 'join' })}><Link size={20} /></button>
         <button className="pc-rail-action" aria-label="Explorar" title="Explorar" onClick={() => notify('Explorar servidores estará disponível após a publicação.')}><Sparkles size={20} /></button>
       </nav>
@@ -1146,8 +1156,8 @@ export default function App() {
       notify('Nome atualizado')
       return true
     }} />}
-    {dialog && dialog.kind !== 'settings' && <Dialog dialog={dialog} onClose={() => setDialog(null)} onSubmit={async (value, extra) => {
-      if (dialog.kind === 'server') return createServer(value)
+    {dialog && dialog.kind !== 'settings' && <Dialog dialog={dialog} onClose={() => setDialog(null)} onNotice={notify} onSubmit={async (value, extra) => {
+      if (dialog.kind === 'server') return createServer(value, extra.icon)
       if (dialog.kind === 'join') return joinServer(value)
       if (dialog.kind === 'channel') return createChannel(value, extra.type, dialog.categoryId)
       if (dialog.kind === 'category') return createCategory(value)
@@ -1186,9 +1196,27 @@ function RecadoDialog({ profile, now, onClose, onSave }) {
   </div>
 }
 
-function Dialog({ dialog, onClose, onSubmit }) {
+function Dialog({ dialog, onClose, onSubmit, onNotice }) {
   const [value, setValue] = useState(dialog.value || '')
   const [type, setType] = useState(dialog.type || 'text')
+  const [icon, setIcon] = useState(null)
+  const [iconPreview, setIconPreview] = useState('')
+  useEffect(() => () => { if (iconPreview) URL.revokeObjectURL(iconPreview) }, [iconPreview])
   const title = { server: 'Criar servidor', join: 'Entrar em um servidor', channel: 'Criar canal', category: 'Criar categoria', 'edit-channel': 'Editar canal' }[dialog.kind]
-  return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); if (value.trim()) onSubmit(value.trim(), { type }) }}><div className="pc-modal-head"><h2>{title}</h2><button type="button" onClick={onClose}><X size={19} /></button></div><p>{dialog.kind === 'join' ? 'Cole o código ou link de convite.' : 'Escolha um nome para continuar.'}</p><label>{dialog.kind === 'join' ? 'Convite' : 'Nome'}<input autoFocus required maxLength={80} value={value} onChange={(event) => setValue(event.target.value)} /></label>{dialog.kind === 'settings' && <label className="pc-file-label">Foto de perfil<input type="file" accept="image/png,image/jpeg,image/gif" onChange={(event) => onAvatar(event.target.files?.[0])} /></label>}{dialog.kind === 'channel' && <div className="pc-type-row"><button type="button" className={type === 'text' ? 'active' : ''} onClick={() => setType('text')}><Hash size={17} /> Texto</button><button type="button" className={type === 'voice' ? 'active' : ''} onClick={() => setType('voice')}><Volume2 size={17} /> Voz</button></div>}<footer><button type="button" onClick={onClose}>Cancelar</button><button className="primary-button" type="submit">Salvar</button></footer></form></div>
+  function chooseIcon(file) {
+    if (!file) return
+    if (!['image/png', 'image/jpeg', 'image/gif'].includes(file.type) || file.size > 10 * 1024 * 1024) return onNotice('Use JPEG, PNG ou GIF de até 10 MB.')
+    setIcon(file)
+    setIconPreview(URL.createObjectURL(file))
+  }
+  const submit = (event) => { event.preventDefault(); if (value.trim()) onSubmit(value.trim(), { type, icon }) }
+  if (dialog.kind === 'server') return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal pc-server-create-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
+    <div className="pc-modal-head"><h2>Personalize o seu servidor</h2><button type="button" onClick={onClose} aria-label="Fechar"><X size={21} /></button></div>
+    <p>Deixe seu novo servidor com a sua cara dando um nome e um ícone a ele. Se quiser, é possível mudar depois.</p>
+    <label className="pc-server-icon-upload" aria-label="Enviar ícone do servidor">{iconPreview ? <img src={iconPreview} alt="Prévia do ícone do servidor" /> : <><Camera size={22} /><span>Enviar</span></>}<i><Plus size={15} /></i><input type="file" accept="image/png,image/jpeg,image/gif" onChange={(event) => chooseIcon(event.target.files?.[0])} /></label>
+    <label className="pc-server-name-label"><span>Nome do servidor <b>*</b></span><input autoFocus required minLength={2} maxLength={80} value={value} onChange={(event) => setValue(event.target.value)} /></label>
+    <small className="pc-server-create-note">Ao criar um servidor, você concorda com as <span>diretrizes da comunidade</span> do POLCORD.</small>
+    <footer><button type="button" className="pc-server-create-back" onClick={onClose}>Voltar</button><button className="primary-button" type="submit">Criar</button></footer>
+  </form></div>
+  return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}><div className="pc-modal-head"><h2>{title}</h2><button type="button" onClick={onClose}><X size={19} /></button></div><p>{dialog.kind === 'join' ? 'Cole o código ou link de convite.' : 'Escolha um nome para continuar.'}</p><label>{dialog.kind === 'join' ? 'Convite' : 'Nome'}<input autoFocus required maxLength={80} value={value} onChange={(event) => setValue(event.target.value)} /></label>{dialog.kind === 'channel' && <div className="pc-type-row"><button type="button" className={type === 'text' ? 'active' : ''} onClick={() => setType('text')}><Hash size={17} /> Texto</button><button type="button" className={type === 'voice' ? 'active' : ''} onClick={() => setType('voice')}><Volume2 size={17} /> Voz</button></div>}<footer><button type="button" onClick={onClose}>Cancelar</button><button className="primary-button" type="submit">Salvar</button></footer></form></div>
 }
