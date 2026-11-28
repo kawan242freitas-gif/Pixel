@@ -35,16 +35,7 @@
 .pc-hub-chat-list b { font-size: 12px; }
 .pc-hub-chat-list small { color: #85858e; font-size: 10px; }
 .pc-hub-chat-list > p { padding: 18px 8px; color: #777780; font-size: 11px; text-align: center; }
-.pc-hub-userpanel { position: sticky; z-index: 2; bottom: 0; min-height: 60px; flex: none; display: flex; align-items: center; gap: 1px; padding: 6px 8px; border-top: 1px solid #282828; background: #111; }
-.pc-hub-userpanel-me { min-width: 0; flex: 1; display: flex; align-items: center; gap: 8px; padding: 3px; border: 0; border-radius: 7px; background: transparent; text-align: left; }
-.pc-hub-userpanel-me:hover, .pc-hub-user-control:hover { background: #242424; color: #fff; }
-.pc-hub-userpanel-me > span { min-width: 0; display: grid; gap: 1px; }
-.pc-hub-userpanel-me b, .pc-hub-userpanel-me small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-hub-userpanel-me b { font-size: 14px; }
-.pc-hub-userpanel-me small { color: #858585; font-size: 12px; }
-.pc-hub-user-control { width: 30px; height: 30px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: #a6a6a6; }
-.pc-hub-user-control.is-off { color: #ff6a72; }
-.pc-hub-user-control:disabled { cursor: not-allowed; opacity: .72; }
+.pc-hub .pc-user-dock { position: sticky; z-index: 2; bottom: 0; flex: none; }
 .pc-hub-feed { min-width: 0; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: #3a3a42 transparent; }
 .pc-hub-stories { min-height: 112px; display: flex; align-items: center; gap: 15px; padding: 14px 18px; overflow-x: auto; border-radius: 14px; scrollbar-width: none; }
 .pc-hub-stories button { width: 62px; flex: none; display: grid; justify-items: center; gap: 6px; border: 0; background: transparent; }

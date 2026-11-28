@@ -90,6 +90,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-voice-statuses { flex: none; display: inline-flex; align-items: center; gap: 5px; color: #a7a7a7; }
 .pc-voice-statuses svg.moderated { color: #ff666b; }
 .pc-voice-live { display: inline-flex; align-items: center; justify-content: center; min-width: 45px; height: 18px; padding: 0 6px; border-radius: 5px; background: #e83242; color: #fff; font-size: 10px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.pc-user-dock { flex: none; background: #111; }
 .pc-voicebar { margin: 0; border-radius: 0; border-top: 1px solid #222; padding: 9px 10px; background: #111; }
 .pc-voicebar .voicebar-info { line-height: 1.5; }
 .pc-voicebar .voicebar-info > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
