@@ -40,6 +40,19 @@ create table public.user_devices (
   primary key (user_id, device_id)
 );
 
+create table public.direct_messages (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid not null references public.profiles(id) on delete cascade,
+  recipient_id uuid not null references public.profiles(id) on delete cascade,
+  content text not null check (char_length(content) between 1 and 4000),
+  created_at timestamptz not null default now(),
+  read_at timestamptz,
+  check (sender_id <> recipient_id)
+);
+
+create index direct_messages_sender_created_idx on public.direct_messages(sender_id, created_at desc);
+create index direct_messages_recipient_created_idx on public.direct_messages(recipient_id, created_at desc);
+
 create table public.servers (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 2 and 80),
@@ -250,6 +263,7 @@ $$;
 
 alter table public.profiles enable row level security;
 alter table public.user_devices enable row level security;
+alter table public.direct_messages enable row level security;
 alter table public.servers enable row level security;
 alter table public.server_members enable row level security;
 alter table public.categories enable row level security;
@@ -265,6 +279,9 @@ create policy "profiles_update_self" on public.profiles for update to authentica
 create policy "users read own devices" on public.user_devices for select to authenticated using (auth.uid() = user_id);
 create policy "users register own devices" on public.user_devices for insert to authenticated with check (auth.uid() = user_id);
 create policy "users update own devices" on public.user_devices for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "participants read direct messages" on public.direct_messages for select to authenticated using (auth.uid() in (sender_id, recipient_id));
+create policy "users send direct messages" on public.direct_messages for insert to authenticated with check (auth.uid() = sender_id);
+create policy "recipients mark direct messages read" on public.direct_messages for update to authenticated using (auth.uid() = recipient_id) with check (auth.uid() = recipient_id);
 
 create policy "servers_read_members" on public.servers for select to authenticated using (owner_id = auth.uid() or public.is_server_member(id));
 create policy "servers_create" on public.servers for insert to authenticated with check (owner_id = auth.uid());
@@ -314,7 +331,7 @@ grant execute on function public.is_server_member(uuid) to authenticated;
 grant execute on function public.can_manage_server(uuid) to authenticated;
 grant execute on function public.is_server_owner(uuid) to authenticated;
 grant execute on function public.can_read_channel(uuid) to authenticated;
-grant select, insert, update, delete on public.profiles, public.user_devices, public.servers, public.server_members,
+grant select, insert, update, delete on public.profiles, public.user_devices, public.direct_messages, public.servers, public.server_members,
   public.categories, public.channels, public.messages, public.server_invites,
   public.call_peers, public.call_signals to authenticated;
 revoke all on public.call_moderation from public, anon, authenticated;
@@ -323,6 +340,7 @@ grant usage on sequence public.call_signals_id_seq to authenticated;
 
 alter publication supabase_realtime add table public.messages;
 alter publication supabase_realtime add table public.profiles;
+alter publication supabase_realtime add table public.direct_messages;
 alter publication supabase_realtime add table public.call_peers;
 alter publication supabase_realtime add table public.call_moderation;
 alter publication supabase_realtime add table public.call_signals;

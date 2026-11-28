@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import {
-  Bell, Bookmark, CalendarDays, Compass, FileText, Film, Heart, Home, Image as ImageIcon,
+  ArrowLeft, Bell, Bookmark, CalendarDays, Compass, FileText, Film, Heart, Home, Image as ImageIcon,
   ListChecks, MessageCircle, MoreHorizontal, Paperclip, Play, Search, Send, Share2, Smile,
-  Users, Video,
+  Settings, Users, Video,
 } from 'lucide-react'
+import { hasSupabase, supabase } from './supabase'
 import './home-hub.css'
 
 const sectionLabels = { feed: 'Feed', friends: 'Amigos', watch: 'Vídeos', saved: 'Salvos', events: 'Eventos' }
@@ -34,21 +35,46 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
   const [section, setSection] = useState('feed')
   const [query, setQuery] = useState('')
   const [messageQuery, setMessageQuery] = useState('')
-  const [messageTab, setMessageTab] = useState('primary')
   const [selectedPerson, setSelectedPerson] = useState(null)
   const [directDraft, setDirectDraft] = useState('')
+  const [directMessages, setDirectMessages] = useState([])
+  const [sendingDirect, setSendingDirect] = useState(false)
   const [draft, setDraft] = useState('')
   const [audience, setAudience] = useState('Público')
   const [attachment, setAttachment] = useState(null)
   const [posts, setPosts] = useState(() => readPosts(profile, people))
   const fileInput = useRef(null)
   const fileKind = useRef('image')
+  const directEnd = useRef(null)
   useEffect(() => {
     try { localStorage.setItem(storageKey(profile?.id), JSON.stringify(posts)) }
     catch { /* O feed continua utilizável mesmo quando o armazenamento local estiver cheio. */ }
   }, [posts, profile?.id])
 
-  const filteredPeople = people.filter((person) => nameOf(person).toLocaleLowerCase('pt-BR').includes(messageQuery.toLocaleLowerCase('pt-BR')))
+  useEffect(() => {
+    if (!hasSupabase || !profile?.id) return undefined
+    let active = true
+    async function loadDirectMessages() {
+      const { data, error } = await supabase.from('direct_messages').select('*')
+        .or(`sender_id.eq.${profile.id},recipient_id.eq.${profile.id}`)
+        .order('created_at', { ascending: true }).limit(500)
+      if (!active) return
+      if (error) onNotice('Não foi possível carregar as conversas.')
+      else setDirectMessages(data || [])
+    }
+    void loadDirectMessages()
+    const channel = supabase.channel(`direct-messages:${profile.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, ({ new: row }) => {
+        if (row.sender_id !== profile.id && row.recipient_id !== profile.id) return
+        setDirectMessages((current) => current.some((item) => item.id === row.id) ? current : [...current, row])
+      }).subscribe()
+    return () => { active = false; void supabase.removeChannel(channel) }
+  }, [profile?.id, onNotice])
+
+  const filteredPeople = people.filter((person) => person.id !== profile?.id && nameOf(person).toLocaleLowerCase('pt-BR').includes(messageQuery.toLocaleLowerCase('pt-BR')))
+  const selectedMessages = selectedPerson ? directMessages.filter((item) =>
+    (item.sender_id === profile?.id && item.recipient_id === selectedPerson.id)
+    || (item.sender_id === selectedPerson.id && item.recipient_id === profile?.id)) : []
   const visiblePosts = posts.filter((post) => {
     if (section === 'saved' && !post.saved) return false
     if (section === 'watch' && !post.media && post.attachment?.kind !== 'video') return false
@@ -94,10 +120,31 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
     try { await navigator.clipboard.writeText(text); onNotice('Publicação copiada') }
     catch { onNotice('Não foi possível copiar a publicação.') }
   }
-  function sendDirect(event) {
+  useEffect(() => { directEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [selectedMessages.length, selectedPerson?.id])
+
+  function openSection(nextSection) { setSelectedPerson(null); setSection(nextSection) }
+  function latestMessage(person) {
+    return [...directMessages].reverse().find((item) =>
+      (item.sender_id === profile?.id && item.recipient_id === person.id)
+      || (item.sender_id === person.id && item.recipient_id === profile?.id))
+  }
+  async function sendDirect(event) {
     event.preventDefault()
-    if (!directDraft.trim() || !selectedPerson) return
-    onNotice(`Mensagem enviada para ${nameOf(selectedPerson)}`); setDirectDraft('')
+    const content = directDraft.trim()
+    if (!content || !selectedPerson?.id || !profile?.id || sendingDirect) return
+    setSendingDirect(true)
+    if (!hasSupabase) {
+      setDirectMessages((current) => [...current, { id: crypto.randomUUID(), sender_id: profile.id, recipient_id: selectedPerson.id, content, created_at: new Date().toISOString() }])
+      setDirectDraft(''); setSendingDirect(false); return
+    }
+    const { data, error } = await supabase.from('direct_messages')
+      .insert({ sender_id: profile.id, recipient_id: selectedPerson.id, content }).select().single()
+    if (error) onNotice('Não foi possível enviar a mensagem.')
+    else {
+      setDirectMessages((current) => current.some((item) => item.id === data.id) ? current : [...current, data])
+      setDirectDraft('')
+    }
+    setSendingDirect(false)
   }
 
   return <section className="pc-hub" aria-label="Home do POLCORD">
@@ -105,30 +152,44 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
       <strong>POLCORD</strong>
       <label className="pc-hub-search"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar pessoas, publicações ou assuntos" /></label>
       <nav aria-label="Navegação da Home">
-        <button className={section === 'feed' ? 'active' : ''} onClick={() => setSection('feed')} aria-label="Início"><Home /></button>
-        <button onClick={() => setSection('friends')} aria-label="Descobrir"><Compass /></button>
-        <button onClick={() => setSection('friends')} aria-label="Amigos"><Users /></button>
-        <button onClick={() => setSection('watch')} aria-label="Vídeos"><Play /></button>
-        <button onClick={() => setSection('events')} aria-label="Eventos"><CalendarDays /></button>
+        <button className={!selectedPerson && section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')} aria-label="Início"><Home /></button>
+        <button onClick={() => openSection('friends')} aria-label="Descobrir"><Compass /></button>
+        <button onClick={() => openSection('friends')} aria-label="Amigos"><Users /></button>
+        <button onClick={() => openSection('watch')} aria-label="Vídeos"><Play /></button>
+        <button onClick={() => openSection('events')} aria-label="Eventos"><CalendarDays /></button>
       </nav>
-      <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => setSection('saved')} aria-label="Salvos"><Bookmark /></button><button className="pc-hub-account" onClick={onOpenProfile}><Avatar person={profile} size={34} /><span>{nameOf(profile)}</span></button></div>
+      <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button><button className="pc-hub-account" onClick={onOpenProfile}><Avatar person={profile} size={34} /><span>{nameOf(profile)}</span></button></div>
     </header>
 
-    <div className="pc-hub-layout">
-      <aside className="pc-hub-shortcuts"><h2>Atalhos</h2>{[['feed', Home], ['friends', Users], ['watch', Play], ['saved', Bookmark], ['events', CalendarDays]].map(([id, Icon]) => <button key={id} className={section === id ? 'active' : ''} onClick={() => setSection(id)}><Icon size={20} />{sectionLabels[id]}</button>)}</aside>
+    <div className={`pc-hub-layout ${selectedPerson ? 'chat-open' : ''}`}>
+      <aside className="pc-hub-chats">
+        <div className="pc-hub-chats-title"><h2>Conversas</h2><MessageCircle size={19} /></div>
+        <label className="pc-hub-chat-search"><Search size={16} /><input value={messageQuery} onChange={(event) => setMessageQuery(event.target.value)} placeholder="Buscar conversas" /></label>
+        <div className="pc-hub-chat-list">{filteredPeople.map((person) => {
+          const latest = latestMessage(person)
+          return <button key={person.id || person.username} className={selectedPerson?.id === person.id ? 'active' : ''} onClick={() => setSelectedPerson(person)}><Avatar person={person} size={39} /><span><b>{nameOf(person)}</b><small>{latest?.content || 'Iniciar uma conversa'}</small></span></button>
+        })}{!filteredPeople.length && <p>Nenhuma conversa encontrada.</p>}</div>
+        <button className="pc-hub-local-profile" onClick={onOpenProfile}><Avatar person={profile} size={38} /><span><b>{nameOf(profile)}</b><small>{profile?.custom_status || 'Disponível'}</small></span><Settings size={18} /></button>
+      </aside>
 
-      <main className="pc-hub-feed">
+      {selectedPerson ? <main className="pc-hub-direct-view">
+        <header><button onClick={() => setSelectedPerson(null)} aria-label="Voltar ao feed"><ArrowLeft /></button><Avatar person={selectedPerson} size={42} /><span><b>{nameOf(selectedPerson)}</b><small>@{selectedPerson.username || 'usuario'}</small></span></header>
+        <div className="pc-hub-direct-messages">
+          {!selectedMessages.length && <div className="pc-hub-direct-empty"><Avatar person={selectedPerson} size={68} /><h2>{nameOf(selectedPerson)}</h2><p>Este é o começo da conversa entre vocês.</p></div>}
+          {selectedMessages.map((item) => <div key={item.id} className={`pc-hub-direct-row ${item.sender_id === profile?.id ? 'own' : ''}`}><Avatar person={item.sender_id === profile?.id ? profile : selectedPerson} size={34} /><div><b>{item.sender_id === profile?.id ? nameOf(profile) : nameOf(selectedPerson)}</b><p>{item.content}</p><time>{new Date(item.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time></div></div>)}
+          <span ref={directEnd} />
+        </div>
+        <form className="pc-hub-direct-composer" onSubmit={sendDirect}><button type="button" onClick={() => setDirectDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button><input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button disabled={!directDraft.trim() || sendingDirect} aria-label="Enviar mensagem"><Send /></button></form>
+      </main> : <main className="pc-hub-feed">
         <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => onNotice('Criador de histórias será aberto em breve.')}><span className="pc-hub-story-ring own"><Avatar person={profile} size={48} /><i>+</i></span><small>Sua história</small></button>{people.filter((person) => person !== profile).slice(0, 7).map((person) => <button key={person.id || person.username} onClick={() => onNotice(`História de ${nameOf(person)}`)}><span className="pc-hub-story-ring"><Avatar person={person} size={48} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
 
         <section className="pc-hub-composer"><div><Avatar person={profile} size={40} /><textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Compartilhe alguma coisa..." rows={1} /><button onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button></div>{attachment && <div className="pc-hub-attachment"><Paperclip size={15} />{attachment.question || attachment.name}<button onClick={() => setAttachment(null)} aria-label="Remover anexo">×</button></div>}<footer><input ref={fileInput} type="file" hidden onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = '' }} /><button onClick={() => openPicker('image')}><ImageIcon />Imagem</button><button onClick={() => openPicker('video')}><Video />Vídeo</button><button onClick={addPoll}><ListChecks />Enquete</button><button onClick={() => openPicker('file')}><Paperclip />Anexo</button><span /><button className="pc-hub-audience" onClick={() => setAudience((value) => value === 'Público' ? 'Amigos' : 'Público')}>{audience}</button><button className="pc-hub-publish" disabled={!draft.trim() && !attachment} onClick={addPost}>Publicar</button></footer></section>
 
         <div className="pc-hub-feed-head"><span>{sectionLabels[section]}</span><small>{visiblePosts.length} publicações</small></div>
-        {section === 'friends' ? <section className="pc-hub-people-grid">{people.map((person) => <button key={person.id || person.username} onClick={() => { setSelectedPerson(person); onNotice(`${nameOf(person)} selecionado`) }}><Avatar person={person} size={54} /><span><b>{nameOf(person)}</b><small>@{person.username || 'usuario'}</small></span></button>)}</section>
+        {section === 'friends' ? <section className="pc-hub-people-grid">{people.filter((person) => person.id !== profile?.id).map((person) => <button key={person.id || person.username} onClick={() => setSelectedPerson(person)}><Avatar person={person} size={54} /><span><b>{nameOf(person)}</b><small>@{person.username || 'usuario'}</small></span></button>)}</section>
           : section === 'events' ? <section className="pc-hub-events"><article><CalendarDays /><div><b>Encontro da comunidade</b><span>Hoje · 20:00</span></div><button onClick={() => onNotice('Presença confirmada')}>Participar</button></article><article><Film /><div><b>Noite de vídeos</b><span>Sábado · 21:30</span></div><button onClick={() => onNotice('Lembrete ativado')}>Lembrar</button></article></section>
           : visiblePosts.length ? visiblePosts.map((post) => <Post key={post.id} post={post} onLike={() => updatePost(post.id, (item) => ({ liked: !item.liked, likes: item.likes + (item.liked ? -1 : 1) }))} onSave={() => updatePost(post.id, (item) => ({ saved: !item.saved }))} onShare={() => share(post)} onComment={(value) => addComment(post.id, value)} onVote={(optionIndex) => updatePost(post.id, (item) => ({ attachment: { ...item.attachment, options: item.attachment.options.map((option, index) => index === optionIndex ? { ...option, votes: option.votes + 1 } : option) } }))} />) : <div className="pc-hub-empty"><Bookmark /><h3>Nada por aqui ainda</h3><p>Publique algo ou escolha outra seção.</p></div>}
-      </main>
-
-      <aside className="pc-hub-messages"><div className="pc-hub-messages-title"><h2>Mensagens</h2><button onClick={() => onNotice('Selecione alguém para iniciar uma conversa.')} aria-label="Nova mensagem"><MessageCircle /></button></div><label><Search size={17} /><input value={messageQuery} onChange={(event) => setMessageQuery(event.target.value)} placeholder="Buscar mensagens" /></label><div className="pc-hub-message-tabs">{['primary', 'general', 'requests'].map((id) => <button key={id} className={messageTab === id ? 'active' : ''} onClick={() => setMessageTab(id)}>{id === 'primary' ? 'Principal' : id === 'general' ? 'Geral' : 'Pedidos'}</button>)}</div><div className="pc-hub-message-list">{filteredPeople.slice(messageTab === 'requests' ? 0 : 1, messageTab === 'requests' ? 2 : 7).map((person, index) => <button key={person.id || person.username} className={selectedPerson === person ? 'active' : ''} onClick={() => setSelectedPerson(person)}><Avatar person={person} size={39} /><span><b>{nameOf(person)}</b><small>{messages?.[index]?.content || (index ? 'Até mais tarde!' : 'Vamos conversar?')}</small></span><i>{index + 1}m</i></button>)}</div>{selectedPerson && <form className="pc-hub-direct" onSubmit={sendDirect}><span>Para {nameOf(selectedPerson)}</span><div><input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} placeholder="Escrever mensagem" /><button aria-label="Enviar mensagem"><Send size={16} /></button></div></form>}</aside>
+      </main>}
     </div>
   </section>
 }
