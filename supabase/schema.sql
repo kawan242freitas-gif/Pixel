@@ -61,6 +61,14 @@ create table public.friendships (
   check (user_a < user_b)
 );
 
+create table public.user_blocks (
+  blocker_id uuid not null references public.profiles(id) on delete cascade,
+  blocked_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
+);
+
 create table public.servers (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 2 and 80),
@@ -273,6 +281,7 @@ alter table public.profiles enable row level security;
 alter table public.user_devices enable row level security;
 alter table public.direct_messages enable row level security;
 alter table public.friendships enable row level security;
+alter table public.user_blocks enable row level security;
 alter table public.servers enable row level security;
 alter table public.server_members enable row level security;
 alter table public.categories enable row level security;
@@ -294,6 +303,9 @@ create policy "recipients mark direct messages read" on public.direct_messages f
 create policy "friends read their friendships" on public.friendships for select to authenticated using (auth.uid() in (user_a, user_b));
 create policy "users create their friendships" on public.friendships for insert to authenticated with check (auth.uid() in (user_a, user_b));
 create policy "friends remove their friendships" on public.friendships for delete to authenticated using (auth.uid() in (user_a, user_b));
+create policy "users read their blocks" on public.user_blocks for select to authenticated using (auth.uid() = blocker_id);
+create policy "users create their blocks" on public.user_blocks for insert to authenticated with check (auth.uid() = blocker_id);
+create policy "users remove their blocks" on public.user_blocks for delete to authenticated using (auth.uid() = blocker_id);
 
 create policy "servers_read_members" on public.servers for select to authenticated using (owner_id = auth.uid() or public.is_server_member(id));
 create policy "servers_create" on public.servers for insert to authenticated with check (owner_id = auth.uid());
@@ -347,6 +359,7 @@ grant select, insert, update, delete on public.profiles, public.user_devices, pu
   public.categories, public.channels, public.messages, public.server_invites,
   public.call_peers, public.call_signals to authenticated;
 grant select, insert, delete on public.friendships to authenticated;
+grant select, insert, delete on public.user_blocks to authenticated;
 revoke all on public.call_moderation from public, anon, authenticated;
 grant select on public.call_moderation to authenticated;
 grant usage on sequence public.call_signals_id_seq to authenticated;
