@@ -6,18 +6,18 @@
 .pc-app.home-open > .pc-mobile-scrim { display: none; }
 .pc-hub button, .pc-hub input, .pc-hub textarea { font: inherit; }
 .pc-hub button { color: inherit; }
-.pc-hub-topbar { height: 62px; display: flex; align-items: center; gap: 18px; padding: 0 22px; border-bottom: 1px solid #26262b; background: #111114; }
+.pc-hub-topbar { height: 62px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 18px; padding: 0 22px; border-bottom: 1px solid #26262b; background: #111114; }
 .pc-hub-topbar > strong { flex: none; font: 900 22px var(--font-display); letter-spacing: -.5px; }
-.pc-hub-search { width: min(330px, 28vw); height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 13px; border: 1px solid #303037; border-radius: 19px; background: #1a1a1f; color: #8e8e98; }
-.pc-hub .pc-hub-search > input:not([type=checkbox]):not([type=color]):not([type=range]),
 .pc-hub .pc-hub-chat-search > input:not([type=checkbox]):not([type=color]):not([type=range]),
-.pc-hub .pc-hub-search > input:not([type=checkbox]):not([type=color]):not([type=range]):focus,
 .pc-hub .pc-hub-chat-search > input:not([type=checkbox]):not([type=color]):not([type=range]):focus { flex: 1; width: 0; height: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; color: #eee; }
-.pc-hub-topbar nav { display: flex; align-items: center; justify-content: center; gap: 5px; flex: 1; }
-.pc-hub-topbar nav button, .pc-hub-top-actions > button { width: 42px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 12px; background: transparent; color: #9d9da6; }
-.pc-hub-topbar nav button:hover, .pc-hub-top-actions > button:hover, .pc-hub-topbar nav button.active { background: #202027; color: #8f9cff; }
+.pc-hub-glass-tabs { --pc-tab-index: 0; position: relative; isolation: isolate; justify-self: center; display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid #ffffff1f; border-radius: 999px; background: linear-gradient(135deg,#ffffff12,#ffffff07); box-shadow: inset 0 1px 0 #ffffff1f, 0 8px 24px #0006; backdrop-filter: blur(18px) saturate(145%); -webkit-backdrop-filter: blur(18px) saturate(145%); }
+.pc-hub-glass-tabs::before { content: ''; position: absolute; z-index: -1; top: 4px; left: 4px; width: 42px; height: 38px; border-radius: 999px; background: #ffffff24; box-shadow: inset 0 1px 0 #ffffff4d, 0 2px 10px #0005; transform: translateX(calc(var(--pc-tab-index) * 44px)); transition: transform .38s cubic-bezier(.2,.85,.25,1.15), opacity .18s; }
+.pc-hub-glass-tabs.inactive::before { opacity: 0; }
+.pc-hub-topbar nav button, .pc-hub-top-actions > button { width: 42px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: #8f8f99; }
+.pc-hub-topbar nav button:hover, .pc-hub-top-actions > button:hover { color: #d1d1d7; }
+.pc-hub-topbar nav button.active { color: #fff; }
 .pc-hub-topbar nav svg, .pc-hub-top-actions svg { width: 20px; height: 20px; }
-.pc-hub-top-actions { display: flex; align-items: center; gap: 5px; }
+.pc-hub-top-actions { justify-self: end; display: flex; align-items: center; gap: 5px; }
 .pc-hub-avatar { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: linear-gradient(145deg,#727dff,#da58ac); color: #fff; font-weight: 800; font-size: 12px; }
 .pc-hub-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .pc-hub-layout { height: calc(100% - 62px); display: grid; grid-template-columns: 235px minmax(340px, 1fr); gap: 14px; padding: 14px; overflow: hidden; }
@@ -142,15 +142,14 @@
 }
 @media (max-width: 900px) {
   .pc-hub-topbar { gap: 8px; padding: 0 12px; }
-  .pc-hub-topbar > strong { display: none; }
-  .pc-hub-search { width: min(260px,36vw); }
+  .pc-hub-topbar > strong { visibility: hidden; }
   .pc-hub-layout { grid-template-columns: 190px minmax(0,1fr); padding: 10px; }
 }
 @media (max-width: 600px) {
   .pc-hub { border-radius: 8px; }
-  .pc-hub-topbar nav button:nth-child(n+4), .pc-hub-top-actions > button { display: none; }
-  .pc-hub-search { flex: 1; width: auto; }
-  .pc-hub-topbar nav { flex: none; }
+  .pc-hub-topbar { grid-template-columns: 1fr; }
+  .pc-hub-topbar > strong, .pc-hub-top-actions { display: none; }
+  .pc-hub-glass-tabs { justify-self: center; }
   .pc-hub-layout { height: calc(100% - 62px); }
   .pc-hub-layout { grid-template-columns: 1fr; }
   .pc-hub-layout:not(.chat-open) .pc-hub-chats { display: none; }

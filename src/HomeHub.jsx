@@ -7,7 +7,7 @@ import {
 import { hasSupabase, supabase } from './supabase'
 import './home-hub.css'
 
-const sectionLabels = { feed: 'Feed', friends: 'Amigos', watch: 'Vídeos', saved: 'Salvos', events: 'Eventos' }
+const sectionLabels = { feed: 'Feed', discover: 'Descobrir', friends: 'Amigos', watch: 'Vídeos', saved: 'Salvos', events: 'Eventos' }
 const storageKey = (id) => `polcord.home.posts.${id || 'local'}`
 
 function nameOf(person) { return person?.display_name || person?.username || 'Usuário' }
@@ -33,7 +33,6 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
     return rows.filter((person) => { const key = person.id || person.username || nameOf(person); if (seen.has(key)) return false; seen.add(key); return true })
   }, [profile, members])
   const [section, setSection] = useState('feed')
-  const [query, setQuery] = useState('')
   const [messageQuery, setMessageQuery] = useState('')
   const [selectedPerson, setSelectedPerson] = useState(null)
   const [directDraft, setDirectDraft] = useState('')
@@ -78,7 +77,7 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
   const visiblePosts = posts.filter((post) => {
     if (section === 'saved' && !post.saved) return false
     if (section === 'watch' && !post.media && post.attachment?.kind !== 'video') return false
-    return `${nameOf(post.author)} ${post.text}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))
+    return true
   })
 
   function addPost() {
@@ -123,6 +122,7 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
   useEffect(() => { directEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [selectedMessages.length, selectedPerson?.id])
 
   function openSection(nextSection) { setSelectedPerson(null); setSection(nextSection) }
+  const tabIndex = { feed: 0, discover: 1, friends: 2, watch: 3, events: 4 }[section]
   function latestMessage(person) {
     return [...directMessages].reverse().find((item) =>
       (item.sender_id === profile?.id && item.recipient_id === person.id)
@@ -150,13 +150,12 @@ export default function HomeHub({ profile, members, messages, onNotice, onOpenPr
   return <section className="pc-hub" aria-label="Home do POLCORD">
     <header className="pc-hub-topbar">
       <strong>POLCORD</strong>
-      <label className="pc-hub-search"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar pessoas, publicações ou assuntos" /></label>
-      <nav aria-label="Navegação da Home">
+      <nav className={`pc-hub-glass-tabs ${selectedPerson || tabIndex === undefined ? 'inactive' : ''}`} style={{ '--pc-tab-index': tabIndex ?? 0 }} aria-label="Navegação da Home">
         <button className={!selectedPerson && section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')} aria-label="Início"><Home /></button>
-        <button onClick={() => openSection('friends')} aria-label="Descobrir"><Compass /></button>
-        <button onClick={() => openSection('friends')} aria-label="Amigos"><Users /></button>
-        <button onClick={() => openSection('watch')} aria-label="Vídeos"><Play /></button>
-        <button onClick={() => openSection('events')} aria-label="Eventos"><CalendarDays /></button>
+        <button className={!selectedPerson && section === 'discover' ? 'active' : ''} onClick={() => openSection('discover')} aria-label="Descobrir"><Compass /></button>
+        <button className={!selectedPerson && section === 'friends' ? 'active' : ''} onClick={() => openSection('friends')} aria-label="Amigos"><Users /></button>
+        <button className={!selectedPerson && section === 'watch' ? 'active' : ''} onClick={() => openSection('watch')} aria-label="Vídeos"><Play /></button>
+        <button className={!selectedPerson && section === 'events' ? 'active' : ''} onClick={() => openSection('events')} aria-label="Eventos"><CalendarDays /></button>
       </nav>
       <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button></div>
     </header>
