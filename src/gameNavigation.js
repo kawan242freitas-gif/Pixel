@@ -15,6 +15,10 @@ export function carouselDirectionForKey(event) {
   return 0
 }
 
+export function carouselRepeatReady(event, lastAt, now, interval = 120) {
+  return !event?.repeat || now - lastAt >= interval
+}
+
 export function gameArtworkCandidates(game, verifiedArtwork = '') {
   return [...new Set([
     verifiedArtwork,

@@ -1,6 +1,6 @@
-import { Gamepad2, Search, Trophy, Users, Wifi } from 'lucide-react'
+import { Gamepad2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { adjacentGameIndex, carouselDirectionForKey, filterInstalledGames, gameArtworkCandidates } from './gameNavigation'
+import { adjacentGameIndex, carouselDirectionForKey, carouselRepeatReady, filterInstalledGames, gameArtworkCandidates } from './gameNavigation'
 import './gamer-mode.css'
 
 const previewGames = [
@@ -55,13 +55,15 @@ function GameArtwork({ game, verifiedArtwork = '' }) {
     : <b>{initials(game?.name)}</b>
 }
 
-export default function GamerMode({ profile, onNotice }) {
+export default function GamerMode({ onNotice }) {
   const desktop = window.polcordDesktop
   const available = typeof desktop?.listInstalledGames === 'function' && typeof desktop?.launchGame === 'function'
   const [games, setGames] = useState(available ? [] : previewGames)
   const [selectedId, setSelectedId] = useState(null)
   const [loading, setLoading] = useState(available)
   const carouselRef = useRef(null)
+  const lastKeyNavigation = useRef(0)
+  const scrollBehavior = useRef('smooth')
   const selected = useMemo(() => games.find((game) => game.id === selectedId) || games[0], [games, selectedId])
   const selectedArtwork = useVerifiedArtwork(selected)
 
@@ -80,17 +82,26 @@ export default function GamerMode({ profile, onNotice }) {
   function selectRelative(step) {
     setSelectedId((current) => {
       const index = adjacentGameIndex(games, current, step)
-      if (index < 0) return current
-      requestAnimationFrame(() => carouselRef.current?.children[index]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }))
-      return games[index].id
+      return index < 0 ? current : games[index].id
     })
   }
+
+  useEffect(() => {
+    const index = games.findIndex((game) => game.id === selectedId)
+    if (index < 0) return undefined
+    const frame = requestAnimationFrame(() => carouselRef.current?.children[index]?.scrollIntoView({ behavior: scrollBehavior.current, block: 'nearest', inline: 'center' }))
+    return () => cancelAnimationFrame(frame)
+  }, [games, selectedId])
 
   useEffect(() => {
     const navigate = (event) => {
       if (event.target instanceof HTMLElement && event.target.matches('input,textarea,select,[contenteditable="true"]')) return
       const direction = carouselDirectionForKey(event)
       if (!direction) return
+      const now = performance.now()
+      if (!carouselRepeatReady(event, lastKeyNavigation.current, now)) return
+      lastKeyNavigation.current = now
+      scrollBehavior.current = event.repeat ? 'auto' : 'smooth'
       event.preventDefault()
       selectRelative(direction)
     }
@@ -99,6 +110,7 @@ export default function GamerMode({ profile, onNotice }) {
   }, [games])
 
   async function openGame(game) {
+    scrollBehavior.current = 'smooth'
     setSelectedId(game.id)
     if (!available || game.id.startsWith('preview-')) return onNotice('A biblioteca de jogos funciona no aplicativo POLCORD para computador.')
     try {
@@ -111,7 +123,6 @@ export default function GamerMode({ profile, onNotice }) {
   const bannerArtwork = selectedArtwork.url || selected?.icon || ''
   return <main className="pc-gamer-mode" style={{ '--pc-game-accent': accent, '--pc-game-banner': bannerArtwork ? `url(${JSON.stringify(bannerArtwork)})` : 'none' }} aria-label="Modo gamer">
     <div className="pc-gamer-backdrop" aria-hidden="true" />
-    <header className="pc-gamer-profile"><span className="pc-gamer-avatar">{profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : initials(profile?.display_name || profile?.username)}</span><span><strong>{profile?.display_name || profile?.username || 'Jogador'}</strong><small><Wifi size={13} /> Pronto para jogar</small></span><div><button aria-label="Amigos online"><Users /></button><button aria-label="Conquistas"><Trophy /></button></div></header>
 
     <section className="pc-gamer-hero" aria-live="polite">
       <span className="pc-gamer-eyebrow">BIBLIOTECA LOCAL</span>
@@ -122,8 +133,8 @@ export default function GamerMode({ profile, onNotice }) {
     </section>
 
     <section className="pc-gamer-library" aria-label="Jogos instalados">
-      <div className="pc-gamer-library-head"><span><strong>Meus jogos</strong><small>{available ? 'Steam e Epic Games' : 'Prévia visual no navegador'}</small></span><span><Search /> Buscar</span></div>
-      <div ref={carouselRef} className="pc-gamer-carousel" onWheel={(event) => { if (!games.length) return; event.preventDefault(); selectRelative((Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) > 0 ? 1 : -1) }}>
+      <div className="pc-gamer-library-head"><span><strong>Meus jogos</strong><small>{available ? 'Steam e Epic Games' : 'Prévia visual no navegador'}</small></span></div>
+      <div ref={carouselRef} className="pc-gamer-carousel" onWheel={(event) => { if (!games.length) return; event.preventDefault(); scrollBehavior.current = 'auto'; selectRelative((Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) > 0 ? 1 : -1) }}>
         {loading && [1, 2, 3, 4].map((item) => <span className="pc-game-card loading" key={item} />)}
         {!loading && games.map((game, index) => <button className={`pc-game-card ${selected?.id === game.id ? 'active' : ''}`} style={{ '--pc-card-accent': game.accent || `hsl(${(index * 67 + 145) % 360} 72% 60%)` }} key={game.id} onClick={() => void openGame(game)} aria-label={`Abrir ${game.name}`}>
           <span className="pc-game-art"><GameArtwork game={game} /></span><span className="pc-game-copy"><strong>{game.name}</strong><small>{game.source || 'Instalado'}</small></span>

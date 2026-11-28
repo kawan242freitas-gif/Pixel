@@ -206,6 +206,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-member small { font-size: 11px; color: #777; }
 .pc-member .pc-member-recado { color: #aaa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-member-preview { position: fixed; z-index: 35; width: 300px; max-height: calc(100dvh - 24px); overflow-y: auto; background: #0b0b0b; border: 1px solid #383838; border-radius: 14px; box-shadow: 0 18px 55px #000b; }
+.pc-member-preview.pc-member-preview-embedded { position: relative; z-index: auto; width: auto; height: 100%; max-height: none; border-radius: 14px; box-shadow: 0 10px 30px #0003; }
 .pc-member-preview-banner { height: 78px; background-image: linear-gradient(130deg,#173136,#4c2c3e 55%,#1b1717); background-position: center; background-size: cover; position: relative; }
 .pc-member-preview-banner button { position: absolute; top: 8px; right: 8px; width: 27px; height: 27px; display: grid; place-items: center; background: #0008; color: #eee; border: 0; border-radius: 6px; }
 .pc-member-preview-banner button:hover { background: #000c; }

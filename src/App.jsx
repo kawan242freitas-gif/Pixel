@@ -16,6 +16,7 @@ import { registerCurrentDevice } from './deviceSessions'
 import { cursorMoved, shouldAutoAway } from './idlePresence'
 import { profileWithPresence, useOnlinePresence } from './profilePresence'
 import { useGamerVoiceCommand } from './voiceCommands.js'
+import { useAvatarImage } from './avatarImage.js'
 
 const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
@@ -133,34 +134,10 @@ function savedAppearance(accountId) {
   try { return cleanAppearance(JSON.parse(localStorage.getItem(`polcord.profile-editor.${accountId}`) || '{}')) }
   catch { return cleanAppearance() }
 }
-const stillAvatarCache = new Map()
-function stillAvatar(url) {
-  if (!stillAvatarCache.has(url)) stillAvatarCache.set(url, (async () => {
-    const response = await fetch(url)
-    if (!response.ok) throw new Error('Não foi possível carregar o avatar.')
-    const bitmap = await createImageBitmap(await response.blob())
-    const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    bitmap.close()
-    return canvas.toDataURL('image/png')
-  })().catch(() => null))
-  return stillAvatarCache.get(url)
-}
-function Avatar({ profile, size = 32, className = '', showPresence = true, freezeGif = false }) {
+function Avatar({ profile, size = 32, className = '', showPresence = true, freezeGif = true }) {
   const name = displayName(profile)
   const avatarUrl = profile?.avatar_url || ''
-  const needsStill = freezeGif && /\.gif(?:[?#]|$)/i.test(avatarUrl)
-  const [still, setStill] = useState({ source: '', url: null })
-  useEffect(() => {
-    if (!needsStill) return
-    let active = true
-    void stillAvatar(avatarUrl).then((url) => { if (active) setStill({ source: avatarUrl, url }) })
-    return () => { active = false }
-  }, [avatarUrl, needsStill])
-  const imageUrl = needsStill ? (still.source === avatarUrl ? still.url : null) : avatarUrl
+  const imageUrl = useAvatarImage(avatarUrl, freezeGif)
   return <span className={`pc-avatar ${className}`} style={{ width: size, height: size, fontSize: Math.max(11, size * 0.36) }}>
     {imageUrl ? <img src={imageUrl} alt="" /> : <span className="pc-avatar-initials">{initials(name)}</span>}
     {showPresence && profile?.status && <i className={`pc-presence ${profile.status}`} />}
@@ -412,6 +389,36 @@ export default function App() {
       return
     }
     notify(unblocking ? 'Usuário desbloqueado' : 'Usuário bloqueado')
+  }
+
+  function renderMemberProfileCard(member, { embedded = false, style, onClose, onConversation } = {}) {
+    if (!member?.profiles) return null
+    const person = member.profiles
+    const recado = activeRecado(person, recadoNow)
+    const activity = activeActivity(person, recadoNow)
+    const isSelf = member.user_id === user?.id
+    const isFriend = friendIds.has(member.user_id)
+    const isBlocked = blockedIds.has(member.user_id)
+    const music = /^[A-Za-z0-9_-]{11}$/.test(person.music_video_id || '') ? {
+      videoId: person.music_video_id, title: person.music_title, channel: person.music_channel,
+      clipSeconds: person.music_clip_seconds, startSeconds: person.music_start_seconds, durationSeconds: person.music_duration_seconds,
+    } : null
+    return <section className={`pc-member-preview ${embedded ? 'pc-member-preview-embedded' : ''}`} style={style} aria-label={`Perfil de ${displayName(person)}`} onClick={(event) => event.stopPropagation()}>
+      <div className="pc-member-preview-banner" style={person.banner_url ? { backgroundImage: `url("${person.banner_url}")` } : undefined}>{onClose && <button type="button" aria-label="Fechar prévia do perfil" onClick={onClose}><X size={17} /></button>}</div>
+      <div className="pc-member-preview-body"><Avatar profile={person} size={66} freezeGif={false} /><h2>{displayName(person)}</h2><p className="pc-member-preview-username"><span>@{person.username || 'usuario'}</span>{person.pronouns && <span className="pc-member-preview-pronouns"><span className="pc-profile-separator">•</span>{person.pronouns}</span>}{person.profile_tag && <span className="pc-member-preview-tag"><Gem size={13} aria-hidden="true" /><span>{person.profile_tag}</span></span>}</p>
+        {recado && <p className="pc-member-preview-recado">{person.custom_status_emoji} {recado}</p>}
+        {person.bio && <div className="pc-member-preview-detail"><span>BIO</span><strong>{person.bio}</strong></div>}
+        {activity && <div className="pc-member-preview-detail"><span>ATIVIDADE</span><ActivityCard activity={activity} compact /></div>}
+        <div className="pc-member-preview-actions" aria-label={`Ações para ${displayName(person)}`}>
+          <button type="button" onClick={onConversation || (() => notify('As conversas privadas serão ativadas em breve.'))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" /></svg><span>Conversar</span></button>
+          {!isSelf && (isFriend ? <button type="button" className="is-friend" onClick={() => void toggleFriendship(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m16.5 16.5 5 5" /><path d="M2 21a8 8 0 0 1 11.531-7.18" /><path d="m21.5 16.5-5 5" /><circle cx="10" cy="8" r="5" /></svg><span>Amigos</span></button> : <button type="button" onClick={() => void toggleFriendship(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.453 8.911a9 9 0 00-6.696-5.738" /><path d="M21 22a4 4 0 00-8 0" /><path d="M3 12a4 4 0 017.963-.543" /><path d="M3.889 15.9a9 9 0 005.247 4.632" /><circle cx="17" cy="15" r="3" /><circle cx="7" cy="5" r="3" /></svg><span>Adicionar</span></button>)}
+          {!isSelf && <button type="button" className={isBlocked ? 'is-blocked' : ''} onClick={() => void toggleBlock(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></svg><span>{isBlocked ? 'Desbloquear' : 'Bloquear'}</span></button>}
+        </div>
+        {music && <div className="pc-member-preview-detail pc-profile-music"><span>MÚSICA</span><ProfileMusicPlayer key={`${member.user_id}:${music.videoId}`} music={music} ownerName={displayName(person)} /></div>}
+        <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><strong>{member.role === 'owner' ? 'Dono do servidor' : member.role === 'admin' ? 'Administrador' : ''}</strong></div>
+        {person.created_at && <div className="pc-member-preview-detail"><span>MEMBRO DESDE</span><strong>{new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(person.created_at))}</strong></div>}
+      </div>
+    </section>
   }
   useRichPresence(user?.id, profile?.status, setProfile, setMembers)
   useEffect(() => {
@@ -1091,7 +1098,7 @@ export default function App() {
   const accountList = [...knownAccounts].sort((a, b) => Number(b.id === user?.id) - Number(a.id === user?.id))
 
   return <div className="pc-shell" onClick={() => { if (context) setContext(null); if (callModerationMenu) setCallModerationMenu(null); if (serverMenu) setServerMenu(false); if (attachmentMenuOpen) setAttachmentMenuOpen(false); if (memberPreview) setMemberPreview(null); if (profileOpen) { setProfileOpen(false); setStatusMenuOpen(false) } }}>
-    <header className="pc-topline"><span className="pc-top-mark">P</span><strong>{server?.name || 'POLCORD'}</strong><span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
+    <header className="pc-topline">{!homeOpen && <><span className="pc-top-mark">P</span><strong>{server?.name || 'POLCORD'}</strong></>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
     <div className={`app pc-app ${showMembers ? '' : 'members-hidden'} ${homeOpen ? 'home-open' : ''}`}>
       <nav className="rail pc-rail" aria-label="Servidores">
         <div className="rail-list">
@@ -1108,7 +1115,7 @@ export default function App() {
         <button className="pc-rail-action" aria-label="Explorar" title="Explorar" onClick={() => notify('Explorar servidores estará disponível após a publicação.')}><Sparkles size={20} /></button>
       </nav>
 
-      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => setProfileOpen((open) => !open)} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} /></Suspense>}
+      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => setProfileOpen((open) => !open)} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} /></Suspense>}
 
       {mobileNav && <div className="pc-mobile-scrim" onClick={() => setMobileNav(false)} />}
       <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''}`} onClick={(event) => event.stopPropagation()}>
@@ -1192,26 +1199,11 @@ export default function App() {
       {showMembers && <aside className="members pc-members"><h3>MEMBROS — {visibleMembers.length}</h3>{visibleMembers.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.userId === item.user_id} onClick={(event) => toggleMemberPreview(event, item.user_id, 'left')}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
     </div>
 
-    {previewMember && <section className="pc-member-preview" style={{ left: memberPreview.left, top: memberPreview.top }} aria-label={`Perfil de ${displayName(previewMember.profiles)}`} onClick={(event) => event.stopPropagation()}>
-      <div className="pc-member-preview-banner" style={previewMember.profiles?.banner_url ? { backgroundImage: `url("${previewMember.profiles.banner_url}")` } : undefined}><button type="button" aria-label="Fechar prévia do perfil" onClick={() => setMemberPreview(null)}><X size={17} /></button></div>
-      <div className="pc-member-preview-body"><Avatar profile={previewMember.profiles} size={66} /><h2>{displayName(previewMember.profiles)}</h2><p className="pc-member-preview-username"><span>@{previewMember.profiles?.username || 'usuario'}</span>{previewMember.profiles?.pronouns && <span className="pc-member-preview-pronouns"><span className="pc-profile-separator">•</span>{previewMember.profiles.pronouns}</span>}{previewMember.profiles?.profile_tag && <span className="pc-member-preview-tag"><Gem size={13} aria-hidden="true" /><span>{previewMember.profiles.profile_tag}</span></span>}</p>
-        {activeRecado(previewMember.profiles, recadoNow) && <p className="pc-member-preview-recado">{previewMember.profiles?.custom_status_emoji} {activeRecado(previewMember.profiles, recadoNow)}</p>}
-        {previewMember.profiles?.bio && <div className="pc-member-preview-detail"><span>BIO</span><strong>{previewMember.profiles.bio}</strong></div>}
-        {activeActivity(previewMember.profiles, recadoNow) && <div className="pc-member-preview-detail"><span>ATIVIDADE</span><ActivityCard activity={activeActivity(previewMember.profiles, recadoNow)} compact /></div>}
-        <div className="pc-member-preview-actions" aria-label={`Ações para ${displayName(previewMember.profiles)}`}>
-          <button type="button" onClick={() => notify('As conversas privadas serão ativadas em breve.')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" /></svg><span>Conversar</span></button>
-          {previewMember.user_id !== user?.id && (friendIds.has(previewMember.user_id) ? <button type="button" className="is-friend" onClick={() => void toggleFriendship(previewMember.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m16.5 16.5 5 5" /><path d="M2 21a8 8 0 0 1 11.531-7.18" /><path d="m21.5 16.5-5 5" /><circle cx="10" cy="8" r="5" /></svg><span>Amigos</span></button> : <button type="button" onClick={() => void toggleFriendship(previewMember.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.453 8.911a9 9 0 00-6.696-5.738" /><path d="M21 22a4 4 0 00-8 0" /><path d="M3 12a4 4 0 017.963-.543" /><path d="M3.889 15.9a9 9 0 005.247 4.632" /><circle cx="17" cy="15" r="3" /><circle cx="7" cy="5" r="3" /></svg><span>Adicionar</span></button>)}
-          {previewMember.user_id !== user?.id && <button type="button" className={blockedIds.has(previewMember.user_id) ? 'is-blocked' : ''} onClick={() => void toggleBlock(previewMember.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></svg><span>{blockedIds.has(previewMember.user_id) ? 'Desbloquear' : 'Bloquear'}</span></button>}
-        </div>
-        {/^[A-Za-z0-9_-]{11}$/.test(previewMember.profiles?.music_video_id || '') && <div className="pc-member-preview-detail pc-profile-music"><span>MÚSICA</span><ProfileMusicPlayer key={`${previewMember.user_id}:${previewMember.profiles.music_video_id}`} music={{ videoId: previewMember.profiles.music_video_id, title: previewMember.profiles.music_title, channel: previewMember.profiles.music_channel, clipSeconds: previewMember.profiles.music_clip_seconds, startSeconds: previewMember.profiles.music_start_seconds, durationSeconds: previewMember.profiles.music_duration_seconds }} ownerName={displayName(previewMember.profiles)} /></div>}
-        <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><strong>{previewMember.role === 'owner' ? 'Dono do servidor' : previewMember.role === 'admin' ? 'Administrador' : ''}</strong></div>
-        {previewMember.profiles?.created_at && <div className="pc-member-preview-detail"><span>MEMBRO DESDE</span><strong>{new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(previewMember.profiles.created_at))}</strong></div>}
-      </div>
-    </section>}
+    {previewMember && renderMemberProfileCard(previewMember, { style: { left: memberPreview.left, top: memberPreview.top }, onClose: () => setMemberPreview(null) })}
 
     {profileOpen && <div className="pc-profile-pop" style={{ '--profile-pop-bg': profileAppearance.theme, '--profile-pop-banner': profileAppearance.banner }} onClick={(event) => event.stopPropagation()}>
       <div className="pc-profile-banner" style={profile?.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined} />
-      <div className="pc-profile-body"><div className="pc-profile-avatar-row"><Avatar profile={profile} size={72} showPresence={false} />{recadoEnabled ? <button type="button" className={`pc-profile-recado ${currentRecado || profileAppearance.thought ? 'has-recado' : ''}`} onClick={() => setRecadoOpen(true)}>{currentRecado ? profile?.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{profile.custom_status_emoji}</span> : profileAppearance.thought ? null : <span className="pc-recado-plus"><Plus size={12} /></span>}<span className="pc-recado-text">{currentRecado || profileAppearance.thought || 'Adicionar recado'}</span></button> : profileAppearance.thought && <div className="pc-profile-recado has-recado"><span className="pc-recado-text">{profileAppearance.thought}</span></div>}</div><div className="pc-profile-name-row"><h2 style={{ fontWeight: profileAppearance.style === 'normal' ? 500 : 800, fontStyle: profileAppearance.style === 'italic' ? 'italic' : 'normal', letterSpacing: profileAppearance.style === 'spaced' ? '2px' : undefined }}>{displayName(profile)}</h2></div><p className="pc-profile-username"><span>{profile?.username || ''}</span>{profileAppearance.pronouns && <span className="pc-profile-pronouns"><span className="pc-profile-separator">•</span>{profileAppearance.pronouns}</span>}{profileAppearance.region && <button type="button" className="pc-profile-tag" aria-label={`Editar tag ${profileAppearance.region}`} onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><Gem size={14} aria-hidden="true" /><span>{profileAppearance.region}</span></button>}</p>
+      <div className="pc-profile-body"><div className="pc-profile-avatar-row"><Avatar profile={profile} size={72} showPresence={false} freezeGif={false} />{recadoEnabled ? <button type="button" className={`pc-profile-recado ${currentRecado || profileAppearance.thought ? 'has-recado' : ''}`} onClick={() => setRecadoOpen(true)}>{currentRecado ? profile?.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{profile.custom_status_emoji}</span> : profileAppearance.thought ? null : <span className="pc-recado-plus"><Plus size={12} /></span>}<span className="pc-recado-text">{currentRecado || profileAppearance.thought || 'Adicionar recado'}</span></button> : profileAppearance.thought && <div className="pc-profile-recado has-recado"><span className="pc-recado-text">{profileAppearance.thought}</span></div>}</div><div className="pc-profile-name-row"><h2 style={{ fontWeight: profileAppearance.style === 'normal' ? 500 : 800, fontStyle: profileAppearance.style === 'italic' ? 'italic' : 'normal', letterSpacing: profileAppearance.style === 'spaced' ? '2px' : undefined }}>{displayName(profile)}</h2></div><p className="pc-profile-username"><span>{profile?.username || ''}</span>{profileAppearance.pronouns && <span className="pc-profile-pronouns"><span className="pc-profile-separator">•</span>{profileAppearance.pronouns}</span>}{profileAppearance.region && <button type="button" className="pc-profile-tag" aria-label={`Editar tag ${profileAppearance.region}`} onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><Gem size={14} aria-hidden="true" /><span>{profileAppearance.region}</span></button>}</p>
         {profileAppearance.bio && <div className="pc-profile-detail"><strong>Bio</strong><p>{profileAppearance.bio}</p></div>}
         {activeActivity(profile, recadoNow) && <div className="pc-profile-detail"><strong>Atividade</strong><ActivityCard activity={activeActivity(profile, recadoNow)} /></div>}
         {profileAppearance.music && <div className="pc-profile-detail pc-profile-music"><strong>Música</strong><ProfileMusicPlayer key={profileAppearance.music.videoId} music={profileAppearance.music} ownerName={displayName(profile)} /></div>}
