@@ -1,5 +1,12 @@
 const hasVideo = (stream) => stream?.getVideoTracks().some((track) => track.readyState !== 'ended')
 
+export function sortCallParticipants(participants = []) {
+  return [...participants].sort((first, second) =>
+    Number(Boolean(second.sharing_screen)) - Number(Boolean(first.sharing_screen))
+    || (Date.parse(first.joined_at || '') || 0) - (Date.parse(second.joined_at || '') || 0)
+    || String(first.user_id || first.id).localeCompare(String(second.user_id || second.id)))
+}
+
 export function selectCallStage({ localScreen, localCamera, remote = [], sharingIds = new Set() }) {
   if (hasVideo(localScreen)) return { stream: localScreen, ownerId: 'local' }
   const remoteScreen = remote.find((peer) => sharingIds.has(peer.id) && hasVideo(peer.stream))

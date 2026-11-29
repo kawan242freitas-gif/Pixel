@@ -18,7 +18,7 @@ import { profileWithPresence, useOnlinePresence } from './profilePresence'
 import { useGamerVoiceCommand } from './voiceCommands.js'
 import { useAvatarImage } from './avatarImage.js'
 import CinemaChannel from './CinemaChannel.jsx'
-import { selectCallStage } from './callStage.js'
+import { selectCallStage, sortCallParticipants } from './callStage.js'
 
 const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
@@ -674,7 +674,7 @@ export default function App() {
     const loadVoicePeers = async () => {
       const startedAtVersion = eventVersion
       const { data, error } = await supabase.from('call_peers')
-        .select('channel_id,user_id,heartbeat_at,mic_muted,deafened,sharing_screen,profiles(id,username,display_name,avatar_url)').in('channel_id', voiceChannelIds)
+        .select('channel_id,user_id,joined_at,heartbeat_at,mic_muted,deafened,sharing_screen,profiles(id,username,display_name,avatar_url)').in('channel_id', voiceChannelIds)
       if (!active) return
       if (error) return notify(error.message)
       if (startedAtVersion !== eventVersion) return
@@ -801,6 +801,7 @@ export default function App() {
       const current = grouped[call.channelId] ||= []
       if (!current.some((peer) => peer.user_id === user.id)) current.push({ user_id: user.id, profiles: profile })
     }
+    for (const [id, participants] of Object.entries(grouped)) grouped[id] = sortCallParticipants(participants)
     return grouped
   }, [voicePeers, call.joined, call.channelId, user?.id, profile])
 
@@ -1117,15 +1118,17 @@ export default function App() {
   if (hasSupabase && (!session || addingAccount)) return <><AuthScreen onNotice={notify} onAuthenticated={addAccountSession} onCancel={session && addingAccount ? () => setAddingAccount(false) : null} switchingAccount={addingAccount} />{notice && <div className="toast">{notice}</div>}</>
   const currentRecado = activeRecado(profile, recadoNow)
   const accountList = [...knownAccounts].sort((a, b) => Number(b.id === user?.id) - Number(a.id === user?.id))
-  const callParticipantCount = call.joined && call.channelId === channel?.id ? call.remote.length + 1 : 0
+  const currentCallParticipants = voiceParticipants[channel?.id] || []
+  const callRemote = sortCallParticipants(call.remote.map((peer) => ({ ...peer, ...currentCallParticipants.find((item) => item.user_id === peer.id), id: peer.id, user_id: peer.id })))
+  const callParticipantCount = call.joined && call.channelId === channel?.id ? callRemote.length + 1 : 0
   const callGridColumns = Math.max(1, Math.ceil(Math.sqrt(callParticipantCount)))
   const callGridRows = Math.max(1, Math.ceil(callParticipantCount / callGridColumns))
   const callViewOpen = isCallChannel(channel)
   const callStage = call.joined && call.channelId === channel?.id ? selectCallStage({
     localScreen: call.screenStream,
     localCamera: call.cameraStream,
-    remote: call.remote,
-    sharingIds: new Set((voiceParticipants[channel?.id] || []).filter((peer) => peer.sharing_screen).map((peer) => peer.user_id)),
+    remote: callRemote,
+    sharingIds: new Set(currentCallParticipants.filter((peer) => peer.sharing_screen).map((peer) => peer.user_id)),
   }) : null
   const callStageProfile = callStage?.ownerId === 'local' ? profile : visibleMembers.find((item) => item.user_id === callStage?.ownerId)?.profiles
 
@@ -1194,7 +1197,7 @@ export default function App() {
           <div className="pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Volume2 size={20} /><b>{channel.name}</b></div>
           <div className={`pc-voice-content ${callStage ? 'has-stage' : ''}`} data-participant-count={callParticipantCount || undefined} style={{ '--pc-call-columns': callGridColumns, '--pc-call-rows': callGridRows }}>
             {call.joined && call.channelId === channel.id ? <>{callStage && <div className="pc-call-stage"><video ref={(el) => { if (el && el.srcObject !== callStage.stream) el.srcObject = callStage.stream }} autoPlay muted playsInline /><span>{displayName(callStageProfile)}</span></div>}<div className="pc-call-participants"><div className={`pc-call-card ${call.speaking.local ? 'speaking' : ''}`}><Avatar profile={profile} size={74} /><span className="pc-call-name">{displayName(profile)}</span>{(call.muted || call.serverMuted) && <div className={`pc-call-muted ${call.serverMuted ? 'moderated' : ''}`} title={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}{!callStage && (call.screenStream || call.cameraStream) && <video ref={(el) => { const stream = call.screenStream || call.cameraStream; if (el && el.srcObject !== stream) el.srcObject = stream }} autoPlay muted playsInline />}</div>
-            {call.remote.map((peer) => <div className={`pc-call-card ${call.speaking[peer.id] ? 'speaking' : ''}`} key={peer.id} onContextMenu={(event) => openCallModerationMenu(event, peer.id, channel.id)}>
+            {callRemote.map((peer) => <div className={`pc-call-card ${call.speaking[peer.id] ? 'speaking' : ''}`} key={peer.id} onContextMenu={(event) => openCallModerationMenu(event, peer.id, channel.id)}>
               <Avatar profile={visibleMembers.find((item) => item.user_id === peer.id)?.profiles} size={74} />
               <span className="pc-call-name">{displayName(visibleMembers.find((item) => item.user_id === peer.id)?.profiles)}</span>
               {(call.remoteMuted[peer.id] || call.remoteServerMuted[peer.id]) && <div className={`pc-call-muted ${call.remoteServerMuted[peer.id] ? 'moderated' : ''}`} title={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}
