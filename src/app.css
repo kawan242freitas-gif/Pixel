@@ -495,7 +495,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-call-muted.moderated { color: #ff666b; }
 .pc-call-card video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .pc-call-actions { flex: none; display: flex; gap: 9px; align-items: center; justify-content: center; padding: 12px 0 17px; }
-.pc-call-actions button { background: #242424; color: #eee; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; border: 0; }
+.pc-call-actions > button { background: #242424; color: #eee; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; border: 0; }
+.pc-call-actions .pc-call-hangup { background: #e03e4e; color: #fff; }
+.pc-call-actions .pc-call-hangup:hover { background: #f04b5b; }
 .pc-call-actions button:hover { background: #363636; }
 .pc-call-actions button.is-off, .pc-control-off { color: #ff6a72 !important; }
 .pc-call-actions button.is-active { background: #2bbf7e; color: #08170f; }

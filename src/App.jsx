@@ -10,6 +10,7 @@ import { forgetAccount, readAccounts, rememberAccount } from './accountSessions'
 import { useVoiceCall } from './useVoiceCall'
 import SettingsPanel, { applySettings, playSettingsSound, readSettings } from './SettingsPanel.jsx'
 import Soundboard from './Soundboard.jsx'
+import GlassTabs from './GlassTabs.jsx'
 import UserDock from './UserDock.jsx'
 import { activityIcon, activeActivity, useRichPresence } from './richPresence'
 import { registerCurrentDevice } from './deviceSessions'
@@ -1243,6 +1244,13 @@ export default function App() {
     sharingIds: new Set(currentCallParticipants.filter((peer) => peer.sharing_screen).map((peer) => peer.user_id)),
   }) : null
   const callStageProfile = callStage?.ownerId === 'local' ? profile : visibleMembers.find((item) => item.user_id === callStage?.ownerId)?.profiles
+  const callTab = call.deafened ? 'deafen' : (call.muted || call.serverMuted) ? 'mute' : call.screenStream ? 'screen' : call.cameraStream ? 'camera' : null
+  const onCallTabChange = (tab) => {
+    if (tab === 'mute') call.toggleMute()
+    else if (tab === 'deafen') call.toggleDeafen()
+    else if (tab === 'camera') void call.toggleCamera()
+    else if (tab === 'screen') void call.toggleScreen()
+  }
 
   return <div className="pc-shell" onClick={() => { if (context) setContext(null); if (callModerationMenu) setCallModerationMenu(null); if (serverMenu) setServerMenu(false); if (attachmentMenuOpen) setAttachmentMenuOpen(false); if (memberPreview) setMemberPreview(null); if (profileOpen) { setProfileOpen(false); setStatusMenuOpen(false) } }}>
     <header className="pc-topline">{!homeOpen && <><span className="pc-top-mark">P</span><strong>{server?.name || 'POLCORD'}</strong></>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
@@ -1317,7 +1325,12 @@ export default function App() {
               {!callStage && !!peer.stream?.getVideoTracks().length && <video ref={(el) => { if (el && el.srcObject !== peer.stream) el.srcObject = peer.stream }} autoPlay muted playsInline />}
             </div>)}</div></> : <div className="pc-voice-empty"><Volume2 size={30} /><h2>{call.connecting ? 'Conectando à chamada...' : 'Entre na chamada de voz'}</h2><p>{channel.name}</p><button className="primary-button" disabled={call.connecting} onClick={() => void call.join(channel.id)}>{call.connecting ? 'Aguarde...' : 'Entrar na chamada'}</button></div>}
           </div>
-          {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><button className={call.muted || call.serverMuted ? 'is-off' : ''} disabled={call.serverMuted} onClick={call.toggleMute} title={call.serverMuted ? 'Microfone silenciado pela moderação' : call.muted ? 'Ativar microfone' : 'Desativar microfone'} aria-label={call.serverMuted ? 'Microfone silenciado pela moderação' : call.muted ? 'Ativar microfone' : 'Desativar microfone'} aria-pressed={call.muted || call.serverMuted}>{call.muted || call.serverMuted ? <MicOff /> : <Mic />}</button><button className={call.deafened ? 'is-off' : ''} onClick={call.toggleDeafen} title={call.deafened ? 'Ativar áudio' : 'Desativar áudio'} aria-label={call.deafened ? 'Ativar áudio' : 'Desativar áudio'} aria-pressed={call.deafened}>{call.deafened ? <HeadphoneOff /> : <Headphones />}</button><button className={call.cameraStream ? 'is-active' : ''} onClick={call.toggleCamera} title={call.cameraStream ? 'Desligar câmera' : 'Ligar câmera'} aria-label={call.cameraStream ? 'Desligar câmera' : 'Ligar câmera'} aria-pressed={!!call.cameraStream}><Video /></button><button className={call.screenStream ? 'is-active' : ''} onClick={call.toggleScreen} title={call.screenStream ? 'Parar transmissão' : 'Transmitir tela'} aria-label={call.screenStream ? 'Parar transmissão' : 'Transmitir tela'} aria-pressed={!!call.screenStream}><MonitorUp /></button><button className="danger" onClick={() => void call.leave()} title="Encerrar chamada" aria-label="Encerrar chamada"><span className="pc-hangup-icon" aria-hidden="true" /></button></div>}
+          {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><GlassTabs value={callTab} onChange={onCallTabChange} items={[
+            { value: 'mute', title: call.serverMuted ? 'Microfone silenciado pela moderação' : call.muted ? 'Ativar microfone' : 'Desativar microfone', icon: call.muted || call.serverMuted ? <MicOff /> : <Mic />, tone: call.muted || call.serverMuted ? 'off' : '', disabled: call.serverMuted },
+            { value: 'deafen', title: call.deafened ? 'Ativar áudio' : 'Desativar áudio', icon: call.deafened ? <HeadphoneOff /> : <Headphones />, tone: call.deafened ? 'off' : '' },
+            { value: 'camera', title: call.cameraStream ? 'Desligar câmera' : 'Ligar câmera', icon: <Video />, tone: call.cameraStream ? 'on' : '' },
+            { value: 'screen', title: call.screenStream ? 'Parar transmissão' : 'Transmitir tela', icon: <MonitorUp />, tone: call.screenStream ? 'on' : '' },
+          ]} /><button className="pc-call-hangup" onClick={() => void call.leave()} title="Encerrar chamada" aria-label="Encerrar chamada"><span className="pc-hangup-icon" aria-hidden="true" /></button></div>}
         </div>
           : <div className="chat pc-chat"><div className="chat-head pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Hash size={21} /><b className="chat-title">{channel?.name || 'Selecione um canal'}</b><span className="chat-topic">{server?.name}</span><div className="pc-head-spacer" /><button className="pc-icon" title="Notificações" onClick={() => notify('Configurações de notificação disponíveis por canal.')}><Bell size={19} /></button><button className="pc-icon" title="Membros" aria-pressed={showMembers} onClick={() => setShowMembers(!showMembers)}><Users size={19} /></button><div className="pc-search"><Search size={16} /><input placeholder={`Buscar em ${server?.name || 'POLCORD'}`} value={search} onChange={(event) => setSearch(event.target.value)} /></div></div>
             <div className="messages pc-messages"><div className="pc-chat-intro"><div className="pc-intro-symbol"><Hash size={27} /></div><h1>Bem-vindo a #{channel?.name || 'geral'}!</h1><p>Este é o começo deste canal.</p></div>{filteredMessages.map((item) => {
