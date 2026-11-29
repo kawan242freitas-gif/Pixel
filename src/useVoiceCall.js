@@ -538,9 +538,16 @@ export function useVoiceCall(supabase, user, onError) {
     prepareCallSounds()
     try {
       const preferences = voicePreferences()
-      const screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: Number(preferences.screenFps || 30) }, height: { ideal: Number(preferences.screenResolution || 720) } }, audio: !!preferences.shareScreenAudio })
+      // O Electron abre o seletor próprio; as opções escolhidas lá chegam após getDisplayMedia.
+      const screen = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
+      const chosen = (await window.polcordDesktop?.takeShareOptions?.()) || null
+      const resolution = Number(chosen?.resolution || preferences.screenResolution || 720)
+      const fps = Number(chosen?.fps || preferences.screenFps || 30)
+      const optimize = chosen?.optimize || preferences.screenOptimize || 'motion'
+      const wantAudio = chosen && typeof chosen.audio === 'boolean' ? chosen.audio : !!preferences.shareScreenAudio
+      if (!wantAudio) screen.getAudioTracks().forEach((track) => track.stop())
       if (!state.current.channelId) { screen.getTracks().forEach((track) => track.stop()); return }
-      if (screen.getAudioTracks().length && current.gainContext && current.audioDestination) {
+      if (wantAudio && screen.getAudioTracks().length && current.gainContext && current.audioDestination) {
         current.screenAudioSource = current.gainContext.createMediaStreamSource(new MediaStream(screen.getAudioTracks()))
         current.screenAudioSource.connect(current.audioDestination)
       }
@@ -550,7 +557,10 @@ export function useVoiceCall(supabase, user, onError) {
         setCameraStream(null)
       }
       const track = screen.getVideoTracks()[0]
-      if (track && 'contentHint' in track) track.contentHint = preferences.screenOptimize === 'detail' ? 'detail' : 'motion'
+      if (track) {
+        try { await track.applyConstraints({ frameRate: { ideal: fps }, height: { ideal: resolution } }) } catch { /* o dispositivo pode ignorar o pedido */ }
+        if ('contentHint' in track) track.contentHint = optimize === 'detail' ? 'detail' : 'motion'
+      }
       current.screen = screen
       track.onended = () => { if (current.screen === screen) void toggleScreen() }
       await replaceVideoTrack(track)

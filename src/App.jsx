@@ -1011,8 +1011,8 @@ export default function App() {
     autoAwayRef.current = value
     try {
       const key = `polcord.auto-away.${user?.id}`
-      if (value) sessionStorage.setItem(key, '1')
-      else sessionStorage.removeItem(key)
+      if (value) localStorage.setItem(key, '1')
+      else localStorage.removeItem(key)
     } catch { /* continua funcionando sem armazenamento da sessão */ }
   }
   useEffect(() => {
@@ -1022,7 +1022,7 @@ export default function App() {
     let restoring = false
     let previousCursor = null
     let lastMouseMove = Date.now()
-    try { autoAwayRef.current = sessionStorage.getItem(`polcord.auto-away.${user.id}`) === '1' } catch { /* usa somente a memória */ }
+    try { autoAwayRef.current = localStorage.getItem(`polcord.auto-away.${user.id}`) === '1' } catch { /* usa somente a memória */ }
 
     const registerActivity = () => {
       lastMouseMove = Date.now()
