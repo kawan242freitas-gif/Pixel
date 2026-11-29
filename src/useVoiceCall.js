@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { holdCallSounds, playCallSound, prepareCallSounds, releaseCallSounds } from './callSounds'
+import { isPeerJoinEvent } from './voiceCallReconnect'
 
 // Voz e tela em salas pequenas: WebRTC ponto a ponto, com sinalização via Supabase.
 // Para salas grandes ou NAT restritivo, configure um serviço SFU/TURN antes de publicar.
 const iceServers = [{ urls: 'stun:stun.l.google.com:19302' }]
+
 function voicePreferences() {
   try { return JSON.parse(localStorage.getItem('polcord.settings.v1') || '{}') } catch { return {} }
 }
@@ -213,9 +215,9 @@ export function useVoiceCall(supabase, user, onError) {
     const pc = new RTCPeerConnection({ iceServers })
     const stream = new MediaStream()
     for (const track of current.stream?.getTracks() || []) pc.addTrack(track, current.stream)
-    const video = pc.addTransceiver('video', { direction: 'sendrecv' })
-    const videoTrack = current.screen?.getVideoTracks()[0] || current.camera?.getVideoTracks()[0]
-    if (videoTrack) void video.sender.replaceTrack(videoTrack)
+    const videoSource = current.screen || current.camera
+    const videoTrack = videoSource?.getVideoTracks()[0]
+    const video = pc.addTransceiver(videoTrack || 'video', { direction: 'sendrecv', streams: videoSource ? [videoSource] : [] })
     pc.onicecandidate = (event) => { if (event.candidate) send('ice', id, event.candidate.toJSON()) }
     pc.ontrack = (event) => {
       stream.addTrack(event.track)
@@ -304,8 +306,15 @@ export function useVoiceCall(supabase, user, onError) {
       const presence = supabase.channel(`call-peers:${nextChannelId}`, { config: { presence: { key: user.id } } })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'call_peers', filter: `channel_id=eq.${nextChannelId}` }, ({ eventType, new: row, old }) => {
           const id = row?.user_id || old?.user_id
-          if (id && id !== current.userId && current.connected && ['INSERT', 'DELETE'].includes(eventType)) playCallSound(eventType === 'INSERT' ? 'join' : 'leave')
-          if (eventType === 'INSERT' && id && id !== current.userId && current.userId < id && !current.peers.has(id)) {
+          const peerJoined = isPeerJoinEvent(eventType, row, old)
+          if (id && id !== current.userId && current.connected && (peerJoined || eventType === 'DELETE')) playCallSound(peerJoined ? 'join' : 'leave')
+          if (peerJoined && id && id !== current.userId && current.userId < id && (!current.peers.has(id) || eventType === 'UPDATE')) {
+            if (current.peers.has(id)) {
+              stopMeter(id)
+              current.inboundSamples.delete(id)
+              current.peers.get(id).pc.close()
+              current.peers.delete(id)
+            }
             void offer(id).catch((error) => errorRef.current?.(error.message))
           }
           if (eventType === 'DELETE' && id && current.peers.has(id)) {
@@ -353,7 +362,8 @@ export function useVoiceCall(supabase, user, onError) {
       if (generation !== current.generation) return
       const { data: peers, error: peersError } = await supabase.from('call_peers').select('user_id,heartbeat_at').eq('channel_id', nextChannelId)
       if (peersError) throw peersError
-      const { error: joinError } = await supabase.from('call_peers').upsert({ channel_id: nextChannelId, user_id: user.id, heartbeat_at: new Date().toISOString(), mic_muted: mutedRef.current, deafened: deafenedRef.current, sharing_screen: false })
+      const joinedAt = new Date().toISOString()
+      const { error: joinError } = await supabase.from('call_peers').upsert({ channel_id: nextChannelId, user_id: user.id, joined_at: joinedAt, heartbeat_at: joinedAt, mic_muted: mutedRef.current, deafened: deafenedRef.current, sharing_screen: false })
       if (joinError) throw joinError
       if (generation !== current.generation) return
       current.connected = true
