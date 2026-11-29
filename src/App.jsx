@@ -331,6 +331,8 @@ export default function App() {
     return () => document.removeEventListener('pointerdown', dismissMenus, true)
   }, [profileOpen, statusMenuOpen, accountMenuOpen, serverMenu, context, callModerationMenu, attachmentMenuOpen, soundboardOpen, memberPreview, accountOptionsId])
   const [mobileNav, setMobileNav] = useState(false)
+  const [homeUnread, setHomeUnread] = useState({ people: 0, messages: 0 })
+  const handleHomeUnread = useCallback((counts) => setHomeUnread(counts), [])
   const [mutes, setMutes] = useState(readMutes)
   const mutedChannels = Object.keys(mutes)
   useEffect(() => {
@@ -1259,6 +1261,7 @@ export default function App() {
         <div className="rail-list">
           <button type="button" className={`rail-item pc-server pc-polcord-home ${homeOpen ? 'active' : ''}`} title="Home do POLCORD" aria-label="Abrir Home do POLCORD" aria-current={homeOpen ? 'page' : undefined} onClick={() => { setHomeOpen(true); setMobileNav(false) }}>
             <span className="pc-server-tile" aria-hidden="true"><img src="/polcord-home-minimalista.png" alt="" /></span>
+            {homeUnread.people > 0 && <span className="pc-badge pc-badge-people" aria-label={`${homeUnread.people} ${homeUnread.people === 1 ? 'pessoa' : 'pessoas'} com mensagens não lidas`}>{homeUnread.people > 99 ? '99+' : homeUnread.people}</span>}
           </button>
           <span className="pc-polcord-divider" role="separator" aria-orientation="horizontal" />
           {servers.map((item) => <button key={item.id} className={`rail-item pc-server ${!homeOpen && serverId === item.id ? 'active' : ''}`} title={item.name} onClick={() => { setHomeOpen(false); setServerId(item.id) }}>
@@ -1270,7 +1273,7 @@ export default function App() {
         <button className="pc-rail-action" aria-label="Explorar" title="Explorar" onClick={() => notify('Explorar servidores estará disponível após a publicação.')}><Sparkles size={20} /></button>
       </nav>
 
-      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} friendIds={friendIds} pendingRequests={pendingRequests.map((request) => ({ ...request, profile: pendingProfiles[request.requester_id] }))} onSendFriendRequest={sendFriendRequest} onRespondFriendRequest={respondFriendRequest} onCancelFriendRequest={cancelFriendRequest} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => setProfileOpen((open) => !open)} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} /></Suspense>}
+      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} friendIds={friendIds} pendingRequests={pendingRequests.map((request) => ({ ...request, profile: pendingProfiles[request.requester_id] }))} onSendFriendRequest={sendFriendRequest} onRespondFriendRequest={respondFriendRequest} onCancelFriendRequest={cancelFriendRequest} onUnreadChange={handleHomeUnread} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => setProfileOpen((open) => !open)} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} /></Suspense>}
 
       {mobileNav && <div className="pc-mobile-scrim" onClick={() => setMobileNav(false)} />}
       <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''}`} onClick={(event) => event.stopPropagation()}>

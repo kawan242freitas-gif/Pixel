@@ -34,7 +34,7 @@ function readPosts(profile, people) {
   catch { return seedPosts(profile, people) }
 }
 
-export default function HomeHub({ profile, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
+export default function HomeHub({ profile, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onUnreadChange, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
   const people = useMemo(() => {
     const seen = new Set(), rows = [profile, ...(members || []).map((item) => item.profiles)].filter(Boolean)
     return rows.filter((person) => { const key = person.id || person.username || nameOf(person); if (seen.has(key)) return false; seen.add(key); return true })
@@ -93,7 +93,16 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const selectedMessages = selectedPerson ? directMessages.filter((item) =>
     (item.sender_id === profile?.id && item.recipient_id === selectedPerson.id)
     || (item.sender_id === selectedPerson.id && item.recipient_id === profile?.id)) : []
-  const unreadDirectCount = directMessages.filter((item) => item.recipient_id === profile?.id && !item.read_at).length
+  const unreadByPerson = useMemo(() => {
+    const counts = {}
+    for (const item of directMessages) {
+      if (item.recipient_id === profile?.id && !item.read_at) counts[item.sender_id] = (counts[item.sender_id] || 0) + 1
+    }
+    return counts
+  }, [directMessages, profile?.id])
+  const unreadDirectCount = Object.values(unreadByPerson).reduce((total, count) => total + count, 0)
+  const unreadPeopleCount = Object.keys(unreadByPerson).length
+  useEffect(() => { onUnreadChange?.({ people: unreadPeopleCount, messages: unreadDirectCount }) }, [unreadPeopleCount, unreadDirectCount, onUnreadChange])
   const selectedMember = selectedPerson ? members.find((item) => item.user_id === selectedPerson.id) || { user_id: selectedPerson.id, role: 'member', profiles: selectedPerson } : null
   const storyPeople = useMemo(() => people.filter((person) => storyId(person) && storyId(person) !== storyId(profile)), [people, profile])
   const currentStory = storyPerson ? storyInteractions[storyId(storyPerson)] || { liked: false, comments: [] } : { liked: false, comments: [] }
@@ -341,17 +350,18 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
 
     <div className={`pc-hub-layout ${selectedPerson ? 'chat-open' : ''}`}>
       <aside id="pc-hub-conversations" className="pc-hub-chats">
-        <div className="pc-hub-chats-title"><h2>Conversas</h2><button type="button" className="pc-hub-chats-toggle" aria-controls="pc-hub-conversations" aria-expanded={!chatsCollapsed} aria-label={chatsCollapsed ? 'Expandir conversas' : 'Recolher conversas'} title={chatsCollapsed ? 'Expandir conversas' : 'Recolher conversas'} onClick={() => setChatsCollapsed((value) => !value)}>{chatsCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</button></div>
+        <div className="pc-hub-chats-title"><h2>Conversas</h2>{unreadDirectCount > 0 && <span className="pc-badge pc-badge-messages" aria-label={`${unreadDirectCount} mensagens não lidas`}>{unreadDirectCount > 99 ? '99+' : unreadDirectCount}</span>}<button type="button" className="pc-hub-chats-toggle" aria-controls="pc-hub-conversations" aria-expanded={!chatsCollapsed} aria-label={chatsCollapsed ? 'Expandir conversas' : 'Recolher conversas'} title={chatsCollapsed ? 'Expandir conversas' : 'Recolher conversas'} onClick={() => setChatsCollapsed((value) => !value)}>{chatsCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</button></div>
         <label className="pc-hub-chat-search"><Search size={16} /><input value={messageQuery} onChange={(event) => setMessageQuery(event.target.value)} placeholder="Buscar conversas" /></label>
         <div className="pc-hub-chat-list">{filteredPeople.map((person) => {
           const latest = latestMessage(person)
-          return <button key={person.id || person.username} className={selectedPerson?.id === person.id ? 'active' : ''} onClick={() => setSelectedPerson(person)}><Avatar person={person} size={39} /><span><b>{nameOf(person)}</b><small>{latest?.content || 'Iniciar uma conversa'}</small></span></button>
+          const unread = unreadByPerson[person.id] || 0
+          return <button key={person.id || person.username} className={selectedPerson?.id === person.id ? 'active' : ''} onClick={() => setSelectedPerson(person)}><Avatar person={person} size={39} /><span><b>{nameOf(person)}</b><small>{latest?.content || 'Iniciar uma conversa'}</small></span>{unread > 0 && <span className="pc-badge pc-badge-messages" aria-label={`${unread} mensagens não lidas`}>{unread > 99 ? '99+' : unread}</span>}</button>
         })}{!filteredPeople.length && <p>Nenhuma conversa encontrada.</p>}</div>
         <UserDock profile={profile} avatar={<Avatar person={profile} size={36} showPresence />} call={call} channelName={callChannelName} onOpenCall={onOpenCall} onOpenProfile={onOpenProfile} onOpenSettings={onOpenSettings} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={onToggleSoundboard} />
       </aside>
 
       {selectedPerson ? <div className="pc-hub-direct-area"><main className="pc-hub-direct-view">
-        <header><button className="pc-hub-direct-back" onClick={() => setSelectedPerson(null)} aria-label={unreadDirectCount ? `Voltar ao feed, ${unreadDirectCount} mensagens não lidas` : 'Voltar ao feed'}><ChevronLeft />{unreadDirectCount > 0 && <span aria-hidden="true">{unreadDirectCount > 99 ? '99+' : unreadDirectCount}</span>}</button><Avatar person={selectedPerson} size={42} /><span><b>{nameOf(selectedPerson)}</b><small>@{selectedPerson.username || 'usuario'}</small></span><div className="pc-hub-direct-actions"><span className="pc-hub-call-actions" role="group" aria-label="Chamadas"><button onClick={() => onNotice(`Chamada de voz com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de voz com ${nameOf(selectedPerson)}`} title="Chamada de voz"><Phone /></button><button onClick={() => onNotice(`Chamada de vídeo com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de vídeo com ${nameOf(selectedPerson)}`} title="Chamada de vídeo"><Video /></button></span><button onClick={() => onNotice('Mais opções da conversa estarão disponíveis em breve.')} aria-label="Mais opções" title="Mais opções"><MoreHorizontal /></button></div></header>
+        <header><button className="pc-hub-direct-back" onClick={() => setSelectedPerson(null)} aria-label={unreadPeopleCount ? `Voltar ao feed, ${unreadPeopleCount} ${unreadPeopleCount === 1 ? 'pessoa' : 'pessoas'} com mensagens não lidas` : 'Voltar ao feed'}><ChevronLeft />{unreadPeopleCount > 0 && <span className="pc-badge pc-badge-people" aria-hidden="true">{unreadPeopleCount > 99 ? '99+' : unreadPeopleCount}</span>}</button><Avatar person={selectedPerson} size={42} /><span><b>{nameOf(selectedPerson)}</b><small>@{selectedPerson.username || 'usuario'}</small></span><div className="pc-hub-direct-actions"><span className="pc-hub-call-actions" role="group" aria-label="Chamadas"><button onClick={() => onNotice(`Chamada de voz com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de voz com ${nameOf(selectedPerson)}`} title="Chamada de voz"><Phone /></button><button onClick={() => onNotice(`Chamada de vídeo com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de vídeo com ${nameOf(selectedPerson)}`} title="Chamada de vídeo"><Video /></button></span><button onClick={() => onNotice('Mais opções da conversa estarão disponíveis em breve.')} aria-label="Mais opções" title="Mais opções"><MoreHorizontal /></button></div></header>
         <div className="pc-hub-direct-messages">
           {!selectedMessages.length && <div className="pc-hub-direct-empty"><Avatar person={selectedPerson} size={68} /><h2>{nameOf(selectedPerson)}</h2><p>Este é o começo da conversa entre vocês.</p></div>}
           {selectedMessages.map((item, index) => {
