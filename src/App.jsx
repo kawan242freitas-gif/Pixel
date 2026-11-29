@@ -1019,23 +1019,27 @@ export default function App() {
     if (!user?.id) return
     let active = true
     let checking = false
+    let restoring = false
     let previousCursor = null
     let lastMouseMove = Date.now()
     try { autoAwayRef.current = sessionStorage.getItem(`polcord.auto-away.${user.id}`) === '1' } catch { /* usa somente a memória */ }
 
-    const registerMovement = () => {
+    const registerActivity = () => {
       lastMouseMove = Date.now()
-      if (autoAwayRef.current && profile?.status === 'idle') {
-        void updateStatus('online').then((updated) => { if (updated) rememberAutoAway(false) })
-      }
+      if (!autoAwayRef.current || restoring || profile?.status !== 'idle') return
+      restoring = true
+      // Limpa a marca antes de esperar a rede para nao repetir a chamada.
+      rememberAutoAway(false)
+      void updateStatus('online').finally(() => { restoring = false })
     }
+    const onVisibility = () => { if (!document.hidden) registerActivity() }
     const check = async () => {
-      if (checking) return
+      if (checking || restoring) return
       checking = true
       try {
         const cursor = await window.polcordDesktop?.cursorPosition?.()
         if (!active) return
-        if (cursorMoved(previousCursor, cursor)) registerMovement()
+        if (cursorMoved(previousCursor, cursor)) registerActivity()
         if (cursor) previousCursor = cursor
         if (shouldAutoAway(profile?.status, lastMouseMove)) {
           rememberAutoAway(true)
@@ -1044,12 +1048,17 @@ export default function App() {
         }
       } finally { checking = false }
     }
-    window.addEventListener('mousemove', registerMovement, { passive: true })
+    const activityEvents = ['mousemove', 'mousedown', 'keydown', 'pointerdown', 'touchstart']
+    activityEvents.forEach((event) => window.addEventListener(event, registerActivity, { passive: true }))
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('focus', registerActivity)
     void check()
     const interval = window.setInterval(check, window.polcordDesktop?.cursorPosition ? 250 : 1000)
     return () => {
       active = false
-      window.removeEventListener('mousemove', registerMovement)
+      activityEvents.forEach((event) => window.removeEventListener(event, registerActivity))
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('focus', registerActivity)
       window.clearInterval(interval)
     }
   }, [user?.id, profile?.status])
@@ -1236,11 +1245,11 @@ export default function App() {
           : channel?.type === 'voice' ? <div className="pc-voice-page">
           <div className="pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Volume2 size={20} /><b>{channel.name}</b></div>
           <div className={`pc-voice-content ${callStage ? 'has-stage' : ''}`} data-participant-count={callParticipantCount || undefined} style={{ '--pc-call-columns': callGridColumns, '--pc-call-rows': callGridRows }}>
-            {call.joined && call.channelId === channel.id ? <>{callStage && <div className="pc-call-stage"><video ref={(el) => { if (el && el.srcObject !== callStage.stream) el.srcObject = callStage.stream }} autoPlay muted playsInline /><span>{displayName(callStageProfile)}</span></div>}<div className="pc-call-participants"><div className={`pc-call-card ${call.speaking.local ? 'speaking' : ''}`}><Avatar profile={profile} size={74} /><span className="pc-call-name">{displayName(profile)}</span>{(call.muted || call.serverMuted) && <div className={`pc-call-muted ${call.serverMuted ? 'moderated' : ''}`} title={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}{!callStage && (call.screenStream || call.cameraStream) && <video ref={(el) => { const stream = call.screenStream || call.cameraStream; if (el && el.srcObject !== stream) el.srcObject = stream }} autoPlay muted playsInline />}</div>
+            {call.joined && call.channelId === channel.id ? <>{callStage && <div className="pc-call-stage"><video ref={(el) => { if (el && el.srcObject !== callStage.stream) el.srcObject = callStage.stream }} autoPlay muted playsInline /><span>{displayName(callStageProfile)}</span></div>}<div className="pc-call-participants"><div className={`pc-call-card ${call.speaking.local ? 'speaking' : ''}`}><Avatar profile={profile} size={74} /><span className="pc-call-name">{displayName(profile)}</span>{call.deafened && <div className="pc-call-muted" title="Áudio desativado" aria-label="Áudio desativado"><HeadphoneOff size={15} /></div>}{!call.deafened && (call.muted || call.serverMuted) && <div className={`pc-call-muted ${call.serverMuted ? 'moderated' : ''}`} title={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}{!callStage && (call.screenStream || call.cameraStream) && <video ref={(el) => { const stream = call.screenStream || call.cameraStream; if (el && el.srcObject !== stream) el.srcObject = stream }} autoPlay muted playsInline />}</div>
             {callRemote.map((peer) => <div className={`pc-call-card ${call.speaking[peer.id] ? 'speaking' : ''}`} key={peer.id} onContextMenu={(event) => openCallModerationMenu(event, peer.id, channel.id)}>
               <Avatar profile={visibleMembers.find((item) => item.user_id === peer.id)?.profiles} size={74} />
               <span className="pc-call-name">{displayName(visibleMembers.find((item) => item.user_id === peer.id)?.profiles)}</span>
-              {(call.remoteMuted[peer.id] || call.remoteServerMuted[peer.id]) && <div className={`pc-call-muted ${call.remoteServerMuted[peer.id] ? 'moderated' : ''}`} title={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}
+              {peer.deafened && !call.remoteServerMuted[peer.id] && <div className="pc-call-muted" title="Áudio desativado" aria-label="Áudio desativado"><HeadphoneOff size={15} /></div>}{!peer.deafened && (call.remoteMuted[peer.id] || call.remoteServerMuted[peer.id]) && <div className={`pc-call-muted ${call.remoteServerMuted[peer.id] ? 'moderated' : ''}`} title={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}
               <audio ref={(el) => { if (!el) return; if (peer.stream && el.srcObject !== peer.stream) el.srcObject = peer.stream; const sink = readSettings().speakerId || ''; if (el.setSinkId && el.dataset.sinkId !== sink) { el.dataset.sinkId = sink; void el.setSinkId(sink).catch(() => {}) } }} autoPlay muted={call.deafened} data-settings-version={settingsVersion} />
               {!callStage && !!peer.stream?.getVideoTracks().length && <video ref={(el) => { if (el && el.srcObject !== peer.stream) el.srcObject = peer.stream }} autoPlay muted playsInline />}
             </div>)}</div></> : <div className="pc-voice-empty"><Volume2 size={30} /><h2>{call.connecting ? 'Conectando à chamada...' : 'Entre na chamada de voz'}</h2><p>{channel.name}</p><button className="primary-button" disabled={call.connecting} onClick={() => void call.join(channel.id)}>{call.connecting ? 'Aguarde...' : 'Entrar na chamada'}</button></div>}

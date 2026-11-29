@@ -27,7 +27,7 @@ export function useVoiceCall(supabase, user, onError) {
   const deafenedRef = useRef(false)
   const mutedRef = useRef(false)
   const serverMutedRef = useRef(false)
-  const state = useRef({ peers: new Map(), stream: null, inputStream: null, gainContext: null, gainNode: null, audioDestination: null, screenAudioSource: null, soundAudios: new Set(), screen: null, camera: null, signal: null, presence: null, moderation: null, heartbeat: null, qualityInterval: null, qualityPending: false, statusUpdate: Promise.resolve(), inboundSamples: new Map(), channelId: null, userId: null, accessToken: null, unloadCleanupSent: false, iceQueue: new Map(), generation: 0, joining: false, connected: false, audioContext: null, meters: new Map(), meterInterval: null })
+  const state = useRef({ peers: new Map(), stream: null, inputStream: null, gainContext: null, gainNode: null, audioDestination: null, screenAudioSource: null, soundAudios: new Set(), screen: null, camera: null, signal: null, presence: null, moderation: null, heartbeat: null, qualityInterval: null, qualityPending: false, statusUpdate: Promise.resolve(), inboundSamples: new Map(), peerJoinKeys: new Set(), channelId: null, userId: null, accessToken: null, unloadCleanupSent: false, iceQueue: new Map(), generation: 0, joining: false, connected: false, audioContext: null, meters: new Map(), meterInterval: null })
   const errorRef = useRef(onError)
   errorRef.current = onError
 
@@ -307,8 +307,12 @@ export function useVoiceCall(supabase, user, onError) {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'call_peers', filter: `channel_id=eq.${nextChannelId}` }, ({ eventType, new: row, old }) => {
           const id = row?.user_id || old?.user_id
           const peerJoined = isPeerJoinEvent(eventType, row, old)
-          if (id && id !== current.userId && current.connected && (peerJoined || eventType === 'DELETE')) playCallSound(peerJoined ? 'join' : 'leave')
-          if (peerJoined && id && id !== current.userId && current.userId < id && (!current.peers.has(id) || eventType === 'UPDATE')) {
+          // Um mesmo ingresso pode gerar mais de um evento; toca o som e offers apenas uma vez.
+          const joinKey = peerJoined && id && row?.joined_at ? `${id}:${row.joined_at}` : null
+          const freshJoin = !!joinKey && !current.peerJoinKeys.has(joinKey)
+          if (freshJoin) current.peerJoinKeys.add(joinKey)
+          if (id && id !== current.userId && current.connected && (freshJoin || eventType === 'DELETE')) playCallSound(freshJoin ? 'join' : 'leave')
+          if (freshJoin && id && id !== current.userId && current.userId < id && (!current.peers.has(id) || eventType === 'UPDATE')) {
             if (current.peers.has(id)) {
               stopMeter(id)
               current.inboundSamples.delete(id)
@@ -403,6 +407,7 @@ export function useVoiceCall(supabase, user, onError) {
     if (current.qualityInterval) clearInterval(current.qualityInterval)
     current.qualityInterval = null
     current.inboundSamples.clear()
+    current.peerJoinKeys.clear()
     setQuality('medium')
     for (const { pc } of current.peers.values()) pc.close()
     current.peers.clear()
