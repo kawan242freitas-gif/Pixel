@@ -231,7 +231,7 @@ export function useVoiceCall(supabase, user, onError) {
         publishRemote()
       }
     }
-    const peer = { pc, stream }
+    const peer = { pc, stream, videoSender: video.sender }
     current.peers.set(id, peer)
     return peer
   }
@@ -473,9 +473,9 @@ export function useVoiceCall(supabase, user, onError) {
     playCallSound(next ? 'deafen' : 'undeafen')
   }
   async function replaceVideoTrack(track) {
-    await Promise.all([...state.current.peers.values()].map(({ pc }) => {
-      const sender = pc.getTransceivers().find((item) => item.receiver.track.kind === 'video')?.sender
-      return sender?.replaceTrack(track || null)
+    await Promise.all([...state.current.peers.entries()].map(async ([id, { pc, videoSender }]) => {
+      await videoSender.replaceTrack(track || null)
+      if (pc.signalingState === 'stable') await offer(id)
     }))
   }
   async function toggleCamera() {
@@ -492,6 +492,8 @@ export function useVoiceCall(supabase, user, onError) {
       const camera = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
       if (!state.current.channelId) { camera.getTracks().forEach((track) => track.stop()); return }
       if (current.screen) {
+        current.screenAudioSource?.disconnect()
+        current.screenAudioSource = null
         current.screen.getTracks().forEach((track) => { track.onended = null; track.stop() })
         current.screen = null
         setScreenStream(null)
@@ -532,15 +534,25 @@ export function useVoiceCall(supabase, user, onError) {
         current.camera = null
         setCameraStream(null)
       }
+      const track = screen.getVideoTracks()[0]
+      if (track && 'contentHint' in track) track.contentHint = preferences.screenOptimize === 'detail' ? 'detail' : 'motion'
       current.screen = screen
+      track.onended = () => { if (current.screen === screen) void toggleScreen() }
+      await replaceVideoTrack(track)
       setScreenStream(screen)
       publishPeerStatus()
       playCallSound('screenStart')
-      const track = screen.getVideoTracks()[0]
-      if (track && 'contentHint' in track) track.contentHint = preferences.screenOptimize === 'detail' ? 'detail' : 'motion'
-      track.onended = () => { if (current.screen === screen) void toggleScreen() }
-      await replaceVideoTrack(track)
-    } catch (error) { if (error.name !== 'NotAllowedError') errorRef.current?.(error.message) }
+    } catch (error) {
+      if (current.screen) {
+        current.screenAudioSource?.disconnect()
+        current.screenAudioSource = null
+        current.screen.getTracks().forEach((track) => { track.onended = null; track.stop() })
+        current.screen = null
+        setScreenStream(null)
+        publishPeerStatus()
+      }
+      if (error.name !== 'NotAllowedError') errorRef.current?.(error.message)
+    }
   }
   useEffect(() => {
     const updateGain = (event) => { if (state.current.gainNode) state.current.gainNode.gain.value = Math.max(0, Math.min(2, Number(event.detail?.microphoneGain ?? 100) / 100)) }
