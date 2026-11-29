@@ -208,7 +208,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-intro-symbol { background: #252525; width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center; color: white; margin-bottom: 13px; }
 .pc-chat-intro h1 { margin: 0 0 4px; font: 800 24px var(--font-display); }
 .pc-chat-intro p { margin: 0; color: #999; }
-.pc-message { display: flex; gap: 13px; padding: 7px 22px; margin: 0; }
+.pc-message { position: relative; display: flex; gap: 13px; padding: 7px 22px; margin: 0; }
 .pc-message:hover { background: #151515; }
 .pc-message > div { flex: 1; min-width: 0; }
 .pc-message-author-avatar { align-self: flex-start; display: inline-grid; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
@@ -235,9 +235,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-poll-option-label { overflow-wrap: anywhere; }
 .pc-poll-option-count { flex: none; color: #bcbcbc; }
 .pc-poll > small { display: block; margin-top: 9px; color: #999; font-size: 11px; }
-.pc-message-delete { opacity: 0; border: 0; color: #999; background: #1d1d1d; padding: 4px; height: 25px; border-radius: 6px; }
-.pc-message:hover .pc-message-delete { opacity: 1; }
-.pc-message-delete:hover { color: #ff6666; }
+.pc-message-edited { color: #777; font-size: 10px; }
+.pc-message-actions { position: absolute; z-index: 3; top: -14px; right: 18px; display: flex; align-items: center; gap: 1px; padding: 3px; border: 1px solid #ffffff24; border-radius: 10px; background: #18181dcc; box-shadow: 0 8px 24px #0008, inset 0 1px #ffffff12; backdrop-filter: blur(16px) saturate(1.35); opacity: 0; pointer-events: none; transform: translateY(4px) scale(.98); transition: opacity .12s ease, transform .12s ease; }
+.pc-message:hover .pc-message-actions, .pc-message:focus-within .pc-message-actions { opacity: 1; pointer-events: auto; transform: none; }
+.pc-message-actions button { width: 28px; height: 28px; display: grid; place-items: center; flex: none; padding: 0; border: 0; border-radius: 7px; background: transparent; color: #c8c8cf; line-height: 1; }
+.pc-message-actions button:hover, .pc-message-actions button:focus-visible { background: #ffffff18; color: #fff; }
+.pc-message-actions .pc-message-quick-reaction { font-size: 15px; }
+.pc-message-actions .danger { color: #ff6b78; }
+.pc-message-actions .danger:hover { background: #ff40551c; color: #ff5264; }
+.pc-message-reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.pc-message-reactions button { min-width: 34px; height: 25px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 7px; border: 1px solid #ffffff18; border-radius: 8px; background: #ffffff0a; color: #aaa; font-size: 11px; }
+.pc-message-reactions button:hover, .pc-message-reactions button.active { border-color: #7191ff80; background: #5865f226; color: #dfe4ff; }
 .pc-composer { min-height: 54px; margin: 0 14px 6px; padding: 7px 9px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--panel-3); border: 1px solid var(--line); border-radius: 12px; box-shadow: none; }
 .pc-composer:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .pc-composer > button, .pc-attachment-anchor > button { align-self: center; border: 0; padding: 0; background: transparent; color: #b5b5b5; width: 30px; height: 32px; display: grid; place-items: center; flex: none; line-height: 0; }

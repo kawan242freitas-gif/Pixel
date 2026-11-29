@@ -114,6 +114,14 @@ create table public.messages (
 );
 create index messages_channel_time on public.messages(channel_id, created_at desc);
 
+create table public.message_reactions (
+  message_id uuid not null references public.messages(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  emoji text not null check (char_length(emoji) between 1 and 16),
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id, emoji)
+);
+
 create table public.server_invites (
   code text primary key default substr(replace(gen_random_uuid()::text, '-', ''), 1, 12),
   server_id uuid not null references public.servers(id) on delete cascade,
@@ -288,6 +296,7 @@ alter table public.server_members enable row level security;
 alter table public.categories enable row level security;
 alter table public.channels enable row level security;
 alter table public.messages enable row level security;
+alter table public.message_reactions enable row level security;
 alter table public.server_invites enable row level security;
 alter table public.call_peers enable row level security;
 alter table public.call_moderation enable row level security;
@@ -333,6 +342,14 @@ create policy "messages_delete" on public.messages for delete to authenticated u
   select 1 from public.channels c where c.id = channel_id and public.can_manage_server(c.server_id)
 ));
 
+create policy "message_reactions_read" on public.message_reactions for select to authenticated using (
+  exists (select 1 from public.messages m where m.id = message_id and public.can_read_channel(m.channel_id))
+);
+create policy "message_reactions_create" on public.message_reactions for insert to authenticated with check (
+  user_id = auth.uid() and exists (select 1 from public.messages m where m.id = message_id and public.can_read_channel(m.channel_id))
+);
+create policy "message_reactions_remove" on public.message_reactions for delete to authenticated using (user_id = auth.uid());
+
 create policy "invites_read_members" on public.server_invites for select to authenticated using (public.is_server_member(server_id));
 create policy "invites_create_members" on public.server_invites for insert to authenticated with check (created_by = auth.uid() and public.is_server_member(server_id));
 create policy "invites_delete_managers" on public.server_invites for delete to authenticated using (public.can_manage_server(server_id));
@@ -359,6 +376,7 @@ grant execute on function public.can_read_channel(uuid) to authenticated;
 grant select, insert, update, delete on public.profiles, public.user_devices, public.direct_messages, public.servers, public.server_members,
   public.categories, public.channels, public.messages, public.server_invites,
   public.call_peers, public.call_signals to authenticated;
+grant select, insert, delete on public.message_reactions to authenticated;
 grant select, insert, delete on public.friendships to authenticated;
 grant select, insert, delete on public.user_blocks to authenticated;
 revoke all on public.call_moderation from public, anon, authenticated;
@@ -366,6 +384,7 @@ grant select on public.call_moderation to authenticated;
 grant usage on sequence public.call_signals_id_seq to authenticated;
 
 alter publication supabase_realtime add table public.messages;
+alter publication supabase_realtime add table public.message_reactions;
 alter publication supabase_realtime add table public.profiles;
 alter publication supabase_realtime add table public.direct_messages;
 alter publication supabase_realtime add table public.call_peers;

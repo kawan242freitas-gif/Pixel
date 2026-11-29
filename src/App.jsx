@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import {
   AtSign, Bell, BellOff, CalendarDays, Camera, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
   Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, MoreHorizontal, ArrowLeftRight,
-  MessagesSquare, MonitorUp, Play, Plus, Search, Send, Settings, Smile, Sparkles, Square, Trash2, Users, Volume2,
+  MessagesSquare, MonitorUp, Pencil, Play, Plus, Reply, Search, Send, Settings, Smile, Sparkles, Square, Trash2, Users, Volume2,
   Video, X, Popcorn,
 } from 'lucide-react'
 import { accountAuth, hasSupabase, supabase } from './supabase'
@@ -19,6 +19,7 @@ import { useGamerVoiceCommand } from './voiceCommands.js'
 import { useAvatarImage } from './avatarImage.js'
 import CinemaChannel from './CinemaChannel.jsx'
 import { selectCallStage, sortCallParticipants } from './callStage.js'
+import { groupMessageReactions, quickReactionEmojis } from './messageReactions.js'
 
 const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
@@ -210,6 +211,7 @@ export default function App() {
   const [channelId, setChannelId] = useState(hasSupabase ? routeChannel?.[2] || null : 'general')
   const [messages, setMessages] = useState(hasSupabase ? [] : demoMessages)
   const [draft, setDraft] = useState('')
+  const composerInputRef = useRef(null)
   const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false)
   const [selectedAttachment, setSelectedAttachment] = useState(null)
   const [sendingMessage, setSendingMessage] = useState(false)
@@ -715,18 +717,21 @@ export default function App() {
       .eq('channel_id', id).order('created_at', { ascending: false }).limit(50)
     if (error) return notify(error.message)
     const rows = (data || []).reverse()
+    const messageIds = rows.map((item) => item.id)
     const pollIds = rows.filter((item) => item.kind === 'poll').map((item) => item.id)
-    const [optionsResult, votesResult] = pollIds.length ? await Promise.all([
-      supabase.from('message_poll_options').select('id,message_id,label,position').in('message_id', pollIds).order('position'),
-      supabase.from('message_poll_votes').select('message_id,user_id,option_id').in('message_id', pollIds),
-    ]) : [{ data: [] }, { data: [] }]
-    if (optionsResult.error || votesResult.error) return notify(optionsResult.error?.message || votesResult.error?.message)
+    const [optionsResult, votesResult, reactionsResult] = await Promise.all([
+      pollIds.length ? supabase.from('message_poll_options').select('id,message_id,label,position').in('message_id', pollIds).order('position') : Promise.resolve({ data: [] }),
+      pollIds.length ? supabase.from('message_poll_votes').select('message_id,user_id,option_id').in('message_id', pollIds) : Promise.resolve({ data: [] }),
+      messageIds.length ? supabase.from('message_reactions').select('message_id,user_id,emoji').in('message_id', messageIds) : Promise.resolve({ data: [] }),
+    ])
+    if (optionsResult.error || votesResult.error || reactionsResult.error) return notify(optionsResult.error?.message || votesResult.error?.message || reactionsResult.error?.message)
     const enriched = await Promise.all(rows.map(async (item) => {
       const pollOptions = (optionsResult.data || []).filter((option) => option.message_id === item.id)
       const pollVotes = (votesResult.data || []).filter((vote) => vote.message_id === item.id)
-      if (!item.attachment_path) return { ...item, pollOptions, pollVotes }
+      const reactions = (reactionsResult.data || []).filter((reaction) => reaction.message_id === item.id)
+      if (!item.attachment_path) return { ...item, pollOptions, pollVotes, reactions }
       const { data: signed, error: signError } = await supabase.storage.from('chat-attachments').createSignedUrl(item.attachment_path, 1800)
-      return { ...item, pollOptions, pollVotes, attachmentUrl: signError ? null : signed.signedUrl }
+      return { ...item, pollOptions, pollVotes, reactions, attachmentUrl: signError ? null : signed.signedUrl }
     }))
     if (version === messageLoadVersionRef.current) setMessages(enriched)
   }, [notify])
@@ -747,6 +752,7 @@ export default function App() {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'message_poll_options' }, () => loadMessages(channelId))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'message_poll_votes' }, () => loadMessages(channelId))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions' }, () => loadMessages(channelId))
       .subscribe()
     const refreshLinks = window.setInterval(() => loadMessages(channelId), 20 * 60 * 1000)
     return () => { window.clearInterval(refreshLinks); void supabase.removeChannel(subscription) }
@@ -790,6 +796,7 @@ export default function App() {
   const filteredMessages = useMemo(() => search.trim()
     ? messages.filter((item) => item.content.toLowerCase().includes(search.toLowerCase()))
     : messages, [messages, search])
+  const quickReactions = useMemo(() => quickReactionEmojis(messages), [messages])
   const voiceParticipants = useMemo(() => {
     const grouped = {}
     for (const peer of voicePeers) {
@@ -841,6 +848,39 @@ export default function App() {
       notify(error.message || 'Não foi possível enviar a mensagem.')
     }
     finally { setSendingMessage(false) }
+  }
+  async function toggleMessageReaction(item, emoji) {
+    if (!user || !requireBackend()) return
+    const active = item.reactions?.some((reaction) => reaction.user_id === user.id && reaction.emoji === emoji)
+    const query = supabase.from('message_reactions')
+    const { error } = active
+      ? await query.delete().eq('message_id', item.id).eq('user_id', user.id).eq('emoji', emoji)
+      : await query.insert({ message_id: item.id, user_id: user.id, emoji })
+    if (error) notify(error.message)
+    else await loadMessages(channelId)
+  }
+  async function editMessage(item) {
+    if (!requireBackend()) return
+    const content = window.prompt('Editar mensagem', item.content)?.trim()
+    if (!content || content === item.content || content.length > 4000) return
+    const { error } = await supabase.from('messages').update({ content }).eq('id', item.id).eq('author_id', user.id)
+    if (error) notify(error.message)
+    else await loadMessages(channelId)
+  }
+  function replyToMessage(item) {
+    const excerpt = item.content.replace(/\s+/g, ' ').slice(0, 100)
+    const mention = item.profiles?.username || displayName(item.profiles)
+    setDraft((value) => `${value}${value ? '\n' : ''}> ${excerpt}\n@${mention} `)
+    requestAnimationFrame(() => composerInputRef.current?.focus())
+  }
+  async function deleteMessage(item) {
+    if (!requireBackend()) return
+    const { error } = await supabase.from('messages').delete().eq('id', item.id)
+    if (error) notify(error.message)
+    else {
+      if (item.attachment_path) await supabase.storage.from('chat-attachments').remove([item.attachment_path])
+      await loadMessages(channelId)
+    }
   }
   async function createPoll(event) {
     event.preventDefault()
@@ -1212,13 +1252,14 @@ export default function App() {
               const votes = item.pollVotes || []
               const ownVote = votes.find((vote) => vote.user_id === user?.id)?.option_id
               const defaultContent = item.attachment_kind === 'photo' ? 'Foto' : item.attachment_name
+              const reactionGroups = groupMessageReactions(item.reactions)
               return <article key={item.id} className="msg pc-message"><button type="button" className="pc-message-author-avatar" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}><Avatar profile={item.profiles} size={38} showPresence={false} /></button><div><div className="pc-message-meta"><button type="button" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}>{displayName(item.profiles)}</button><time>{formatTime(item.created_at)}</time></div>
                 {item.kind === 'poll' ? <div className="pc-poll"><strong>{item.content}</strong><div className="pc-poll-options">{(item.pollOptions || []).map((option) => { const count = votes.filter((vote) => vote.option_id === option.id).length; const percent = votes.length ? Math.round(count / votes.length * 100) : 0; return <button key={option.id} type="button" className={ownVote === option.id ? 'selected' : ''} aria-pressed={ownVote === option.id} disabled={votingPollId === item.id} onClick={() => votePoll(item.id, option.id, ownVote)}><span className="pc-poll-option-fill" style={{ width: `${percent}%` }} /><span className="pc-poll-option-label">{option.label}</span><span className="pc-poll-option-count">{percent}%</span></button> })}</div><small>{votes.length} {votes.length === 1 ? 'voto' : 'votos'} · Escolha uma opção para votar</small></div> : <>
                   {item.attachment_kind === 'photo' && item.attachmentUrl && <a className="pc-message-photo" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><img src={item.attachmentUrl} alt={item.attachment_name || 'Foto enviada'} loading="lazy" /></a>}
                   {item.attachment_kind === 'document' && item.attachmentUrl && <a className="pc-message-document" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><FileText size={23} /><span>{item.attachment_name}</span><small>{item.attachment_size ? `${Math.max(1, Math.round(item.attachment_size / 1024))} KB` : ''}</small></a>}
                   {item.attachment_path && !item.attachmentUrl && <p>Não foi possível abrir este arquivo.</p>}
-                  {(!item.attachment_path || item.content !== defaultContent) && <p>{item.content}</p>}
-                </>}</div>{item.author_id === user?.id && <button className="pc-message-delete" title="Excluir mensagem" onClick={async () => { if (!requireBackend()) return; const { error } = await supabase.from('messages').delete().eq('id', item.id); if (error) notify(error.message); else { if (item.attachment_path) await supabase.storage.from('chat-attachments').remove([item.attachment_path]); loadMessages(channelId) } }}><Trash2 size={15} /></button>}</article>
+                  {(!item.attachment_path || item.content !== defaultContent) && <p>{item.content}{item.edited_at && <small className="pc-message-edited"> (editada)</small>}</p>}
+                </>}{reactionGroups.length > 0 && <div className="pc-message-reactions">{reactionGroups.map((reaction) => <button type="button" key={reaction.emoji} className={reaction.users.includes(user?.id) ? 'active' : ''} aria-pressed={reaction.users.includes(user?.id)} onClick={() => toggleMessageReaction(item, reaction.emoji)}><span>{reaction.emoji}</span>{reaction.users.length}</button>)}</div>}</div>{item.author_id === user?.id && <div className="pc-message-actions" role="toolbar" aria-label="Ações da mensagem">{quickReactions.map((emoji) => <button type="button" className="pc-message-quick-reaction" key={emoji} title={`Reagir com ${emoji}`} aria-label={`Reagir com ${emoji}`} onClick={() => toggleMessageReaction(item, emoji)}>{emoji}</button>)}<button type="button" title="Editar mensagem" aria-label="Editar mensagem" onClick={() => editMessage(item)}><Pencil size={15} /></button><button type="button" title="Responder" aria-label="Responder" onClick={() => replyToMessage(item)}><Reply size={16} /></button><button type="button" className="danger" title="Excluir mensagem" aria-label="Excluir mensagem" onClick={() => deleteMessage(item)}><Trash2 size={15} /></button></div>}</article>
             })}<div ref={messageEndRef} /></div>
             <form className="pc-composer" onSubmit={submitMessage} onClick={(event) => event.stopPropagation()}>
               {selectedAttachment && <div className="pc-attachment-chip"><span>{selectedAttachment.kind === 'photo' ? <ImageIcon size={16} /> : <FileText size={16} />}{selectedAttachment.file.name}</span><button type="button" aria-label="Remover anexo" onClick={() => setSelectedAttachment(null)}><X size={15} /></button></div>}
@@ -1227,7 +1268,7 @@ export default function App() {
                 <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(event) => chooseAttachment(event, 'photo')} />
                 <input ref={documentInputRef} type="file" accept=".pdf,.doc,.docx,.txt,.odt,.rtf" hidden onChange={(event) => chooseAttachment(event, 'document')} />
               </div>
-              <textarea value={draft} maxLength={4000} spellCheck={readSettings().spellcheck} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitMessage() } }} placeholder={`Conversar em # ${channel?.name || 'canal'}`} rows={1} /><button type="button" title="Emojis" onClick={() => setDraft((value) => `${value} 😊`)}><Smile size={19} /></button><button type="submit" title="Enviar" disabled={sendingMessage || (!draft.trim() && !selectedAttachment)}><Send size={18} /></button>
+              <textarea ref={composerInputRef} value={draft} maxLength={4000} spellCheck={readSettings().spellcheck} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitMessage() } }} placeholder={`Conversar em # ${channel?.name || 'canal'}`} rows={1} /><button type="button" title="Emojis" onClick={() => setDraft((value) => `${value} 😊`)}><Smile size={19} /></button><button type="submit" title="Enviar" disabled={sendingMessage || (!draft.trim() && !selectedAttachment)}><Send size={18} /></button>
             </form>
           </div>}
       </main>
