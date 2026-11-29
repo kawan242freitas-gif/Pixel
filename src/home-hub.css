@@ -234,7 +234,7 @@
   .pc-hub-glass-tabs { justify-self: center; }
   .pc-hub-layout { height: calc(100% - 62px); display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr; padding: 10px; }
   .pc-hub.direct-open .pc-hub-layout { height: 100%; }
-  .pc-hub-feed, .pc-hub-direct-area, .pc-gamer-mode { grid-column: 1; grid-row: 1; margin: 0; }
+  .pc-hub-feed, .pc-hub-direct-area, .pc-hub-friends, .pc-gamer-mode { grid-column: 1; grid-row: 1; margin: 0; }
   .pc-hub-layout:not(.chat-open) .pc-hub-chats { display: none; }
   .pc-hub-layout.chat-open .pc-hub-chats { display: none; }
   .pc-hub-composer footer button { font-size: 0; width: 34px; justify-content: center; }

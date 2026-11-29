@@ -306,6 +306,8 @@ export default function App() {
   const [blockedIds, setBlockedIds] = useState(() => new Set())
   const [sentRequests, setSentRequests] = useState(() => new Set())
   const [incomingRequests, setIncomingRequests] = useState(() => new Set())
+  const [pendingRequests, setPendingRequests] = useState([])
+  const [pendingProfiles, setPendingProfiles] = useState({})
   useEffect(() => {
     if (!profileOpen && !statusMenuOpen && !accountMenuOpen && !serverMenu && !context && !callModerationMenu && !attachmentMenuOpen && !soundboardOpen && !memberPreview && !accountOptionsId) return undefined
     const dismissMenus = (event) => {
@@ -355,7 +357,7 @@ export default function App() {
   const visibleMembers = useMemo(() => members.map((member) => ({ ...member, profiles: profileWithPresence(member.profiles, onlineUserIds, user?.id) })), [members, onlineUserIds, user?.id])
   useEffect(() => {
     if (!user?.id || !hasSupabase) {
-      setFriendIds(new Set()); setBlockedIds(new Set()); setSentRequests(new Set()); setIncomingRequests(new Set())
+      setFriendIds(new Set()); setBlockedIds(new Set()); setSentRequests(new Set()); setIncomingRequests(new Set()); setPendingRequests([])
       return undefined
     }
     let active = true
@@ -363,14 +365,16 @@ export default function App() {
       const [friends, blocks, requests] = await Promise.all([
         supabase.from('friendships').select('user_a,user_b').or(`user_a.eq.${user.id},user_b.eq.${user.id}`),
         supabase.from('user_blocks').select('blocked_id').eq('blocker_id', user.id),
-        supabase.from('friend_requests').select('requester_id,addressee_id').eq('status', 'pending'),
+        supabase.from('friend_requests').select('id,requester_id,addressee_id,message').eq('status', 'pending'),
       ])
       if (!active) return
       if (!friends.error) setFriendIds(new Set((friends.data || []).map(friendship => friendship.user_a === user.id ? friendship.user_b : friendship.user_a)))
       if (!blocks.error) setBlockedIds(new Set((blocks.data || []).map(block => block.blocked_id)))
       if (!requests.error) {
-        setSentRequests(new Set((requests.data || []).filter((item) => item.requester_id === user.id).map((item) => item.addressee_id)))
-        setIncomingRequests(new Set((requests.data || []).filter((item) => item.addressee_id === user.id).map((item) => item.requester_id)))
+        const rows = requests.data || []
+        setSentRequests(new Set(rows.filter((item) => item.requester_id === user.id).map((item) => item.addressee_id)))
+        setIncomingRequests(new Set(rows.filter((item) => item.addressee_id === user.id).map((item) => item.requester_id)))
+        setPendingRequests(rows.filter((item) => item.addressee_id === user.id))
       }
     }
     void load()
@@ -380,6 +384,17 @@ export default function App() {
       .subscribe()
     return () => { active = false; void supabase.removeChannel(channel) }
   }, [user?.id])
+
+  useEffect(() => {
+    if (!hasSupabase || !pendingRequests.length) { setPendingProfiles({}); return undefined }
+    let active = true
+    const ids = [...new Set(pendingRequests.map((item) => item.requester_id))]
+    void supabase.from('profiles').select('id,username,display_name,avatar_url,status,custom_status,custom_status_emoji').in('id', ids).then(({ data, error }) => {
+      if (!active || error) return
+      setPendingProfiles(Object.fromEntries((data || []).map((item) => [item.id, item])))
+    })
+    return () => { active = false }
+  }, [pendingRequests])
 
   async function toggleFriendship(targetId) {
     if (!targetId || targetId === user?.id) return
@@ -398,11 +413,11 @@ export default function App() {
     notify(removing ? 'Amizade encerrada' : 'Agora vocês são amigos')
   }
 
-  async function sendFriendRequest(targetId) {
+  async function sendFriendRequest(targetId, message = '') {
     if (!targetId || targetId === user?.id) return
     setSentRequests((current) => new Set(current).add(targetId))
     if (!hasSupabase) { notify('Pedido de amizade enviado'); return }
-    const { error } = await supabase.from('friend_requests').insert({ requester_id: user.id, addressee_id: targetId })
+    const { error } = await supabase.from('friend_requests').insert({ requester_id: user.id, addressee_id: targetId, message: message.trim().slice(0, 120) || null })
     if (error) {
       setSentRequests((current) => { const next = new Set(current); next.delete(targetId); return next })
       notify('Não foi possível enviar o pedido.')
@@ -1247,7 +1262,7 @@ export default function App() {
         <button className="pc-rail-action" aria-label="Explorar" title="Explorar" onClick={() => notify('Explorar servidores estará disponível após a publicação.')}><Sparkles size={20} /></button>
       </nav>
 
-      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => setProfileOpen((open) => !open)} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} /></Suspense>}
+      {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} friendIds={friendIds} pendingRequests={pendingRequests.map((request) => ({ ...request, profile: pendingProfiles[request.requester_id] }))} onSendFriendRequest={sendFriendRequest} onRespondFriendRequest={respondFriendRequest} onCancelFriendRequest={cancelFriendRequest} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => setProfileOpen((open) => !open)} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} /></Suspense>}
 
       {mobileNav && <div className="pc-mobile-scrim" onClick={() => setMobileNav(false)} />}
       <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''}`} onClick={(event) => event.stopPropagation()}>

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import {
-  Bell, Bookmark, CalendarDays, ChevronLeft, ChevronRight, Compass, FileText, Film, Gamepad2, Heart, Home, Image as ImageIcon,
+  Bell, Bookmark, CalendarDays, Check, ChevronLeft, ChevronRight, Compass, FileText, Film, Gamepad2, Heart, Home, Image as ImageIcon,
   ListChecks, MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Phone, Search, Send, Share2, Smile,
   Users, Video, X,
 } from 'lucide-react'
@@ -9,7 +9,9 @@ import UserDock from './UserDock.jsx'
 import GamerMode from './GamerMode.jsx'
 import { adjacentStory, readStoryInteractions, saveStoryInteractions, storyId } from './storyInteractions.js'
 import { useAvatarImage } from './avatarImage.js'
+import GlassInput from './GlassInput.jsx'
 import './home-hub.css'
+import './friends.css'
 
 const sectionLabels = { feed: 'Feed', discover: 'Descobrir', friends: 'Amigos', gamer: 'Modo gamer', saved: 'Salvos', events: 'Eventos' }
 const storageKey = (id) => `polcord.home.posts.${id || 'local'}`
@@ -32,7 +34,7 @@ function readPosts(profile, people) {
   catch { return seedPosts(profile, people) }
 }
 
-export default function HomeHub({ profile, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
+export default function HomeHub({ profile, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
   const people = useMemo(() => {
     const seen = new Set(), rows = [profile, ...(members || []).map((item) => item.profiles)].filter(Boolean)
     return rows.filter((person) => { const key = person.id || person.username || nameOf(person); if (seen.has(key)) return false; seen.add(key); return true })
@@ -51,6 +53,13 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const [storyPerson, setStoryPerson] = useState(null)
   const [storyComment, setStoryComment] = useState('')
   const [storyInteractions, setStoryInteractions] = useState(() => readStoryInteractions(profile?.id))
+  const [friendQuery, setFriendQuery] = useState('')
+  const [friendFilter, setFriendFilter] = useState('available')
+  const [addFriendOpen, setAddFriendOpen] = useState(false)
+  const [addQuery, setAddQuery] = useState('')
+  const [addMessage, setAddMessage] = useState('')
+  const [addResults, setAddResults] = useState([])
+  const [pendingOpen, setPendingOpen] = useState(false)
   const fileInput = useRef(null)
   const fileKind = useRef('image')
   const directEnd = useRef(null)
@@ -92,6 +101,29 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     if (section === 'saved' && !post.saved) return false
     return true
   })
+  const friendPeople = people.filter((person) => person.id !== profile?.id && friendIds.has(person.id))
+  const matchesFriend = (person) => nameOf(person).toLocaleLowerCase('pt-BR').includes(friendQuery.toLocaleLowerCase('pt-BR'))
+  const onlineFriends = friendPeople.filter((person) => person.status !== 'offline' && person.status !== 'invisible' && matchesFriend(person))
+  const offlineFriends = friendPeople.filter((person) => (person.status === 'offline' || person.status === 'invisible') && matchesFriend(person))
+
+  useEffect(() => {
+    if (!hasSupabase || !addFriendOpen || addQuery.trim().length < 2) { setAddResults([]); return undefined }
+    let active = true
+    const timer = setTimeout(() => {
+      const term = `%${addQuery.trim()}%`
+      void supabase.from('profiles').select('id,username,display_name,avatar_url,status,custom_status').or(`username.ilike.${term},display_name.ilike.${term}`).neq('id', profile?.id).limit(12).then(({ data, error }) => {
+        if (!active || error) return
+        setAddResults(data || [])
+      })
+    }, 250)
+    return () => { active = false; clearTimeout(timer) }
+  }, [addQuery, addFriendOpen, profile?.id])
+
+  function sendAddFriend(person) {
+    if (!person) return onNotice('Digite um nome de usuário para buscar.')
+    void onSendFriendRequest?.(person.id, addMessage)
+    setAddFriendOpen(false); setAddQuery(''); setAddMessage(''); setAddResults([])
+  }
 
   function addPost() {
     const text = draft.trim()
@@ -235,6 +267,67 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     setSendingDirect(false)
   }
 
+  function FriendsView() {
+    const friendsRows = (list) => list.map((person) => <div className="pc-friend-row" key={person.id || person.username}>
+      <button type="button" className="pc-friend-identity" onClick={() => setSelectedPerson(person)}>
+        <Avatar person={person} size={40} showPresence />
+        <span><b>{nameOf(person)}</b><small>{person.custom_status || (person.status === 'idle' ? 'Ausente' : person.status === 'dnd' ? 'Não perturbe' : person.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span>
+      </button>
+      <div className="pc-friend-actions">
+        <button type="button" title="Mensagem direta" aria-label={`Conversar com ${nameOf(person)}`} onClick={() => setSelectedPerson(person)}><MessageCircle size={18} /></button>
+        <button type="button" title="Mais opções" aria-label={`Opções de ${nameOf(person)}`} onClick={() => renderMemberProfileCard?.(members.find((item) => item.user_id === person.id) || { user_id: person.id, role: 'member', profiles: person }, { onConversation: () => setSelectedPerson(person) })}><MoreHorizontal size={18} /></button>
+      </div>
+    </div>)
+
+    if (pendingOpen) return <main className="pc-hub-friends">
+      <div className="pc-friends-head"><button type="button" className="pc-friends-back" onClick={() => setPendingOpen(false)}><ChevronLeft size={16} /> Amigos</button></div>
+      <div className="pc-pending-list"><h3>Recebidos — {pendingRequests.length}</h3>
+        {pendingRequests.map((request) => <div className="pc-pending-row" key={request.id}>
+          <Avatar person={request.profile || {}} size={38} />
+          <span className="pc-pending-copy"><b>{nameOf(request.profile || {})}</b>{request.message && <small>“{request.message}”</small>}</span>
+          <button type="button" className="ok" title="Aceitar pedido" aria-label="Aceitar pedido" onClick={() => void onRespondFriendRequest?.(request.requester_id, true)}><Check size={18} /></button>
+          <button type="button" title="Recusar pedido" aria-label="Recusar pedido" onClick={() => void onRespondFriendRequest?.(request.requester_id, false)}><X size={18} /></button>
+        </div>)}
+        {!pendingRequests.length && <p className="pc-hub-empty">Nenhum pedido pendente.</p>}
+      </div>
+    </main>
+
+    if (addFriendOpen) return <main className="pc-hub-friends">
+      <div className="pc-friends-head"><button type="button" className="pc-friends-back" onClick={() => setAddFriendOpen(false)}><ChevronLeft size={16} /> Amigos</button></div>
+      <div className="pc-add-friend">
+        <h2>Adicionar amigo</h2>
+        <p>Você pode adicionar amigos com o nome de usuário deles.</p>
+        <div className="pc-add-friend-form">
+          <GlassInput icon={<Search size={16} />} placeholder="Insira um nome de usuário" value={addQuery} onChange={(event) => setAddQuery(event.target.value)} />
+          <button type="button" className="pc-add-friend-send" disabled={!addResults.length} onClick={() => sendAddFriend(addResults[0])}>Enviar pedido de amizade</button>
+          <textarea value={addMessage} maxLength={120} placeholder="Personalize sua solicitação (opcional)" onChange={(event) => setAddMessage(event.target.value)} />
+          <small className="pc-add-friend-count">{addMessage.length}/120</small>
+        </div>
+        <p className="pc-add-friend-note">O que você escrever aqui também aparecerá nas suas mensagens diretas se vocês se tornarem amigos.</p>
+        <div className="pc-add-results">{addResults.map((person) => <div className="pc-add-result" key={person.id}>
+          <Avatar person={person} size={36} />
+          <span><b>{nameOf(person)}</b><small>@{person.username || 'usuario'}</small></span>
+          <button type="button" onClick={() => sendAddFriend(person)}>Adicionar</button>
+        </div>)}</div>
+      </div>
+    </main>
+
+    return <main className="pc-hub-friends">
+      <div className="pc-friends-head">
+        <span className="pc-friends-crumb"><Users size={14} /> Amigos</span>
+        <div className="pc-friends-tabs"><button type="button" className={friendFilter === 'available' ? 'active' : ''} onClick={() => setFriendFilter('available')}>Disponível</button><button type="button" className={friendFilter === 'all' ? 'active' : ''} onClick={() => setFriendFilter('all')}>Todos</button></div>
+        {pendingRequests.length > 0 && <button type="button" className="pc-friends-pending" onClick={() => setPendingOpen(true)}>Pendentes <span>{pendingRequests.length}</span></button>}
+        <button type="button" className="pc-friends-add" onClick={() => setAddFriendOpen(true)}>Adicionar amigo</button>
+      </div>
+      <GlassInput icon={<Search size={16} />} placeholder="Buscar" value={friendQuery} onChange={(event) => setFriendQuery(event.target.value)} className="pc-friends-search" />
+      <div className="pc-friends-scroll">
+        <h4>Online — {onlineFriends.length}</h4>{friendsRows(onlineFriends)}
+        {friendFilter === 'all' && <><h4>Offline — {offlineFriends.length}</h4>{friendsRows(offlineFriends)}</>}
+        {!onlineFriends.length && (!friendFilter || friendFilter !== 'all') && <p className="pc-hub-empty">Nenhum amigo encontrado.</p>}
+      </div>
+    </main>
+  }
+
   return <section className={`pc-hub ${chatsCollapsed ? 'chats-collapsed' : ''} ${selectedPerson ? 'direct-open' : ''}`} aria-label="Home do POLCORD">
     <header className="pc-hub-topbar" aria-hidden={!!selectedPerson} inert={selectedPerson ? '' : undefined}>
       <strong>POLCORD</strong>
@@ -277,14 +370,13 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
           <span ref={directEnd} />
         </div>
         <form className="pc-hub-direct-composer" onSubmit={sendDirect}><button type="button" onClick={() => setDirectDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button><input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button disabled={!directDraft.trim() || sendingDirect} aria-label="Enviar mensagem"><Send /></button></form>
-      </main>{renderMemberProfileCard?.(selectedMember, { embedded: true, onClose: () => setSelectedPerson(null), onConversation: () => document.querySelector('.pc-hub-direct-composer input')?.focus() })}</div> : section === 'gamer' ? <GamerMode onNotice={onNotice} /> : <main className="pc-hub-feed">
+      </main>{renderMemberProfileCard?.(selectedMember, { embedded: true, onClose: () => setSelectedPerson(null), onConversation: () => document.querySelector('.pc-hub-direct-composer input')?.focus() })}</div> : section === 'friends' ? <FriendsView /> : section === 'gamer' ? <GamerMode onNotice={onNotice} /> : <main className="pc-hub-feed">
         <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => onNotice('Criador de histórias será aberto em breve.')}><span className="pc-hub-story-ring own"><Avatar person={profile} size={44} /><i>+</i></span><small>Sua história</small></button>{storyPeople.slice(0, 7).map((person) => <button key={storyId(person)} onClick={() => openStory(person)} aria-label={`Ver história de ${nameOf(person)}`}><span className="pc-hub-story-ring"><Avatar person={person} size={44} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
 
         <section className="pc-hub-composer"><div><Avatar person={profile} size={40} /><textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Compartilhe alguma coisa..." rows={1} /><button onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button></div>{attachment && <div className="pc-hub-attachment"><Paperclip size={15} />{attachment.question || attachment.name}<button onClick={() => setAttachment(null)} aria-label="Remover anexo">×</button></div>}<footer><input ref={fileInput} type="file" hidden onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = '' }} /><button onClick={() => openPicker('image')}><ImageIcon />Imagem</button><button onClick={() => openPicker('video')}><Video />Vídeo</button><button onClick={addPoll}><ListChecks />Enquete</button><button onClick={() => openPicker('file')}><Paperclip />Anexo</button><span /><button className="pc-hub-audience" onClick={() => setAudience((value) => value === 'Público' ? 'Amigos' : 'Público')}>{audience}</button><button className="pc-hub-publish" disabled={!draft.trim() && !attachment} onClick={addPost}>Publicar</button></footer></section>
 
         <div className="pc-hub-feed-head"><span>{sectionLabels[section]}</span><small>{visiblePosts.length} publicações</small></div>
-        {section === 'friends' ? <section className="pc-hub-people-grid">{people.filter((person) => person.id !== profile?.id).map((person) => <button key={person.id || person.username} onClick={() => setSelectedPerson(person)}><Avatar person={person} size={54} /><span><b>{nameOf(person)}</b><small>@{person.username || 'usuario'}</small></span></button>)}</section>
-          : section === 'events' ? <section className="pc-hub-events"><article><CalendarDays /><div><b>Encontro da comunidade</b><span>Hoje · 20:00</span></div><button onClick={() => onNotice('Presença confirmada')}>Participar</button></article><article><Film /><div><b>Noite de vídeos</b><span>Sábado · 21:30</span></div><button onClick={() => onNotice('Lembrete ativado')}>Lembrar</button></article></section>
+        {section === 'events' ? <section className="pc-hub-events"><article><CalendarDays /><div><b>Encontro da comunidade</b><span>Hoje · 20:00</span></div><button onClick={() => onNotice('Presença confirmada')}>Participar</button></article><article><Film /><div><b>Noite de vídeos</b><span>Sábado · 21:30</span></div><button onClick={() => onNotice('Lembrete ativado')}>Lembrar</button></article></section>
           : visiblePosts.length ? visiblePosts.map((post) => <Post key={post.id} post={post} onLike={() => updatePost(post.id, (item) => ({ liked: !item.liked, likes: item.likes + (item.liked ? -1 : 1) }))} onSave={() => updatePost(post.id, (item) => ({ saved: !item.saved }))} onShare={() => share(post)} onComment={(value) => addComment(post.id, value)} onVote={(optionIndex) => updatePost(post.id, (item) => ({ attachment: { ...item.attachment, options: item.attachment.options.map((option, index) => index === optionIndex ? { ...option, votes: option.votes + 1 } : option) } }))} />) : <div className="pc-hub-empty"><Bookmark /><h3>Nada por aqui ainda</h3><p>Publique algo ou escolha outra seção.</p></div>}
       </main>}
     </div>
