@@ -296,6 +296,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-member-preview-actions button { min-width: 0; height: 35px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px; border: 0; border-radius: 7px; background: #202020; color: #ddd; font-size: 10px; font-weight: 700; }
 .pc-member-preview-actions button:hover { background: #2d2d2d; color: #fff; }
 .pc-member-preview-actions button:active { background: #353535; }
+.pc-member-preview-actions.is-empty { display: none; }
 .pc-member-preview-actions.has-request { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pc-member-preview-actions .is-pending { color: #a9a9b2; }
 .pc-member-preview-actions .is-pending svg { width: 16px; height: 16px; flex: none; }
