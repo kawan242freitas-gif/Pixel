@@ -147,7 +147,7 @@
 .pc-hub-direct-empty { min-height: 100%; display: grid; place-content: center; justify-items: center; color: #85858e; text-align: center; }
 .pc-hub-direct-empty h2 { margin: 12px 0 2px; color: #eee; }
 .pc-hub-direct-empty p { margin: 0; }
-.pc-hub-direct-row { width: 100%; display: flex; align-items: flex-end; gap: 8px; margin-top: 12px; }
+.pc-hub-direct-row { width: 100%; display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; }
 .pc-hub-direct-row.grouped { margin-top: 4px; }
 .pc-hub-direct-row.grouped > .pc-hub-avatar { visibility: hidden; }
 .pc-hub-direct-content { max-width: min(80%, 36rem); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
