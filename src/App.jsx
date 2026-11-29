@@ -1116,6 +1116,9 @@ export default function App() {
   if (hasSupabase && (!session || addingAccount)) return <><AuthScreen onNotice={notify} onAuthenticated={addAccountSession} onCancel={session && addingAccount ? () => setAddingAccount(false) : null} switchingAccount={addingAccount} />{notice && <div className="toast">{notice}</div>}</>
   const currentRecado = activeRecado(profile, recadoNow)
   const accountList = [...knownAccounts].sort((a, b) => Number(b.id === user?.id) - Number(a.id === user?.id))
+  const callParticipantCount = call.joined && call.channelId === channel?.id ? call.remote.length + 1 : 0
+  const callGridColumns = Math.max(1, Math.ceil(Math.sqrt(callParticipantCount)))
+  const callGridRows = Math.max(1, Math.ceil(callParticipantCount / callGridColumns))
 
   return <div className="pc-shell" onClick={() => { if (context) setContext(null); if (callModerationMenu) setCallModerationMenu(null); if (serverMenu) setServerMenu(false); if (attachmentMenuOpen) setAttachmentMenuOpen(false); if (memberPreview) setMemberPreview(null); if (profileOpen) { setProfileOpen(false); setStatusMenuOpen(false) } }}>
     <header className="pc-topline">{!homeOpen && <><span className="pc-top-mark">P</span><strong>{server?.name || 'POLCORD'}</strong></>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
@@ -1180,7 +1183,7 @@ export default function App() {
         {isCinemaChannel(channel) ? <CinemaChannel channel={channel} call={call} onOpenChannels={() => setMobileNav(true)} onNotice={notify} />
           : channel?.type === 'voice' ? <div className="pc-voice-page">
           <div className="pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Volume2 size={20} /><b>{channel.name}</b></div>
-          <div className="pc-voice-content">
+          <div className="pc-voice-content" data-participant-count={callParticipantCount || undefined} style={{ '--pc-call-columns': callGridColumns, '--pc-call-rows': callGridRows }}>
             {call.joined && call.channelId === channel.id ? <><div className={`pc-call-card ${call.speaking.local ? 'speaking' : ''}`}><Avatar profile={profile} size={74} /><span className="pc-call-name">{displayName(profile)}</span>{(call.muted || call.serverMuted) && <div className={`pc-call-muted ${call.serverMuted ? 'moderated' : ''}`} title={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.serverMuted ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}{(call.screenStream || call.cameraStream) && <video ref={(el) => { const stream = call.screenStream || call.cameraStream; if (el && el.srcObject !== stream) el.srcObject = stream }} autoPlay muted playsInline />}</div>
             {call.remote.map((peer) => <div className={`pc-call-card ${call.speaking[peer.id] ? 'speaking' : ''}`} key={peer.id} onContextMenu={(event) => openCallModerationMenu(event, peer.id, channel.id)}>
               <Avatar profile={visibleMembers.find((item) => item.user_id === peer.id)?.profiles} size={74} />
