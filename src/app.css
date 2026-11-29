@@ -458,6 +458,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .text-button { display: block; border: 0; background: none; color: #91a8ff; padding: 16px 0 0; }
 .pc-voice-page { display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 0; }
 .pc-voice-content { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(var(--pc-call-columns,1),minmax(0,1fr)); grid-template-rows: repeat(var(--pc-call-rows,1),minmax(0,1fr)); place-content: stretch; gap: 14px; padding: 16px; }
+.pc-call-participants { grid-column: 1 / -1; grid-row: 1 / -1; width: 100%; height: 100%; min-height: 0; display: grid; grid-template-columns: repeat(var(--pc-call-columns,1),minmax(0,1fr)); grid-template-rows: repeat(var(--pc-call-rows,1),minmax(0,1fr)); gap: 14px; }
 .pc-voice-empty { display: grid; justify-items: center; gap: 11px; text-align: center; color: #aaa; }
 .pc-voice-empty h2 { margin: 5px 0 0; color: #eee; font-size: 20px; }
 .pc-voice-empty p { margin: 0 0 9px; }
@@ -466,6 +467,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-call-card { width: 100%; height: 100%; min-width: 0; min-height: 0; background: #171717; border: 1px solid #34373b; border-radius: 15px; display: grid; place-items: center; position: relative; overflow: hidden; }
 .pc-voice-content[data-participant-count="1"] .pc-call-card { width: min(760px,100%); height: min(560px,100%); place-self: center; }
 .pc-voice-content[data-participant-count="2"] .pc-call-card { height: auto; aspect-ratio: 16 / 9; align-self: center; }
+.pc-voice-content.has-stage { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) 106px; gap: 12px; padding-inline: 24px; }
+.pc-call-stage { grid-row: 1; position: relative; width: min(1180px,96%); height: 100%; min-height: 0; justify-self: center; overflow: hidden; border: 1px solid #34373b; border-radius: 15px; background: #080808; }
+.pc-call-stage video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pc-call-stage > span { position: absolute; left: 13px; bottom: 10px; z-index: 2; padding: 4px 7px; border-radius: 5px; background: #111d; font-size: 12px; font-weight: 700; }
+.pc-voice-content.has-stage .pc-call-participants { grid-row: 2; display: flex; justify-content: center; gap: 10px; }
+.pc-voice-content.has-stage .pc-call-card { flex: 0 1 210px; width: auto; height: 100%; aspect-ratio: 16 / 9; }
 .pc-call-card.speaking { border-color: #3bdc8c; box-shadow: 0 0 0 1px #3bdc8c50; }
 .pc-call-card .pc-presence { display: none; }
 .pc-call-name { position: absolute; z-index: 2; left: 13px; bottom: 10px; background: #111d; border-radius: 5px; padding: 4px 7px; font-size: 12px; font-weight: 700; }
