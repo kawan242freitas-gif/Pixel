@@ -291,6 +291,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-member-preview-actions button { min-width: 0; height: 35px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px; border: 0; border-radius: 7px; background: #202020; color: #ddd; font-size: 10px; font-weight: 700; }
 .pc-member-preview-actions button:hover { background: #2d2d2d; color: #fff; }
 .pc-member-preview-actions button:active { background: #353535; }
+.pc-member-preview-actions.has-request { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pc-member-preview-actions .is-pending { color: #a9a9b2; }
+.pc-member-preview-actions .is-pending svg { width: 16px; height: 16px; flex: none; }
+.pc-member-preview-actions .is-accept { color: #86d6a6; background: #1c3127; }
+.pc-member-preview-actions .is-accept:hover { background: #264535; color: #b6f0cc; }
+.pc-member-preview-actions .is-decline { color: #ff9aa2; background: #331e21; }
+.pc-member-preview-actions .is-decline:hover { background: #45272b; color: #ffc0c5; }
 .pc-member-preview-actions button.is-friend { background: #2a1d1f; }
 .pc-member-preview-actions button.is-friend:hover { background: #382326; }
 .pc-member-preview-actions button.is-friend svg { color: #ff747b; }
