@@ -320,6 +320,7 @@ export default function App() {
   const [homeOpen, setHomeOpen] = useState(false)
   const [homeSectionRequest, setHomeSectionRequest] = useState(null)
   const [memberPreview, setMemberPreview] = useState(null)
+  const memberPreviewAnchorRef = useRef(null)
   const [friendIds, setFriendIds] = useState(() => new Set())
   const [blockedIds, setBlockedIds] = useState(() => new Set())
   const [sentRequests, setSentRequests] = useState(() => new Set())
@@ -618,17 +619,34 @@ export default function App() {
     return () => { active = false }
   }, [serverId])
   const previewMember = visibleMembers.find((item) => item.user_id === memberPreview?.userId)
+  function previewPosition(anchor, side) {
+    if (!anchor?.isConnected) return null
+    const rect = anchor.getBoundingClientRect()
+    const width = 300
+    const height = Math.min(520, window.innerHeight - 24)
+    const left = side === 'left'
+      ? Math.max(12, rect.left - width - 10)
+      : Math.max(12, Math.min(rect.right + 10, window.innerWidth - width - 12))
+    const top = Math.max(12, Math.min(rect.top, window.innerHeight - height - 12))
+    return { left, top }
+  }
+  useEffect(() => {
+    if (!memberPreview) return undefined
+    const reposition = () => {
+      const position = previewPosition(memberPreviewAnchorRef.current, memberPreview.side)
+      if (position) setMemberPreview((current) => current ? { ...current, ...position } : current)
+    }
+    window.addEventListener('resize', reposition)
+    return () => window.removeEventListener('resize', reposition)
+  }, [memberPreview?.userId, memberPreview?.side])
   function toggleMemberPreview(event, userId, side = 'right') {
     event.stopPropagation()
     if (memberPreview?.userId === userId) {
       setMemberPreview(null)
       return
     }
-    const rect = event.currentTarget.getBoundingClientRect()
-    const left = side === 'left'
-      ? Math.max(12, rect.left - 310)
-      : Math.max(12, Math.min(rect.right + 10, innerWidth - 312))
-    setMemberPreview({ userId, left, top: Math.max(12, Math.min(rect.top, innerHeight - 330)) })
+    memberPreviewAnchorRef.current = event.currentTarget
+    setMemberPreview({ userId, side, ...previewPosition(event.currentTarget, side) })
     setProfileOpen(false)
     setStatusMenuOpen(false)
   }
