@@ -365,8 +365,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-profile-body > .pc-profile-username { margin-bottom: 8px; color: #c8c8cb; }
 .pc-profile-pronouns { display: inline-flex; align-items: center; gap: 5px; }
 .pc-profile-separator { color: #fff; }
-.pc-profile-tag { display: inline-grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: 3px; min-width: 0; width: auto; min-height: 20px; padding: 3px 6px; border: 0; border-radius: 7px; background: #ffffff12; color: #ddd; font-size: 9px; line-height: 1; white-space: nowrap; cursor: pointer; }
-.pc-profile-tag svg { width: 11px; height: 11px; }
+.pc-profile-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 0; width: auto; min-height: 20px; padding: 3px 6px; border: 0; border-radius: 7px; background: #ffffff12; color: #ddd; font-size: 9px; line-height: 1; white-space: nowrap; cursor: pointer; }
 .pc-profile-tag:hover { background: #ffffff20; color: #fff; }
 .pc-profile-tag svg { display: block; }
 .pc-profile-tag > span { display: block; text-align: center; }
