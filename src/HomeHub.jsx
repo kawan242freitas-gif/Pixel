@@ -10,6 +10,7 @@ import GamerMode from './GamerMode.jsx'
 import { adjacentStory, readStoryInteractions, saveStoryInteractions, storyId } from './storyInteractions.js'
 import { useAvatarImage } from './avatarImage.js'
 import GlassInput from './GlassInput.jsx'
+import SearchField from './SearchField.jsx'
 import './home-hub.css'
 import './friends.css'
 
@@ -328,7 +329,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         {pendingRequests.length > 0 && <button type="button" className="pc-friends-pending" onClick={() => setPendingOpen(true)}>Pendentes <span>{pendingRequests.length}</span></button>}
         <button type="button" className="pc-friends-add" onClick={() => setAddFriendOpen(true)}>Adicionar amigo</button>
       </div>
-      <GlassInput icon={<Search size={16} />} placeholder="Buscar" value={friendQuery} onChange={(event) => setFriendQuery(event.target.value)} className="pc-friends-search" />
+      <SearchField placeholder="Buscar" aria-label="Buscar amigos" value={friendQuery} onValueChange={setFriendQuery} className="pc-friends-search" cancelLabel="Cancelar" suggestions={friendPeople.map((person) => ({ value: nameOf(person), label: nameOf(person) })).filter((item, index, list) => friendQuery.trim() && item.value.toLocaleLowerCase('pt-BR').includes(friendQuery.toLocaleLowerCase('pt-BR')) && list.findIndex((other) => other.value === item.value) === index).slice(0, 6)} onSuggestionSelect={setFriendQuery} />
       <div className="pc-friends-scroll">
         <h4>Online — {onlineFriends.length}</h4>{friendsRows(onlineFriends)}
         {friendFilter === 'all' && <><h4>Offline — {offlineFriends.length}</h4>{friendsRows(offlineFriends)}</>}
