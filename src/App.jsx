@@ -811,7 +811,8 @@ export default function App() {
     setServers(serverRows)
     setProfile(profileResult.data)
     setRecadoEnabled(!!profileResult.data && Object.prototype.hasOwnProperty.call(profileResult.data, 'custom_status'))
-    setServerId((current) => serverRows.some((item) => item.id === current) ? current : serverRows[0]?.id || null)
+    // Contas novas não entram automaticamente em nenhum servidor.
+    setServerId((current) => serverRows.some((item) => item.id === current) ? current : null)
   }, [user?.id, notify])
   useEffect(() => { if (user) loadServers() }, [user?.id, loadServers])
 
