@@ -1482,12 +1482,12 @@ export default function App() {
   }
 
   return <div className="pc-shell" onClick={() => { if (context) setContext(null); if (callModerationMenu) setCallModerationMenu(null); if (serverMenu) setServerMenu(false); if (attachmentMenuOpen) setAttachmentMenuOpen(false); if (memberPreview) setMemberPreview(null); if (profileOpen) { setProfileOpen(false); setStatusMenuOpen(false) } }}>
-    <header className="pc-topline">{!homeOpen && <><span className="pc-top-mark">P</span><strong>{server?.name || 'Vision X'}</strong></>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
+    <header className="pc-topline">{!homeOpen && <><span className="pc-top-mark"><img src="/vision-x-logo.svg" alt="" /></span><strong>{server?.name || 'Vision X'}</strong></>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
     <div className={`app pc-app ${showMembers && !callViewOpen ? '' : 'members-hidden'} ${homeOpen ? 'home-open' : ''}`}>
       <nav className="rail pc-rail" aria-label="Servidores">
         <div className="rail-list">
           <button type="button" className={`rail-item pc-server pc-polcord-home ${homeOpen ? 'active' : ''}`} title="Home do Vision X" aria-label="Abrir Home do Vision X" aria-current={homeOpen ? 'page' : undefined} onClick={() => { setHomeOpen(true); setMobileNav(false) }}>
-            <span className="pc-server-tile" aria-hidden="true"><img src="/polcord-home-minimalista.png" alt="" /></span>
+            <span className="pc-server-tile" aria-hidden="true"><img src="/vision-x-logo.svg" alt="" /></span>
             {homeUnread.people > 0 && <span className="pc-badge pc-badge-people" aria-label={`${homeUnread.people} ${homeUnread.people === 1 ? 'pessoa' : 'pessoas'} com mensagens não lidas`}>{homeUnread.people > 99 ? '99+' : homeUnread.people}</span>}
           </button>
           <span className="pc-polcord-divider" role="separator" aria-orientation="horizontal" />

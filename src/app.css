@@ -92,7 +92,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 
 .pc-shell { height: 100dvh; overflow: hidden; }
 .pc-topline { height: 32px; align-items: center; justify-content: center; gap: 8px; display: flex; font-size: 12px; background: #000; color: #eee; }
-.pc-top-mark { background: #5865f2; color: #101027; width: 17px; height: 17px; font-size: 10px; line-height: 17px; border-radius: 5px; text-align: center; font-weight: 800; }
+.pc-top-mark { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; overflow: hidden; background: #000; }
+.pc-top-mark img { width: 100%; height: 100%; object-fit: cover; }
 .pc-top-spacer { display: none; }
 .pc-demo-tag { position: absolute; right: 16px; top: 7px; color: #f3bd59; font-size: 11px; }
 .pc-app { height: calc(100dvh - 32px); grid-template-columns: 60px var(--pc-navigation-width) minmax(0, 1fr) 240px; gap: 8px; padding: 4px 8px 8px 4px; }
