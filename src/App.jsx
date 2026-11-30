@@ -12,6 +12,7 @@ import { useVoiceCall } from './useVoiceCall'
 import SettingsPanel, { applySettings, playSettingsSound, readSettings } from './SettingsPanel.jsx'
 import Soundboard from './Soundboard.jsx'
 import GlassTabs from './GlassTabs.jsx'
+import ServerSettings from './ServerSettings.jsx'
 import UserDock from './UserDock.jsx'
 import { activityIcon, activeActivity, useRichPresence } from './richPresence'
 import { registerCurrentDevice } from './deviceSessions'
@@ -213,6 +214,7 @@ export default function App() {
   const [channelId, setChannelId] = useState(hasSupabase ? routeChannel?.[2] || null : 'general')
   const [messages, setMessages] = useState(hasSupabase ? [] : demoMessages)
   const [draft, setDraft] = useState('')
+  const [serverSettingsOpen, setServerSettingsOpen] = useState(false)
   const [voiceChatOpen, setVoiceChatOpen] = useState(false)
   const [voiceDraft, setVoiceDraft] = useState('')
   const [voiceSending, setVoiceSending] = useState(false)
@@ -696,7 +698,7 @@ export default function App() {
   const loadServers = useCallback(async () => {
     if (!supabase || !user) return
     const [{ data, error }, profileResult, colorsResult] = await Promise.all([
-      supabase.from('servers').select('id,name,icon_url,owner_id,created_at').order('created_at'),
+      supabase.from('servers').select('id,name,icon_url,owner_id,created_at,icon_color,description,features,games,private_profile,tag,tag_badge,tag_color').order('created_at'),
       supabase.from('profiles').select('*').eq('id', user.id).single(),
       supabase.from('servers').select('id,icon_color'),
     ])
@@ -1356,7 +1358,7 @@ export default function App() {
         <div className="pc-server-heading"><div className="pc-server-name-row"><span>{server?.name || 'Seus servidores'}</span><button type="button" className="pc-server-menu-toggle" aria-label="Opções do servidor" aria-haspopup="menu" aria-expanded={serverMenu} onClick={(event) => { event.stopPropagation(); setServerMenu(!serverMenu) }}><ChevronDown size={24} /></button></div>
           {serverMenu && <div className="pc-server-menu" role="menu" onClick={(event) => event.stopPropagation()}>
             <button role="menuitem" onClick={() => { setServerMenu(false); createInvite() }}><Link size={16} /> Convidar para o servidor</button>
-            <button role="menuitem" onClick={() => { setServerMenu(false); notify('Ajustes do servidor estarão disponíveis em breve.') }}><Settings size={16} /> Ajustes do servidor</button>
+            <button role="menuitem" onClick={() => { setServerMenu(false); setServerSettingsOpen(true) }}><Settings size={16} /> Ajustes do servidor</button>
             <hr />
             <button role="menuitem" onClick={() => { setServerMenu(false); setDialog({ kind: 'channel' }) }}><Plus size={16} /> Criar Canal</button>
             <button role="menuitem" onClick={() => { setServerMenu(false); setDialog({ kind: 'category' }) }}><Plus size={16} /> Criar Categoria</button>
@@ -1503,6 +1505,7 @@ export default function App() {
       {canManage && <><button onClick={() => channelAction('edit', context.channel)}>Editar canal</button><button onClick={() => channelAction('duplicate', context.channel)}>Duplicar canal</button><button onClick={() => { setContext(null); setDialog({ kind: 'channel', type: isCinemaChannel(context.channel) ? 'cinema' : context.channel.type, value: isCinemaChannel(context.channel) ? 'Modo Cinema' : '' }) }}>Criar canal de {isCinemaChannel(context.channel) ? 'cinema' : context.channel.type === 'voice' ? 'voz' : 'texto'}</button><button className="danger" onClick={() => channelAction('delete', context.channel)}>Excluir canal</button></>}
     </div>}
     {MessageMenu()}
+    {serverSettingsOpen && <ServerSettings server={server} canManage={canManage} members={visibleMembers} userId={user?.id} onClose={() => setServerSettingsOpen(false)} onNotice={notify} onServersChanged={loadServers} onCreateInvite={createInvite} />}
     <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html" onLoad={(event) => {
       profileEditorLoadedRef.current = true
       const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)
