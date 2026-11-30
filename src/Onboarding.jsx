@@ -109,7 +109,6 @@ export default function Onboarding({ user, profile, onComplete, onNotice }) {
         <h1>Comece pelo seu perfil</h1>
         <p>Tudo é opcional. Você pode ajustar depois nas configurações.</p>
         <label>Apelido<input value={nickname} maxLength={40} onChange={(event) => setNickname(event.target.value)} placeholder="Como você quer ser chamado?" /></label>
-        <div className="ob-uploads"><button type="button" onClick={() => avatarRef.current?.click()}><Camera size={16} /> Foto de perfil</button><button type="button" onClick={() => bannerRef.current?.click()}><ImageIcon size={16} /> Banner</button></div>
       </div>}
       {step === 2 && <div className="ob-body">
         <h1>Conte um pouco sobre você</h1>
