@@ -51,3 +51,4 @@
 .pc-add-result button.is-pending { background: #3a3330; color: #e7b97e; }
 .pc-add-result button.is-done { background: #1e3b2c; color: #86d6a6; }
 .pc-add-friend-send:disabled { opacity: .55; cursor: default; }
+.pc-add-selected{flex:1;min-width:0;display:flex;align-items:center;gap:9px;height:46px;padding:5px 8px;border:1px solid #ffffff1c;border-radius:999px;background:rgba(255,255,255,.05)}.pc-add-selected .pc-hub-avatar{flex:none;width:34px;height:34px;overflow:hidden}.pc-add-selected>span{flex:1;min-width:0;display:grid;gap:1px;color:#f4eff7;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc-add-selected small{color:#a99caf;font-size:10px;font-weight:500}.pc-add-selected>button{width:26px;height:26px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:#a99caf;cursor:pointer}.pc-add-selected>button:hover{background:#ffffff14;color:#fff}

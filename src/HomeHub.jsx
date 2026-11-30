@@ -61,6 +61,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const [friendQuery, setFriendQuery] = useState('')
   const [friendFilter, setFriendFilter] = useState('available')
   const [addFriendOpen, setAddFriendOpen] = useState(false)
+  const [addSelected, setAddSelected] = useState(null)
   const [addQuery, setAddQuery] = useState('')
   const [addMessage, setAddMessage] = useState('')
   const [addResults, setAddResults] = useState([])
@@ -146,12 +147,12 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     if (state === 'friend') return <button type="button" disabled className="is-done">Amigos</button>
     if (state === 'sent') return <button type="button" disabled className="is-pending">Pendente</button>
     if (state === 'incoming') return <button type="button" onClick={() => onRespondFriendRequest?.(person.id, true)}>Aceitar pedido</button>
-    return <button type="button" onClick={() => sendAddFriend(person)}>Adicionar</button>
+    return <button type="button" onClick={() => { setAddSelected(person); setAddQuery(''); setAddResults([]) }}>Adicionar</button>
   }
   function sendAddFriend(person) {
-    if (!person) return onNotice('Digite um nome de usuário para buscar.')
+    if (!person) return onNotice('Digite um nome de usuário ou escolha alguém na lista.')
     void onSendFriendRequest?.(person.id, addMessage)
-    setAddFriendOpen(false); setAddQuery(''); setAddMessage(''); setAddResults([])
+    setAddFriendOpen(false); setAddSelected(null); setAddQuery(''); setAddMessage(''); setAddResults([])
   }
 
   function addPost() {
@@ -345,8 +346,8 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         <p>Você pode adicionar amigos com o nome de usuário deles.</p>
         <div className="pc-add-friend-form">
           <div className="pc-add-friend-row">
-            <GlassInput icon={<Search size={16} />} placeholder="Insira um nome de usuário" value={addQuery} onChange={(event) => setAddQuery(event.target.value)} />
-            <button type="button" className="pc-add-friend-send" disabled={!addResults.length || addFriendState(addResults[0].id) !== 'none'} onClick={() => addFriendState(addResults[0].id) === 'incoming' ? onRespondFriendRequest?.(addResults[0].id, true) : sendAddFriend(addResults[0])}>{addResults.length ? { sent: 'Pedido pendente', friend: 'Já são amigos', incoming: 'Aceitar pedido' }[addFriendState(addResults[0].id)] || 'Enviar pedido de amizade' : 'Enviar pedido de amizade'}</button>
+            {addSelected ? <div className="pc-add-selected"><Avatar person={addSelected} size={30} /><span>{nameOf(addSelected)}<small>@{addSelected.username || 'usuario'}</small></span><button type="button" aria-label="Remover seleção" onClick={() => { setAddSelected(null); setAddQuery('') }}><X size={15} /></button></div> : <GlassInput icon={<Search size={16} />} placeholder="Insira um nome de usuário" value={addQuery} onChange={(event) => setAddQuery(event.target.value)} />}
+            <button type="button" className="pc-add-friend-send" disabled={addSelected ? addFriendState(addSelected.id) !== 'none' : !addResults.length || addFriendState(addResults[0].id) !== 'none'} onClick={() => { const person = addSelected || addResults[0]; if (addFriendState(person.id) === 'incoming') onRespondFriendRequest?.(person.id, true); else sendAddFriend(person) }}>{addSelected || addResults.length ? { sent: 'Pedido pendente', friend: 'Já são amigos', incoming: 'Aceitar pedido' }[addFriendState((addSelected || addResults[0]).id)] || 'Enviar pedido de amizade' : 'Enviar pedido de amizade'}</button>
           </div>
           <textarea value={addMessage} maxLength={120} placeholder="Personalize sua solicitação (opcional)" onChange={(event) => setAddMessage(event.target.value)} />
           <small className="pc-add-friend-count">{addMessage.length}/120</small>
