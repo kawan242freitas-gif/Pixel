@@ -15,8 +15,9 @@
 .ob-body h1 { margin: 0; font-size: 20px; }
 .ob-body > p { margin: -6px 0 4px; color: #9d97a4; font-size: 12px; }
 .ob-body label { display: grid; gap: 6px; color: #cfc9d5; font-size: 12px; font-weight: 700; }
-.ob-body input, .ob-body textarea { width: 100%; padding: 10px 12px; border: 1px solid #ffffff1c; border-radius: 10px; background: #19191d; color: #eee; font-size: 13px; outline: 0; resize: vertical; }
+.ob-body input, .ob-body textarea { width: 100%; padding: 10px 12px; border: 1px solid #ffffff1c; border-radius: 10px; background: #19191d; color: #eee; font-size: 13px; outline: 0; resize: none; }
 .ob-body textarea { min-height: 76px; }
+.ob-body label small { margin-left: auto; color: #8d8793; font-size: 10px; font-weight: 500; }
 .ob-uploads { display: flex; gap: 8px; }
 .ob-uploads button { display: flex; align-items: center; gap: 7px; padding: 9px 12px; border: 1px solid #ffffff1c; border-radius: 9px; background: #19191d; color: #ddd; font-size: 12px; font-weight: 700; cursor: pointer; }
 .ob-uploads button:hover { background: #242429; }

@@ -115,7 +115,7 @@ export default function Onboarding({ user, profile, onComplete, onNotice }) {
         <p>Também opcional — preencha só o que quiser.</p>
         <label>Recado<input value={recado} maxLength={128} onChange={(event) => setRecado(event.target.value)} placeholder="O que está acontecendo?" /></label>
         <label>Pronomes<input value={pronouns} maxLength={32} onChange={(event) => setPronouns(event.target.value)} placeholder="ele/dele, ela/dela..." /></label>
-        <label>Biografia<textarea value={bio} maxLength={190} onChange={(event) => setBio(event.target.value)} placeholder="Sua vibe em poucas palavras" /></label>
+        <label>Biografia <small>{bio.length}/150</small><textarea value={bio} maxLength={150} onChange={(event) => setBio(event.target.value)} placeholder="Sua vibe em poucas palavras" /></label>
       </div>}
       {step === 3 && <div className="ob-body">
         <h1>Escolha as cores do seu perfil</h1>
