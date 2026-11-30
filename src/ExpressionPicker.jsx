@@ -67,7 +67,7 @@ export default function ExpressionPicker({ servers = [], initialTab = 'emoji', p
 
   function choose(item) {
     if (!item) return
-    onPick?.(item)
+    onPick?.({ ...item, url: urls[item.id] || null })
     setPreview(null)
   }
 

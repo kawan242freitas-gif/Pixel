@@ -1084,18 +1084,36 @@ export default function App() {
     const left = rect ? Math.max(12, Math.min(rect.left - 180, window.innerWidth - 572)) : 12
     setExpressionPicker({ tab, left, bottom: rect ? window.innerHeight - rect.top + 10 : 60 })
   }
-  function pickExpression(item) {
+  async function pickExpression(item) {
     if (!item) return
     if (item.emoji) {
       setDraft((value) => value + item.emoji)
       rememberEmoji(item.emoji)
       setRecentEmojis(readRecentEmojis())
-    } else {
-      setDraft((value) => `${value}${value ? ' ' : ''}:${item.name}:`)
-      notify(`:${item.name}: inserida na mensagem`)
+      setExpressionPicker(null)
+      requestAnimationFrame(() => composerInputRef.current?.focus())
+      return
     }
     setExpressionPicker(null)
-    requestAnimationFrame(() => composerInputRef.current?.focus())
+    if (!can('send_messages')) return notify('Você não tem permissão para enviar mensagens neste servidor.')
+    if (!channel || channel.type !== 'text' || !user || !requireBackend() || !item.url) return notify('Não foi possível enviar a figurinha.')
+    try {
+      const response = await fetch(item.url)
+      if (!response.ok) throw new Error('Não foi possível baixar a figurinha.')
+      const blob = await response.blob()
+      const extension = blob.type === 'image/gif' ? 'gif' : blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg'
+      const file = new File([blob], `${item.name || 'figurinha'}.${extension}`, { type: blob.type || 'image/png' })
+      const path = `${channel.id}/${user.id}/${crypto.randomUUID()}.${extension}`
+      const { error: uploadError } = await supabase.storage.from('chat-attachments').upload(path, file, { contentType: file.type, upsert: false })
+      if (uploadError) return notify(uploadError.message)
+      const { error } = await supabase.from('messages').insert({
+        channel_id: channel.id, author_id: user.id, content: item.name || 'Figurinha',
+        attachment_path: path, attachment_name: file.name.slice(0, 255), attachment_kind: 'photo',
+        attachment_mime: file.type, attachment_size: file.size,
+      })
+      if (error) { await supabase.storage.from('chat-attachments').remove([path]); return notify(error.message) }
+      notify('Figurinha enviada')
+    } catch (error) { notify(error.message || 'Não foi possível enviar a figurinha.') }
   }
   useEffect(() => {
     if (!expressionPicker) return undefined
