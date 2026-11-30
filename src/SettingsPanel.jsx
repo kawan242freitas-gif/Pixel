@@ -213,7 +213,7 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
       <header className="pset-header"><h1>Configurações</h1><button type="button" onClick={onClose} aria-label="Fechar configurações"><X size={20} /></button></header>
       <div className="pset-layout"><aside className="pset-nav">
         <button type="button" className="pset-identity" onClick={onEditProfile}><AccountAvatar profile={profile} /><span><strong>{name}</strong><small>Editar perfil ✎</small></span></button>
-        <label className="pset-search"><SearchBar icon={false} value={query} onValueChange={setQuery} placeholder="Buscar" aria-label="Buscar configurações" /></label>
+        <label className="pset-search"><Search size={15} /><SearchBar icon={false} value={query} onValueChange={setQuery} placeholder="Buscar" aria-label="Buscar configurações" /></label>
         <div className="pset-nav-scroll">
           <small>USUÁRIO</small>{nav.slice(1, 4).map(([id, label, Icon]) => navButton(id, label, Icon))}
           <small>APP</small>{nav.slice(4, 9).map(([id, label, Icon]) => navButton(id, label, Icon))}
