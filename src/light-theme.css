@@ -1,0 +1,40 @@
+/* Temas claros: substitui as cores escuras fixas pelos tokens do tema ativo. */
+:is([data-theme="mono-white"], [data-theme="dia"]) {
+  color-scheme: light;
+}
+:is([data-theme="mono-white"], [data-theme="dia"]) body { background: var(--ink); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-topline, .pc-rail, .pc-sidebar, .pc-main, .pc-members, .pc-user-dock, .pc-userpanel, .pc-voicebar, .pc-search, .pc-intro-symbol, .pc-message-document, .pc-poll, .pc-message-actions, .pc-message-menu, .pc-attachment-menu, .pc-attachment-chip, .pc-poll-add, .pc-status-menu, .pc-account-switch-menu, .pc-accounts-modal, .pc-account-row, .pc-account-options, .pc-context, .pc-modal, .pc-voice-chat, .pc-call-card, .pc-call-stage, .pc-call-name, .pc-call-muted) { background: var(--panel); color: var(--text); border-color: var(--line); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-app, .pc-shell) { background: var(--ink); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-channel.selected, .pc-member.selected, .pc-userpanel:hover, .pc-icon.active, .pc-voicebar-icon.on, .pc-rail-action:hover, .pc-add-account, .pc-poll-option-fill, .pc-badge-messages, .pc-badge-people) { background: var(--raise); color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-channel, .pc-member, .pc-server-menu, .pc-poll-option, .pc-account-row, .pc-menu-switch, .pc-profile-actions button, .pc-member-preview-actions button, .pc-call-actions button) { background: transparent; color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-message p, .pc-message-meta button, .pc-channel span, .pc-member b, .pc-member small, .pc-hub b, .pc-profile-body b, h1, h2, h3, h4) { color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-message-meta time, .pc-channel-group, .pc-sidebar small, .pc-member small, .pc-hint, .pc-topic, .pc-chat-topic, .pc-preview-status, small) { color: var(--text-2); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-composer, .pc-hub-composer, .pc-hub-direct-composer, .pc-search, .ss-input, .ss-textarea, .pset-search, .xp-search, .ss-role-tools label, .ss-perm-search) { background: var(--panel-2); color: var(--text); border-color: var(--line); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-composer input, .pc-composer textarea, .pc-search input, .ss-input, .ss-textarea) { color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-btn-primary, .primary-button, .pc-hub-publish, .pc-add-friend-send, .pc-add-result button, .ss-btn.primary, .pset-primary, .pc-poll-add, .pc-message-primary, .music-primary, .pc-save-start) { color: var(--accent-ink); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-member-preview, .pc-profile-pop, .pc-modal, .pc-accounts-modal, .pc-server-create-modal) { background: var(--panel); border-color: var(--line); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-member-preview-banner, .pc-profile-banner, .pc-hub-avatar, .pc-avatar) { color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-attachment-menu, .pc-message-menu, .pc-status-menu, .pc-account-options, .pc-context, .pc-voicebar, .pc-voice-chat, .pc-call-actions) { box-shadow: 0 12px 36px #0002; }
+
+/* Configurações do servidor */
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.ss-backdrop, .ss-modal, .ss-nav, .ss-content, .ss-preview, .ss-preview-card, .ss-block, .ss-list-row, .ss-role-table, .ss-role-row, .ss-role-head, .ss-role-default, .ss-role-side, .ss-game-results, .ss-sound-row, .ss-sound-modal, .ss-emoji-modal, .ss-sticker-modal, .ss-dialog) { background: var(--panel); color: var(--text); border-color: var(--line); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.ss-preview-banner, .ss-role-default-icon, .ss-feature, .ss-badges button, .ss-color, .ss-sticker-empty, .ss-animated-empty, .ss-placeholder) { background: var(--panel-2); color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.ss-input, .ss-textarea, .ss-short, .ss-game-results button, .ss-emoji-name, .ss-emoji-target) { background: var(--panel-2); color: var(--text); border-color: var(--line); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.ss-role-tools, .ss-perm-search, .ss-emoji-editor, .ss-file-row, .ss-modal header, .ss-modal footer, .ss-save, .ss-close) { color: var(--text); }
+
+/* Configurações e componentes de vidro */
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pset-layout, .pset-nav, .pset-identity, .pset-nav-scroll > button, .pset-search, .pset-label, .pset-help, .pset-device-list article, .pset-mic-card, .pset-extra-row, .pset-shortcuts, .pset-activity-form) { background: var(--panel); color: var(--text); border-color: var(--line); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pset-nav-scroll > button.active, .pset-device-list article.current) { background: var(--raise); color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.gc-tabs, .pc-call-actions, .gc-tabs-trigger) { background: var(--panel-2); color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.wg-glass-input, .gsf, .gsf-control, .gsf-clear, .gsf-cancel, .gsf-suggestions) { background: var(--panel-2); color: var(--text); border-color: var(--line); }
+
+/* Home e DMs */
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-hub, .pc-hub-topbar, .pc-hub-glass-tabs, .pc-hub-chat-search, .pc-hub-chats, .pc-hub-feed, .pc-hub-composer, .pc-hub-post, .pc-hub-story-ring, .pc-hub-friends, .pc-friend-row, .pc-add-friend, .pc-add-friend-form, .pc-add-result, .pc-pending-row, .pc-hub-direct-area, .pc-hub-direct-view, .pc-hub-direct-messages, .pc-hub-direct-composer, .pc-story-viewer, .pc-story-comments, .pc-story-stage) { background: var(--panel); color: var(--text); border-color: var(--line); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-hub-chat-list > button.active, .pc-hub-chats > button.active, .pc-friend-row:hover, .pc-hub-story-ring .pc-hub-avatar) { background: var(--raise); color: var(--text); }
+
+/* Seletor de expressões, soundboard e interface do perfil */
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.xp-pop, .xp-tabs button, .xp-side, .xp-main, .xp-search, .xp-item, .xp-footer, .pc-soundboard, .pc-soundboard-search, .pc-soundboard-tile, .pc-profile-editor-backdrop, .pc-fatal, .pc-modal-backdrop) { background: var(--panel); color: var(--text); border-color: var(--line); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.xp-tabs button.active) { background: var(--raise); color: var(--text); }
+
+/* Mensagens de erro/aviso e botões secundários */
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-notice, .ss-notice, .toast, .pc-toast, .pc-fatal pre) { background: var(--panel-2); color: var(--text); border-color: var(--line); }
