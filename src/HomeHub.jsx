@@ -191,6 +191,16 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     setStoryPerson((current) => adjacentStory(storyPeople, current, direction))
     setStoryComment('')
   }
+  function finishStory() {
+    const next = adjacentStory(storyPeople, storyPerson, 1)
+    if (next && storyId(next) !== storyId(storyPerson)) {
+      setStoryPerson(next)
+      setStoryComment('')
+    } else {
+      setStoryPerson(null)
+      setSection('feed')
+    }
+  }
   function toggleStoryLike() {
     const id = storyId(storyPerson)
     if (!id) return
@@ -409,19 +419,21 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
           : visiblePosts.length ? visiblePosts.map((post) => <Post key={post.id} post={post} onLike={() => updatePost(post.id, (item) => ({ liked: !item.liked, likes: item.likes + (item.liked ? -1 : 1) }))} onSave={() => updatePost(post.id, (item) => ({ saved: !item.saved }))} onShare={() => share(post)} onComment={(value) => addComment(post.id, value)} onVote={(optionIndex) => updatePost(post.id, (item) => ({ attachment: { ...item.attachment, options: item.attachment.options.map((option, index) => index === optionIndex ? { ...option, votes: option.votes + 1 } : option) } }))} />) : <div className="pc-hub-empty"><Bookmark /><h3>Nada por aqui ainda</h3><p>Publique algo ou escolha outra seção.</p></div>}
       </main>}
     </div>
-    {storyPerson && <StoryViewer person={storyPerson} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={addStoryComment} onLike={toggleStoryLike} onMove={moveStory} onClose={() => setStoryPerson(null)} />}
+    {storyPerson && <StoryViewer person={storyPerson} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={addStoryComment} onLike={toggleStoryLike} onMove={moveStory} onFinish={finishStory} onClose={() => setStoryPerson(null)} />}
   </section>
 }
 
 const STORY_DURATION_MS = 30000
 
-function StoryViewer({ person, people, interaction, comment, onCommentChange, onComment, onLike, onMove, onClose }) {
+function StoryViewer({ person, people, interaction, comment, onCommentChange, onComment, onLike, onMove, onFinish, onClose }) {
   const image = person?.banner_url || person?.avatar_url || ''
   const caption = person?.custom_status || person?.bio || ''
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
   const moveRef = useRef(onMove)
   moveRef.current = onMove
+  const finishRef = useRef(onFinish)
+  finishRef.current = onFinish
 
   useEffect(() => {
     setProgress(0)
@@ -430,7 +442,7 @@ function StoryViewer({ person, people, interaction, comment, onCommentChange, on
     const timer = window.setInterval(() => {
       const next = Math.min(100, (Date.now() - started) / (STORY_DURATION_MS / 100))
       setProgress(next)
-      if (next >= 100) { window.clearInterval(timer); moveRef.current(1) }
+      if (next >= 100) { window.clearInterval(timer); finishRef.current?.() }
     }, 100)
     return () => window.clearInterval(timer)
   }, [person?.id, paused])
@@ -447,7 +459,7 @@ function StoryViewer({ person, people, interaction, comment, onCommentChange, on
       {caption && <p className="wa-story-caption">{caption}</p>}
       {people.length > 1 && <>
         <button type="button" className="wa-story-nav previous" onClick={() => { setProgress(0); onMove(-1) }} aria-label="Status anterior"><ChevronLeft /></button>
-        <button type="button" className="wa-story-nav next" onClick={() => { setProgress(0); onMove(1) }} aria-label="Próximo status"><ChevronRight /></button>
+        <button type="button" className="wa-story-nav next" onClick={() => { setProgress(0); finishRef.current?.() }} aria-label="Próximo status"><ChevronRight /></button>
       </>}
       <form className="wa-story-reply" onSubmit={(event) => { event.preventDefault(); onComment() }} onClick={(event) => event.stopPropagation()}>
         <input value={comment} maxLength={300} onChange={(event) => onCommentChange(event.target.value)} placeholder="Responder..." aria-label="Responder ao status" />
