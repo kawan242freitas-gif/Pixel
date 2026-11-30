@@ -1,0 +1,99 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronDown, Clock3, Smile, Sticker, X } from 'lucide-react'
+import { supabase } from './supabase'
+import { readRecentEmojis } from './messageReactions.js'
+import SearchBar from './SearchBar.jsx'
+import './expression-picker.css'
+
+const TABS = [
+  { id: 'gif', label: 'GIFs', disabled: true },
+  { id: 'sticker', label: 'Figurinha' },
+  { id: 'emoji', label: 'Emoji' },
+]
+
+export default function ExpressionPicker({ servers = [], initialTab = 'emoji', position, onPick, onClose }) {
+  const [tab, setTab] = useState(initialTab)
+  const [query, setQuery] = useState('')
+  const [emojis, setEmojis] = useState([])
+  const [stickers, setStickers] = useState([])
+  const [emojiUrls, setEmojiUrls] = useState({})
+  const [stickerUrls, setStickerUrls] = useState({})
+  const [group, setGroup] = useState('recent')
+  const [preview, setPreview] = useState(null)
+
+  const recent = useMemo(() => readRecentEmojis(), [])
+  useEffect(() => { setGroup(tab === 'emoji' && recent.length ? 'recent' : '') }, [tab, recent])
+
+  useEffect(() => {
+    if (!supabase) return undefined
+    let active = true
+    void (async () => {
+      const [emojiResult, stickerResult] = await Promise.all([
+        supabase.from('server_emojis').select('id,server_id,name,storage_path').order('created_at', { ascending: false }),
+        supabase.from('server_stickers').select('id,server_id,name,storage_path').order('created_at', { ascending: false }),
+      ])
+      if (!active) return
+      setEmojis(emojiResult.data || [])
+      setStickers(stickerResult.data || [])
+      const eu = {}, su = {}
+      await Promise.all([
+        ...(emojiResult.data || []).map(async (row) => {
+          const { data } = await supabase.storage.from('server-emojis').createSignedUrl(row.storage_path, 3600)
+          if (data?.signedUrl) eu[row.id] = data.signedUrl
+        }),
+        ...(stickerResult.data || []).map(async (row) => {
+          const { data } = await supabase.storage.from('server-stickers').createSignedUrl(row.storage_path, 3600)
+          if (data?.signedUrl) su[row.id] = data.signedUrl
+        }),
+      ])
+      if (active) { setEmojiUrls(eu); setStickerUrls(su) }
+    })()
+    return () => { active = false }
+  }, [])
+
+  const isSticker = tab === 'sticker'
+  const rows = isSticker ? stickers : emojis
+  const urls = isSticker ? stickerUrls : emojiUrls
+  const serversWithItems = useMemo(() => {
+    const ids = new Set(rows.map((row) => row.server_id))
+    return servers.filter((server) => ids.has(server.id))
+  }, [rows, servers])
+  const visible = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase('pt-BR')
+    if (!group) return []
+    if (!isSticker && group === 'recent') return recent.filter((emoji) => !term || emoji.toLocaleLowerCase('pt-BR').includes(term)).map((emoji) => ({ id: `recent-${emoji}`, name: emoji, emoji }))
+    return rows.filter((row) => row.server_id === group && (!term || row.name.toLocaleLowerCase('pt-BR').includes(term)))
+  }, [group, isSticker, query, recent, rows])
+
+  function choose(item) {
+    if (!item) return
+    onPick?.(item)
+    setPreview(null)
+  }
+
+  return <div className="expr-pop" style={{ left: position?.left, bottom: position?.bottom }} role="dialog" aria-label="Emojis e figurinhas" onClick={(event) => event.stopPropagation()}>
+    <div className="expr-tabs">{TABS.map((item) => <button type="button" key={item.id} className={tab === item.id ? 'active' : ''} disabled={item.disabled} onClick={() => { setTab(item.id); setQuery(''); setPreview(null) }}>{item.label}</button>)}</div>
+    <div className="expr-body">
+      <div className="expr-side">
+        {!isSticker && recent.length > 0 && <button type="button" className={group === 'recent' ? 'active' : ''} onClick={() => setGroup('recent')}><Clock3 size={16} /> Utilizados com frequência <ChevronDown size={13} /></button>}
+        {serversWithItems.map((server) => <button type="button" key={server.id} className={group === server.id ? 'active' : ''} onClick={() => setGroup(server.id)}><span className="expr-server-icon" style={{ background: server.icon_color || '#5865f2' }}>{server.icon_url ? <img src={server.icon_url} alt="" /> : (server.name || '?')[0].toUpperCase()}</span>{server.name}</button>)}
+        {!serversWithItems.length && (!isSticker || !recent.length) && <p className="expr-empty-side">Nenhum servidor com {isSticker ? 'figurinhas' : 'emojis'}.</p>}
+      </div>
+      <div className="expr-main">
+        <div className="expr-search"><SearchBar icon={false} value={query} onValueChange={setQuery} placeholder="Pesquisar" aria-label="Pesquisar emoji ou figurinha" /></div>
+        <div className="expr-grid-wrap">
+          <div className="expr-section-title">{group === 'recent' ? 'Utilizados com frequência' : servers.find((server) => server.id === group)?.name || 'Emojis'}</div>
+          {visible.map((item) => <button type="button" key={item.id} className="expr-item" title={`:${item.name}:`} aria-label={`:${item.name}:`} onMouseEnter={() => setPreview(item)} onFocus={() => setPreview(item)} onClick={() => choose(item)}>
+            {item.emoji ? <span className="expr-unicode">{item.emoji}</span> : urls[item.id] ? <img src={urls[item.id]} alt={item.name} /> : <span className="expr-placeholder">?</span>}
+          </button>)}
+          {!visible.length && <p className="expr-empty">{query ? 'Nenhum resultado.' : isSticker ? 'Nenhuma figurinha neste servidor.' : 'Nenhum emoji neste servidor.'}</p>}
+        </div>
+        <div className="expr-footer">
+          {preview ? <>{preview.emoji ? <span className="expr-preview-unicode">{preview.emoji}</span> : urls[preview.id] ? <img src={urls[preview.id]} alt="" /> : null}<span>:{preview.name}:</span></> : <span>Escolha um {isSticker ? 'sticker' : 'emoji'}</span>}
+          {(isSticker || tab === 'emoji') && <span className="expr-footer-hint">{isSticker ? <Sticker size={14} /> : <Smile size={14} />}</span>}
+        </div>
+      </div>
+    </div>
+    <button type="button" className="expr-close" aria-label="Fechar" onClick={onClose}><X size={16} /></button>
+  </div>
+}

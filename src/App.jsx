@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import {
   AtSign, Bell, BellOff, Bookmark, CalendarDays, Camera, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
   Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, MoreHorizontal, ArrowLeftRight,
-  MessagesSquare, MonitorUp, Pencil, Play, Plus, Reply, Search, Send, Settings, Smile, SmilePlus, Sparkles, Square, Trash2, Users, Volume2,
+  MessagesSquare, MonitorUp, Pencil, Play, Plus, Reply, Search, Send, Settings, Smile, SmilePlus, Sparkles, Square, Sticker, Trash2, Users, Volume2,
   Clock3, Forward, Link2, Pin,
   Video, X, Popcorn,
 } from 'lucide-react'
@@ -13,6 +13,7 @@ import SettingsPanel, { applySettings, playSettingsSound, readSettings } from '.
 import Soundboard from './Soundboard.jsx'
 import CallControls from './CallControls.jsx'
 import SearchBar from './SearchBar.jsx'
+import ExpressionPicker from './ExpressionPicker.jsx'
 import ServerSettings from './ServerSettings.jsx'
 import UserDock from './UserDock.jsx'
 import { activityIcon, activeActivity, useRichPresence } from './richPresence'
@@ -945,6 +946,7 @@ export default function App() {
     ? messages.filter((item) => item.content.toLowerCase().includes(search.toLowerCase()))
     : messages, [messages, search])
   const [recentEmojis, setRecentEmojis] = useState(readRecentEmojis)
+  const [expressionPicker, setExpressionPicker] = useState(null)
   const [messageMenu, setMessageMenu] = useState(null)
   const quickReactions = useMemo(() => quickReactionEmojis(messages, 4, recentEmojis), [messages, recentEmojis])
   const voiceParticipants = useMemo(() => {
@@ -1048,6 +1050,35 @@ export default function App() {
     const y = above ? anchorTop - 8 : Math.min(anchorBottom + 8, window.innerHeight - 8)
     setMessageMenu({ x, y, above, item })
   }
+  function openExpressionPicker(event, tab) {
+    event.preventDefault()
+    event.stopPropagation()
+    const rect = event.currentTarget?.getBoundingClientRect?.()
+    const left = rect ? Math.max(12, Math.min(rect.left - 180, window.innerWidth - 572)) : 12
+    setExpressionPicker({ tab, left, bottom: rect ? window.innerHeight - rect.top + 10 : 60 })
+  }
+  function pickExpression(item) {
+    if (!item) return
+    if (item.emoji) {
+      setDraft((value) => value + item.emoji)
+      rememberEmoji(item.emoji)
+      setRecentEmojis(readRecentEmojis())
+    } else {
+      setDraft((value) => `${value}${value ? ' ' : ''}:${item.name}:`)
+      notify(`:${item.name}: inserida na mensagem`)
+    }
+    setExpressionPicker(null)
+    requestAnimationFrame(() => composerInputRef.current?.focus())
+  }
+  useEffect(() => {
+    if (!expressionPicker) return undefined
+    const close = (event) => { if (!(event.target instanceof Element) || !event.target.closest('.expr-pop, .pc-expr-trigger')) setExpressionPicker(null) }
+    const escape = (event) => { if (event.key === 'Escape') setExpressionPicker(null) }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape) }
+  }, [expressionPicker])
+
   useEffect(() => {
     if (!messageMenu) return undefined
     const close = (event) => { if (event?.target instanceof Element && event.target.closest('.pc-message-menu')) return; setMessageMenu(null) }
@@ -1521,7 +1552,7 @@ export default function App() {
                 <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(event) => chooseAttachment(event, 'photo')} />
                 <input ref={documentInputRef} type="file" accept=".pdf,.doc,.docx,.txt,.odt,.rtf" hidden onChange={(event) => chooseAttachment(event, 'document')} />
               </div>
-              <textarea ref={composerInputRef} value={draft} maxLength={4000} spellCheck={readSettings().spellcheck} disabled={!can('send_messages')} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitMessage() } }} placeholder={can('send_messages') ? `Conversar em # ${channel?.name || 'canal'}` : 'Você não tem permissão para enviar mensagens neste canal'} rows={1} /><button type="button" title="Emojis" disabled={!can('send_messages')} onClick={() => setDraft((value) => `${value} 😊`)}><Smile size={19} /></button><button type="submit" title="Enviar" disabled={!can('send_messages') || sendingMessage || (!draft.trim() && !selectedAttachment)}><Send size={18} /></button>
+              <textarea ref={composerInputRef} value={draft} maxLength={4000} spellCheck={readSettings().spellcheck} disabled={!can('send_messages')} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitMessage() } }} placeholder={can('send_messages') ? `Conversar em # ${channel?.name || 'canal'}` : 'Você não tem permissão para enviar mensagens neste canal'} rows={1} /><button type="button" className="pc-expr-trigger" title="Emojis e figurinhas" aria-label="Emojis e figurinhas" disabled={!can('send_messages')} onClick={(event) => openExpressionPicker(event, 'emoji')}><Smile size={19} /></button><button type="button" className="pc-expr-trigger" title="Figurinhas" aria-label="Figurinhas" disabled={!can('send_messages')} onClick={(event) => openExpressionPicker(event, 'sticker')}><Sticker size={19} /></button><button type="submit" title="Enviar" disabled={!can('send_messages') || sendingMessage || (!draft.trim() && !selectedAttachment)}><Send size={18} /></button>
             </form>
           </div>}
       </main>
@@ -1591,6 +1622,7 @@ export default function App() {
       </fieldset>}<hr />
       {can('manage_channels') && <><button onClick={() => channelAction('edit', context.channel)}>Editar canal</button><button onClick={() => channelAction('duplicate', context.channel)}>Duplicar canal</button><button onClick={() => { setContext(null); setDialog({ kind: 'channel', type: isCinemaChannel(context.channel) ? 'cinema' : context.channel.type, value: isCinemaChannel(context.channel) ? 'Modo Cinema' : '' }) }}>Criar canal de {isCinemaChannel(context.channel) ? 'cinema' : context.channel.type === 'voice' ? 'voz' : 'texto'}</button><button className="danger" onClick={() => channelAction('delete', context.channel)}>Excluir canal</button></>}
     </div>}
+    {expressionPicker && <ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickExpression} onClose={() => setExpressionPicker(null)} />}
     {MessageMenu()}
     {serverSettingsOpen && <ServerSettings server={server} canManage={canManage} perms={myPerms} roleEditor={roleEditor} members={visibleMembers} userId={user?.id} onClose={() => setServerSettingsOpen(false)} onNotice={notify} onServersChanged={loadServers} onRolesChanged={loadServers} onCreateInvite={createInvite} />}
     <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html?v=20261130e" onLoad={(event) => {
