@@ -447,7 +447,7 @@ function StoryViewer({ person, people, interaction, comment, onCommentChange, on
     return () => window.clearInterval(timer)
   }, [person?.id, paused])
 
-  return <div className="wa-story-backdrop" role="dialog" aria-modal="true" aria-label={`Status de ${nameOf(person)}`}>
+  return <div className="wa-story-backdrop" role="dialog" aria-modal="true" aria-label={`Status de ${nameOf(person)}`} style={image ? { '--story-bg': `url("${image.replaceAll('"', '%22')}")` } : undefined}>
     <section className="wa-story" onPointerDown={() => setPaused(true)} onPointerUp={() => setPaused(false)} onPointerLeave={() => setPaused(false)}>
       <div className="wa-story-progress" aria-hidden="true"><i style={{ width: `${progress}%` }} /></div>
       <header className="wa-story-head">

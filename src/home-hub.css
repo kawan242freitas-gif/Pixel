@@ -73,7 +73,8 @@
 .pc-hub-story-ring .pc-hub-avatar { border: 3px solid var(--pc-hub-panel); }
 .pc-hub-story-ring i { position: absolute; right: -1px; bottom: 0; width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 2px solid var(--pc-hub-panel); border-radius: 50%; background: #2563eb; color: white; font-style: normal; font-size: 14px; line-height: 1; }
 /* Status no estilo WhatsApp: barra de tempo no topo, legenda em baixo e resposta. */
-.wa-story-backdrop { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; background: #000; }
+.wa-story-backdrop { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; background: var(--story-bg, #000) center/cover no-repeat; overflow: hidden; }
+.wa-story-backdrop::before { content: ''; position: absolute; inset: -20px; background: inherit; filter: blur(28px) brightness(.42); transform: scale(1.08); }
 .wa-story { position: relative; width: min(420px, 100vw); height: min(860px, 100dvh); overflow: hidden; background: #0b0b0d; color: #fff; user-select: none; touch-action: pan-y; }
 .wa-story-progress { position: absolute; z-index: 4; top: 8px; left: 8px; right: 8px; height: 3px; border-radius: 99px; background: #ffffff40; overflow: hidden; }
 .wa-story-progress i { display: block; height: 100%; border-radius: 99px; background: #fff; transition: width .1s linear; }
