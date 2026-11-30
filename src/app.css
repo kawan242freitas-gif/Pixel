@@ -252,6 +252,21 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-message-reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
 .pc-message-reactions button { min-width: 34px; height: 25px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 7px; border: 1px solid #ffffff18; border-radius: 8px; background: #ffffff0a; color: #aaa; font-size: 11px; }
 .pc-message-reactions button:hover, .pc-message-reactions button.active { border-color: #7191ff80; background: #5865f226; color: #dfe4ff; }
+.pc-message-menu-trigger { position: absolute; z-index: 3; top: -12px; right: 16px; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid #ffffff24; border-radius: 8px; background: #18181dcc; color: #c8c8cf; opacity: 0; pointer-events: none; cursor: pointer; }
+.pc-message:hover .pc-message-menu-trigger, .pc-message:focus-within .pc-message-menu-trigger { opacity: 1; pointer-events: auto; }
+.pc-message-menu-trigger:hover { background: #ffffff18; color: #fff; }
+.pc-message-menu { position: fixed; z-index: 80; width: 248px; max-height: calc(100dvh - 16px); overflow-y: auto; padding: 6px; border: 1px solid #ffffff1c; border-radius: 12px; background: #17171b; box-shadow: 0 20px 55px #000c, inset 0 1px 0 #ffffff12; scrollbar-width: thin; }
+.pc-message-menu-emojis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 3px 3px 7px; }
+.pc-message-menu-emojis button { height: 34px; border: 1px solid transparent; border-radius: 8px; background: #1d1d21; font-size: 18px; cursor: pointer; }
+.pc-message-menu-emojis button:hover { border-color: #ffffff2b; background: #2a2a30; }
+.pc-message-menu hr { height: 1px; margin: 5px 4px; border: 0; background: #ffffff14; }
+.pc-message-menu > button { width: 100%; min-height: 32px; display: flex; align-items: center; gap: 9px; padding: 0 9px; border: 0; border-radius: 7px; background: transparent; color: #d6d2db; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
+.pc-message-menu > button span { flex: 1; }
+.pc-message-menu > button:hover { background: #ffffff14; color: #fff; }
+.pc-message-menu > button.danger { color: #ff7883; }
+.pc-message-menu > button.danger:hover { background: #ff40551c; }
+.pc-message-menu > button.noop { color: #b5b0ba; }
+.pc-message-menu-chevron { color: #8e8994; flex: none; }
 .pc-composer { min-height: 54px; margin: 0 14px 6px; padding: 7px 9px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--panel-3); border: 1px solid var(--line); border-radius: 12px; box-shadow: none; }
 .pc-composer:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .pc-composer > button, .pc-attachment-anchor > button { align-self: center; border: 0; padding: 0; background: transparent; color: #b5b5b5; width: 30px; height: 32px; display: grid; place-items: center; flex: none; line-height: 0; }

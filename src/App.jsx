@@ -2,7 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import {
   AtSign, Bell, BellOff, CalendarDays, Camera, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
   Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, MoreHorizontal, ArrowLeftRight,
-  MessagesSquare, MonitorUp, Pencil, Play, Plus, Reply, Search, Send, Settings, Smile, Sparkles, Square, Trash2, Users, Volume2,
+  MessagesSquare, MonitorUp, Pencil, Play, Plus, Reply, Search, Send, Settings, Smile, SmilePlus, Sparkles, Square, Trash2, Users, Volume2,
+  Clock3, Forward, Link2, Pin,
   Video, X, Popcorn,
 } from 'lucide-react'
 import { accountAuth, hasSupabase, supabase } from './supabase'
@@ -20,7 +21,7 @@ import { useGamerVoiceCommand } from './voiceCommands.js'
 import { useAvatarImage } from './avatarImage.js'
 import CinemaChannel from './CinemaChannel.jsx'
 import { selectCallStage, sortCallParticipants } from './callStage.js'
-import { groupMessageReactions, quickReactionEmojis } from './messageReactions.js'
+import { groupMessageReactions, quickReactionEmojis, readRecentEmojis, rememberEmoji } from './messageReactions.js'
 
 const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
@@ -865,7 +866,9 @@ export default function App() {
   const filteredMessages = useMemo(() => search.trim()
     ? messages.filter((item) => item.content.toLowerCase().includes(search.toLowerCase()))
     : messages, [messages, search])
-  const quickReactions = useMemo(() => quickReactionEmojis(messages), [messages])
+  const [recentEmojis, setRecentEmojis] = useState(readRecentEmojis)
+  const [messageMenu, setMessageMenu] = useState(null)
+  const quickReactions = useMemo(() => quickReactionEmojis(messages, 4, recentEmojis), [messages, recentEmojis])
   const voiceParticipants = useMemo(() => {
     const grouped = {}
     for (const peer of voicePeers) {
@@ -936,7 +939,7 @@ export default function App() {
       ? await query.delete().eq('message_id', item.id).eq('user_id', user.id).eq('emoji', emoji)
       : await query.insert({ message_id: item.id, user_id: user.id, emoji })
     if (error) notify(error.message)
-    else await loadMessages(channelId)
+    else { if (!active) { rememberEmoji(emoji); setRecentEmojis(readRecentEmojis()) } await loadMessages(channelId) }
   }
   async function editMessage(item) {
     if (!requireBackend()) return
@@ -951,6 +954,50 @@ export default function App() {
     const mention = item.profiles?.username || displayName(item.profiles)
     setDraft((value) => `${value}${value ? '\n' : ''}> ${excerpt}\n@${mention} `)
     requestAnimationFrame(() => composerInputRef.current?.focus())
+  }
+  function openMessageMenu(event, item) {
+    event.preventDefault()
+    event.stopPropagation()
+    setMessageMenu({ x: Math.max(8, Math.min(event.clientX, window.innerWidth - 270)), y: Math.max(8, Math.min(event.clientY, window.innerHeight - 540)), item })
+  }
+  useEffect(() => {
+    if (!messageMenu) return undefined
+    const close = (event) => { if (event?.target instanceof Element && event.target.closest('.pc-message-menu')) return; setMessageMenu(null) }
+    const onKey = (event) => { if (event.key === 'Escape') setMessageMenu(null) }
+    window.addEventListener('pointerdown', close, true)
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('pointerdown', close, true); window.removeEventListener('keydown', onKey) }
+  }, [messageMenu])
+  function MessageMenu() {
+    if (!messageMenu) return null
+    const item = messageMenu.item
+    const own = item.author_id === user?.id
+    const rows = [
+      { icon: <SmilePlus size={16} />, label: 'Adicionar reação', chevron: true, noop: true },
+      { icon: <Smile size={16} />, label: 'Ver reações', chevron: true, noop: true },
+      { sep: true },
+      ...(own ? [{ icon: <Pencil size={16} />, label: 'Editar mensagem', action: () => editMessage(item) }] : []),
+      { icon: <Reply size={16} />, label: 'Responder', action: () => replyToMessage(item) },
+      { icon: <Forward size={16} />, label: 'Encaminhar', noop: true },
+      { sep: true },
+      { icon: <MessageCircle size={16} />, label: 'Criar tópico', noop: true },
+      { icon: <Copy size={16} />, label: 'Copiar texto', action: () => navigator.clipboard?.writeText(item.content || '') },
+      { icon: <Pin size={16} />, label: 'Fixar mensagem', noop: true },
+      { icon: <Bookmark size={16} />, label: 'Favoritar mensagem', noop: true },
+      { icon: <Clock3 size={16} />, label: 'Criar lembrete', chevron: true, noop: true },
+      { icon: <Sparkles size={16} />, label: 'Apps', chevron: true, noop: true },
+      { icon: <BellOff size={16} />, label: 'Marcar como não lido', noop: true },
+      { icon: <Link2 size={16} />, label: 'Copiar link da mensagem', noop: true },
+      { icon: <Volume2 size={16} />, label: 'Falar mensagem', noop: true },
+      { sep: true },
+      { icon: <Smile size={16} />, label: 'Remover reações', chevron: true, noop: true, danger: true },
+      { icon: <X size={16} />, label: 'Remover todas as reações', noop: true, danger: true },
+      ...(own ? [{ sep: true }, { icon: <Trash2 size={16} />, label: 'Excluir mensagem', action: () => deleteMessage(item), danger: true }] : []),
+    ]
+    return <div className="pc-message-menu" style={{ left: messageMenu.x, top: messageMenu.y }} onPointerDown={(event) => event.stopPropagation()} role="menu" aria-label="Opções da mensagem">
+      <div className="pc-message-menu-emojis">{quickReactions.map((emoji) => <button key={emoji} type="button" title={`Reagir com ${emoji}`} onClick={() => { void toggleMessageReaction(item, emoji); setMessageMenu(null) }}>{emoji}</button>)}</div>
+      {rows.map((row, index) => row.sep ? <hr key={`sep-${index}`} /> : <button key={row.label} type="button" role="menuitem" className={`${row.danger ? 'danger' : ''} ${row.noop ? 'noop' : ''}`} onClick={() => { if (!row.noop) row.action?.(); setMessageMenu(null) }}>{row.icon}<span>{row.label}</span>{row.chevron && <ChevronRight size={15} className="pc-message-menu-chevron" />}</button>)}
+    </div>
   }
   async function deleteMessage(item) {
     if (!requireBackend()) return
@@ -1370,13 +1417,13 @@ export default function App() {
               const ownVote = votes.find((vote) => vote.user_id === user?.id)?.option_id
               const defaultContent = item.attachment_kind === 'photo' ? 'Foto' : item.attachment_name
               const reactionGroups = groupMessageReactions(item.reactions)
-              return <article key={item.id} className="msg pc-message"><button type="button" className="pc-message-author-avatar" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}><Avatar profile={item.profiles} size={38} showPresence={false} /></button><div><div className="pc-message-meta"><button type="button" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}>{displayName(item.profiles)}</button><time>{formatTime(item.created_at)}</time></div>
+              return <article key={item.id} className="msg pc-message" onContextMenu={(event) => { if (!item.attachment_kind && reactionGroups.length > 0) openMessageMenu(event, item) }}><button type="button" className="pc-message-author-avatar" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}><Avatar profile={item.profiles} size={38} showPresence={false} /></button><div><div className="pc-message-meta"><button type="button" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}>{displayName(item.profiles)}</button><time>{formatTime(item.created_at)}</time></div>
                 {item.kind === 'poll' ? <div className="pc-poll"><strong>{item.content}</strong><div className="pc-poll-options">{(item.pollOptions || []).map((option) => { const count = votes.filter((vote) => vote.option_id === option.id).length; const percent = votes.length ? Math.round(count / votes.length * 100) : 0; return <button key={option.id} type="button" className={ownVote === option.id ? 'selected' : ''} aria-pressed={ownVote === option.id} disabled={votingPollId === item.id} onClick={() => votePoll(item.id, option.id, ownVote)}><span className="pc-poll-option-fill" style={{ width: `${percent}%` }} /><span className="pc-poll-option-label">{option.label}</span><span className="pc-poll-option-count">{percent}%</span></button> })}</div><small>{votes.length} {votes.length === 1 ? 'voto' : 'votos'} · Escolha uma opção para votar</small></div> : <>
                   {item.attachment_kind === 'photo' && item.attachmentUrl && <a className="pc-message-photo" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><img src={item.attachmentUrl} alt={item.attachment_name || 'Foto enviada'} loading="lazy" /></a>}
                   {item.attachment_kind === 'document' && item.attachmentUrl && <a className="pc-message-document" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><FileText size={23} /><span>{item.attachment_name}</span><small>{item.attachment_size ? `${Math.max(1, Math.round(item.attachment_size / 1024))} KB` : ''}</small></a>}
                   {item.attachment_path && !item.attachmentUrl && <p>Não foi possível abrir este arquivo.</p>}
                   {(!item.attachment_path || item.content !== defaultContent) && <p>{item.content}{item.edited_at && <small className="pc-message-edited"> (editada)</small>}</p>}
-                </>}{reactionGroups.length > 0 && <div className="pc-message-reactions">{reactionGroups.map((reaction) => <button type="button" key={reaction.emoji} className={reaction.users.includes(user?.id) ? 'active' : ''} aria-pressed={reaction.users.includes(user?.id)} onClick={() => toggleMessageReaction(item, reaction.emoji)}><span>{reaction.emoji}</span>{reaction.users.length}</button>)}</div>}</div>{item.author_id === user?.id && <div className="pc-message-actions" role="toolbar" aria-label="Ações da mensagem">{quickReactions.map((emoji) => <button type="button" className="pc-message-quick-reaction" key={emoji} title={`Reagir com ${emoji}`} aria-label={`Reagir com ${emoji}`} onClick={() => toggleMessageReaction(item, emoji)}>{emoji}</button>)}<button type="button" title="Editar mensagem" aria-label="Editar mensagem" onClick={() => editMessage(item)}><Pencil size={15} /></button><button type="button" title="Responder" aria-label="Responder" onClick={() => replyToMessage(item)}><Reply size={16} /></button><button type="button" className="danger" title="Excluir mensagem" aria-label="Excluir mensagem" onClick={() => deleteMessage(item)}><Trash2 size={15} /></button></div>}</article>
+                </>}{reactionGroups.length > 0 && <div className="pc-message-reactions">{reactionGroups.map((reaction) => <button type="button" key={reaction.emoji} className={reaction.users.includes(user?.id) ? 'active' : ''} aria-pressed={reaction.users.includes(user?.id)} onClick={() => toggleMessageReaction(item, reaction.emoji)}><span>{reaction.emoji}</span>{reaction.users.length}</button>)}</div>}</div>{item.author_id === user?.id && <div className="pc-message-actions" role="toolbar" aria-label="Ações da mensagem">{quickReactions.map((emoji) => <button type="button" className="pc-message-quick-reaction" key={emoji} title={`Reagir com ${emoji}`} aria-label={`Reagir com ${emoji}`} onClick={() => toggleMessageReaction(item, emoji)}>{emoji}</button>)}<button type="button" title="Editar mensagem" aria-label="Editar mensagem" onClick={() => editMessage(item)}><Pencil size={15} /></button><button type="button" title="Responder" aria-label="Responder" onClick={() => replyToMessage(item)}><Reply size={16} /></button><button type="button" className="danger" title="Excluir mensagem" aria-label="Excluir mensagem" onClick={() => deleteMessage(item)}><Trash2 size={15} /></button></div>}{!item.attachment_kind && reactionGroups.length > 0 && <button type="button" className="pc-message-menu-trigger" title="Mais opções" aria-label="Mais opções da mensagem" onClick={(event) => openMessageMenu(event, item)}><MoreHorizontal size={16} /></button>}</article>
             })}<div ref={messageEndRef} /></div>
             <form className="pc-composer" onSubmit={submitMessage} onClick={(event) => event.stopPropagation()}>
               {selectedAttachment && <div className="pc-attachment-chip"><span>{selectedAttachment.kind === 'photo' ? <ImageIcon size={16} /> : <FileText size={16} />}{selectedAttachment.file.name}</span><button type="button" aria-label="Remover anexo" onClick={() => setSelectedAttachment(null)}><X size={15} /></button></div>}
@@ -1455,6 +1502,7 @@ export default function App() {
       </fieldset>}<hr />
       {canManage && <><button onClick={() => channelAction('edit', context.channel)}>Editar canal</button><button onClick={() => channelAction('duplicate', context.channel)}>Duplicar canal</button><button onClick={() => { setContext(null); setDialog({ kind: 'channel', type: isCinemaChannel(context.channel) ? 'cinema' : context.channel.type, value: isCinemaChannel(context.channel) ? 'Modo Cinema' : '' }) }}>Criar canal de {isCinemaChannel(context.channel) ? 'cinema' : context.channel.type === 'voice' ? 'voz' : 'texto'}</button><button className="danger" onClick={() => channelAction('delete', context.channel)}>Excluir canal</button></>}
     </div>}
+    {MessageMenu()}
     <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html" onLoad={(event) => {
       profileEditorLoadedRef.current = true
       const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)
