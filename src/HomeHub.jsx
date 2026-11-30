@@ -28,7 +28,7 @@ function Avatar({ person, size = 40, showPresence = false }) {
 function seedPosts(profile, people) {
   const other = people.find((person) => person !== profile) || profile
   return [
-    { id: 'polcord-welcome', author: profile, text: 'Bem-vindo à Home do POLCORD! Compartilhe novidades, imagens e momentos com a comunidade.', time: 'Agora', likes: 18, liked: false, saved: false, comments: [], media: 'aurora' },
+    { id: 'polcord-welcome', author: profile, text: 'Bem-vindo à Home do Vision X! Compartilhe novidades, imagens e momentos com a comunidade.', time: 'Agora', likes: 18, liked: false, saved: false, comments: [], media: 'aurora' },
     { id: 'polcord-community', author: other, text: 'Um espaço para descobrir pessoas, acompanhar amigos e continuar suas conversas.', time: 'Hoje', likes: 9, liked: false, saved: false, comments: [], media: 'waves' },
   ]
 }
@@ -211,7 +211,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     setStoryComment('')
   }
   async function share(post) {
-    const text = `${nameOf(post.author)} no POLCORD: ${post.text}`
+    const text = `${nameOf(post.author)} no Vision X: ${post.text}`
     try { await navigator.clipboard.writeText(text); onNotice('Publicação copiada') }
     catch { onNotice('Não foi possível copiar a publicação.') }
   }
@@ -357,9 +357,9 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     </main>
   }
 
-  return <section className={`pc-hub ${chatsCollapsed ? 'chats-collapsed' : ''} ${selectedPerson ? 'direct-open' : ''}`} aria-label="Home do POLCORD">
+  return <section className={`pc-hub ${chatsCollapsed ? 'chats-collapsed' : ''} ${selectedPerson ? 'direct-open' : ''}`} aria-label="Home do Vision X">
     <header className="pc-hub-topbar" aria-hidden={!!selectedPerson} inert={selectedPerson ? '' : undefined}>
-      <strong>POLCORD</strong>
+      <strong>Vision X</strong>
       <nav className={`pc-hub-glass-tabs ${selectedPerson || tabIndex === undefined ? 'inactive' : ''}`} style={{ '--pc-tab-index': tabIndex ?? 0 }} aria-label="Navegação da Home">
         <button className={!selectedPerson && section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')} aria-label="Home"><Home /><span>Home</span></button>
         <button className={!selectedPerson && section === 'discover' ? 'active' : ''} onClick={() => openSection('discover')} aria-label="Explorar"><Compass /><span>Explorar</span></button>

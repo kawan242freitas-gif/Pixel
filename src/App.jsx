@@ -80,7 +80,7 @@ const demoMembers = [{ user_id: 'demo', role: 'owner', profiles: demoUser }]
 const rolePower = { owner: 3, admin: 2, member: 1 }
 const statusLabels = { online: 'Disponível', idle: 'Ausente', dnd: 'Não Perturbe', invisible: 'Invisível' }
 const demoMessages = [
-  { id: 'welcome', channel_id: 'general', author_id: 'demo', content: 'Bem-vindo ao POLCORD!', created_at: new Date().toISOString(), profiles: demoUser },
+  { id: 'welcome', channel_id: 'general', author_id: 'demo', content: 'Bem-vindo ao Vision X!', created_at: new Date().toISOString(), profiles: demoUser },
 ]
 const attachmentMimeByExtension = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
@@ -922,7 +922,7 @@ export default function App() {
         const mentioned = row?.content?.includes(`@${profile?.username}`)
         if (!allowsAlert(user?.id, row.channel_id, settings, mentioned)) return
         if (settings.sounds !== false && settings.eventSounds?.[mentioned ? 'mention' : 'message'] !== false) playSettingsSound(settings.sound, settings.soundVolume)
-        if (document.hidden && settings.systemNotifications && window.Notification?.permission === 'granted') new Notification('Nova mensagem no POLCORD', { body: (row?.content || 'Nova mensagem').slice(0, 120) })
+        if (document.hidden && settings.systemNotifications && window.Notification?.permission === 'granted') new Notification('Nova mensagem no Vision X', { body: (row?.content || 'Nova mensagem').slice(0, 120) })
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'message_poll_options' }, () => loadMessages(channelId))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'message_poll_votes' }, () => loadMessages(channelId))
@@ -1438,7 +1438,7 @@ export default function App() {
     if (!remaining.length) setAccountsModalOpen(false)
   }
 
-  if (!authReady) return <div className="loading-page">Carregando POLCORD...</div>
+  if (!authReady) return <div className="loading-page">Carregando Vision X...</div>
   if (hasSupabase && (!session || addingAccount)) return <><AuthScreen onNotice={notify} onAuthenticated={addAccountSession} onCancel={session && addingAccount ? () => setAddingAccount(false) : null} switchingAccount={addingAccount} />{notice && <div className="toast">{notice}</div>}</>
   const currentRecado = activeRecado(profile, recadoNow)
   const accountList = [...knownAccounts].sort((a, b) => Number(b.id === user?.id) - Number(a.id === user?.id))
@@ -1482,11 +1482,11 @@ export default function App() {
   }
 
   return <div className="pc-shell" onClick={() => { if (context) setContext(null); if (callModerationMenu) setCallModerationMenu(null); if (serverMenu) setServerMenu(false); if (attachmentMenuOpen) setAttachmentMenuOpen(false); if (memberPreview) setMemberPreview(null); if (profileOpen) { setProfileOpen(false); setStatusMenuOpen(false) } }}>
-    <header className="pc-topline">{!homeOpen && <><span className="pc-top-mark">P</span><strong>{server?.name || 'POLCORD'}</strong></>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
+    <header className="pc-topline">{!homeOpen && <><span className="pc-top-mark">P</span><strong>{server?.name || 'Vision X'}</strong></>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
     <div className={`app pc-app ${showMembers && !callViewOpen ? '' : 'members-hidden'} ${homeOpen ? 'home-open' : ''}`}>
       <nav className="rail pc-rail" aria-label="Servidores">
         <div className="rail-list">
-          <button type="button" className={`rail-item pc-server pc-polcord-home ${homeOpen ? 'active' : ''}`} title="Home do POLCORD" aria-label="Abrir Home do POLCORD" aria-current={homeOpen ? 'page' : undefined} onClick={() => { setHomeOpen(true); setMobileNav(false) }}>
+          <button type="button" className={`rail-item pc-server pc-polcord-home ${homeOpen ? 'active' : ''}`} title="Home do Vision X" aria-label="Abrir Home do Vision X" aria-current={homeOpen ? 'page' : undefined} onClick={() => { setHomeOpen(true); setMobileNav(false) }}>
             <span className="pc-server-tile" aria-hidden="true"><img src="/polcord-home-minimalista.png" alt="" /></span>
             {homeUnread.people > 0 && <span className="pc-badge pc-badge-people" aria-label={`${homeUnread.people} ${homeUnread.people === 1 ? 'pessoa' : 'pessoas'} com mensagens não lidas`}>{homeUnread.people > 99 ? '99+' : homeUnread.people}</span>}
           </button>
@@ -1558,7 +1558,7 @@ export default function App() {
           </div>
           {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><CallControls call={call} onChange={onCallTabChange} onNotice={notify} /><button className="pc-call-hangup" onClick={() => void call.leave()} title="Encerrar chamada" aria-label="Encerrar chamada"><span className="pc-hangup-icon" aria-hidden="true" /></button></div>}
         </div>{voiceChatOpen && VoiceChatPanel()}</div>
-          : <div className="chat pc-chat"><div className="chat-head pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Hash size={21} /><b className="chat-title">{channel?.name || 'Selecione um canal'}</b><span className="chat-topic">{server?.name}</span><div className="pc-head-spacer" /><button className="pc-icon" title="Notificações" onClick={() => notify('Configurações de notificação disponíveis por canal.')}><Bell size={19} /></button><button className="pc-icon" title="Membros" aria-pressed={showMembers} onClick={() => setShowMembers(!showMembers)}><Users size={19} /></button><div className="pc-search"><Search size={16} /><SearchBar icon={false} placeholder={`Buscar em ${server?.name || 'POLCORD'}`} value={search} onValueChange={setSearch} /></div></div>
+          : <div className="chat pc-chat"><div className="chat-head pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Hash size={21} /><b className="chat-title">{channel?.name || 'Selecione um canal'}</b><span className="chat-topic">{server?.name}</span><div className="pc-head-spacer" /><button className="pc-icon" title="Notificações" onClick={() => notify('Configurações de notificação disponíveis por canal.')}><Bell size={19} /></button><button className="pc-icon" title="Membros" aria-pressed={showMembers} onClick={() => setShowMembers(!showMembers)}><Users size={19} /></button><div className="pc-search"><Search size={16} /><SearchBar icon={false} placeholder={`Buscar em ${server?.name || 'Vision X'}`} value={search} onValueChange={setSearch} /></div></div>
             <div className="messages pc-messages"><div className="pc-chat-intro"><div className="pc-intro-symbol"><Hash size={27} /></div><h1>Bem-vindo a #{channel?.name || 'geral'}!</h1><p>Este é o começo deste canal.</p></div>{filteredMessages.map((item) => {
               const votes = item.pollVotes || []
               const ownVote = votes.find((vote) => vote.user_id === user?.id)?.option_id
@@ -1732,7 +1732,7 @@ function Dialog({ dialog, onClose, onSubmit, onNotice }) {
     <label className="pc-server-icon-upload" aria-label="Enviar ícone do servidor">{iconPreview ? <img src={iconPreview} alt="Prévia do ícone do servidor" /> : <><Camera size={22} /><span>Enviar</span></>}<i><Plus size={15} /></i><input type="file" accept="image/png,image/jpeg,image/gif" onChange={(event) => chooseIcon(event.target.files?.[0])} /></label>
     <fieldset className="pc-server-color-field"><legend>Cor do servidor</legend><div className="pc-glass-swatch-group" role="radiogroup" aria-label="Cor do servidor">{serverColors.map((item) => <button key={item} type="button" role="radio" aria-checked={color === item} aria-label={`Selecionar cor ${item}`} title={item} className="pc-glass-swatch" style={{ '--swatch-color': item }} onClick={() => setColor(item)}><span /></button>)}</div></fieldset>
     <label className="pc-server-name-label"><span>Nome do servidor <b>*</b></span><input autoFocus required minLength={2} maxLength={80} value={value} onChange={(event) => setValue(event.target.value)} /></label>
-    <small className="pc-server-create-note">Ao criar um servidor, você concorda com as <span>diretrizes da comunidade</span> do POLCORD.</small>
+    <small className="pc-server-create-note">Ao criar um servidor, você concorda com as <span>diretrizes da comunidade</span> do Vision X.</small>
     <footer><button type="button" className="pc-server-create-back" onClick={onClose}>Voltar</button><button className="primary-button" type="submit">Criar</button></footer>
   </form></div>
   return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}><div className="pc-modal-head"><h2>{title}</h2><button type="button" onClick={onClose}><X size={19} /></button></div><p>{dialog.kind === 'join' ? 'Cole o código ou link de convite.' : 'Escolha um nome para continuar.'}</p><label>{dialog.kind === 'join' ? 'Convite' : 'Nome'}<input autoFocus required maxLength={80} readOnly={dialog.kind === 'channel' && type === 'cinema'} value={value} onChange={(event) => setValue(event.target.value)} /></label>{dialog.kind === 'channel' && <div className="pc-type-row"><button type="button" className={type === 'text' ? 'active' : ''} onClick={() => chooseChannelType('text')}><Hash size={17} /> Texto</button><button type="button" className={type === 'voice' ? 'active' : ''} onClick={() => chooseChannelType('voice')}><Volume2 size={17} /> Voz</button><button type="button" className={`pc-cinema-type ${type === 'cinema' ? 'active' : ''}`} onClick={() => chooseChannelType('cinema')}><Popcorn size={17} /> Modo Cinema</button></div>}<footer><button type="button" onClick={onClose}>Cancelar</button><button className="primary-button" type="submit">Salvar</button></footer></form></div>

@@ -6,7 +6,7 @@ function normalizedSpeech(value) {
 
 export function isGamerVoiceCommand(transcript) {
   const speech = normalizedSpeech(transcript)
-  return /\b(?:polcord|pol cord|poll cord|paul cord)\s+modo gamer\b/.test(speech)
+  return /\b(?:vision x|vision|polcord|pol cord|poll cord|paul cord)\s+modo gamer\b/.test(speech)
 }
 
 export function useGamerVoiceCommand(onCommand, onNotice, enabled = true) {
@@ -38,7 +38,7 @@ export function useGamerVoiceCommand(onCommand, onNotice, enabled = true) {
       listening = false
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         blocked = true
-        noticeRef.current?.('Permita o uso do microfone para ativar o comando “Polcord, Modo Gamer”.')
+        noticeRef.current?.('Permita o uso do microfone para ativar o comando “Vision X, Modo Gamer”.')
       }
     }
     recognition.onend = () => {

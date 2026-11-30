@@ -4,7 +4,7 @@ import { adjacentGameIndex, carouselDirectionForKey, carouselRepeatReady, filter
 import './gamer-mode.css'
 
 const previewGames = [
-  { id: 'preview-1', name: 'Sua biblioteca', source: 'POLCORD', accent: '#67e8a5' },
+  { id: 'preview-1', name: 'Sua biblioteca', source: 'Vision X', accent: '#67e8a5' },
   { id: 'preview-2', name: 'Jogos recentes', source: 'No computador', accent: '#8b7cff' },
   { id: 'preview-3', name: 'Conquistas', source: 'Em breve', accent: '#ff7f5c' },
 ]
@@ -112,7 +112,7 @@ export default function GamerMode({ onNotice }) {
   async function openGame(game) {
     scrollBehavior.current = 'smooth'
     setSelectedId(game.id)
-    if (!available || game.id.startsWith('preview-')) return onNotice('A biblioteca de jogos funciona no aplicativo POLCORD para computador.')
+    if (!available || game.id.startsWith('preview-')) return onNotice('A biblioteca de jogos funciona no aplicativo Vision X para computador.')
     try {
       const result = await desktop.launchGame(game.id)
       onNotice(result?.ok ? `Abrindo ${game.name}` : result?.error || `Não foi possível abrir ${game.name}.`)
