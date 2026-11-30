@@ -7,7 +7,7 @@
   .pc-rail, .pc-sidebar, .pc-members, .pc-mobile-scrim { z-index: 20; }
   .pc-profile-pop, .pc-member-preview { z-index: 90 !important; }
   .pc-topline, .pc-status-menu, .pc-voice-chat { z-index: 95; }
-  .pc-rail { width: 62px; height: 100dvh; flex: none; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); overflow-x: hidden; overflow-y: auto; border-right: 1px solid var(--line); border-bottom: 0; scrollbar-width: none; }
+  .pc-rail { width: 62px; height: 100dvh; flex: none; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; padding: 10px 0 calc(88px + env(safe-area-inset-bottom)); overflow-x: hidden; overflow-y: auto; border-right: 1px solid var(--line); border-bottom: 0; scrollbar-width: none; }
   .pc-rail::-webkit-scrollbar { display: none; }
   .pc-rail .rail-list { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
   .pc-server, .pc-server-tile { width: 48px; height: 48px; flex: none; }
@@ -30,7 +30,7 @@
   .pc-message p { font-size: 15px; }
   .pc-message-actions { right: 8px; top: -12px; padding: 5px; gap: 4px; }
   .pc-message-actions button { width: 34px; height: 34px; }
-  .pc-composer { margin: 0 8px calc(8px + env(safe-area-inset-bottom)); padding: 8px; gap: 6px; border-radius: 14px; }
+  .pc-composer { margin: 0 8px calc(88px + env(safe-area-inset-bottom)); padding: 8px; gap: 6px; border-radius: 14px; }
   .pc-composer > button, .pc-attachment-anchor > button { width: 40px; height: 40px; }
   .pc-composer textarea { min-height: 38px; font-size: 16px; line-height: 22px; }
   .pc-members { position: fixed; z-index: 60; inset: 0 0 0 auto; width: min(330px, calc(100vw - 70px)); transform: translateX(105%); transition: transform .22s ease; border-radius: 16px 0 0 16px; box-shadow: -16px 0 40px #000b; }
@@ -101,7 +101,7 @@
   .pc-message p, .pc-hub-direct-text { font-size: 16px; line-height: 1.45; }
   .pc-message-meta button, .pc-hub-direct-meta b { font-size: 14px; }
   .pc-message-meta time, .pc-hub-direct-meta time { font-size: 12px; }
-  .pc-composer { margin: 0 10px calc(10px + env(safe-area-inset-bottom)); padding: 10px; gap: 8px; }
+  .pc-composer { margin: 0 10px calc(88px + env(safe-area-inset-bottom)); padding: 10px; gap: 8px; }
   .pc-composer > button, .pc-attachment-anchor > button { width: 44px; height: 44px; }
   .pc-composer textarea { min-height: 44px; font-size: 17px; line-height: 23px; }
   .pc-members { width: min(350px, calc(100vw - 70px)); }
