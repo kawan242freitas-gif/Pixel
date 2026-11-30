@@ -14,6 +14,7 @@ import Soundboard from './Soundboard.jsx'
 import CallControls from './CallControls.jsx'
 import SearchBar from './SearchBar.jsx'
 import ExpressionPicker from './ExpressionPicker.jsx'
+import { autoResizeTextarea } from './autoResize.js'
 import ServerSettings from './ServerSettings.jsx'
 import UserDock from './UserDock.jsx'
 import { activityIcon, activeActivity, useRichPresence } from './richPresence'
@@ -101,7 +102,10 @@ function formatTime(value) {
   return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: !readSettings().clock24 }).format(new Date(value))
 }
 function displayName(profile) { return profile?.display_name || profile?.username || 'Usuário' }
-function tagStyle(info) { return info?.tag_color ? { background: info.tag_color, color: '#fff' } : undefined }
+function tagStyle(info) {
+  if (!info?.tag_color || !/^#[0-9a-f]{6}$/i.test(info.tag_color)) return undefined
+  return { background: `${info.tag_color}2b`, color: info.tag_color, boxShadow: `inset 0 0 0 1px ${info.tag_color}55` }
+}
 function activeRecado(profile, now = Date.now()) {
   return profile?.custom_status && (!profile.custom_status_expires_at || new Date(profile.custom_status_expires_at).getTime() > now)
     ? profile.custom_status : ''
@@ -225,6 +229,7 @@ export default function App() {
   const [voiceDraft, setVoiceDraft] = useState('')
   const [voiceSending, setVoiceSending] = useState(false)
   const composerInputRef = useRef(null)
+  useEffect(() => { autoResizeTextarea(composerInputRef.current) }, [draft])
   const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false)
   const [selectedAttachment, setSelectedAttachment] = useState(null)
   const [sendingMessage, setSendingMessage] = useState(false)
@@ -1625,7 +1630,7 @@ export default function App() {
     {expressionPicker && <ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickExpression} onClose={() => setExpressionPicker(null)} />}
     {MessageMenu()}
     {serverSettingsOpen && <ServerSettings server={server} canManage={canManage} perms={myPerms} roleEditor={roleEditor} members={visibleMembers} userId={user?.id} onClose={() => setServerSettingsOpen(false)} onNotice={notify} onServersChanged={loadServers} onRolesChanged={loadServers} onCreateInvite={createInvite} />}
-    <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html?v=20261130e" onLoad={(event) => {
+    <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html?v=20261130f" onLoad={(event) => {
       profileEditorLoadedRef.current = true
       const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)
       if (editorProfile?.id) event.currentTarget.contentWindow?.postMessage({ type: 'polcord-profile-init', profile: { ...editorProfile, activityIcon: activityIcon(editorProfile) } }, location.origin)

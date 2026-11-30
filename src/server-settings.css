@@ -47,6 +47,7 @@
 .ss-badges { display: flex; flex-wrap: wrap; gap: 7px; }
 .ss-badges button { width: 44px; height: 44px; display: grid; place-items: center; border: 2px solid transparent; border-radius: 9px; background: #1e1e24; color: #eee; font-size: 19px; cursor: pointer; }
 .ss-badges button.active { border-color: #fff; }
+.ss-badges button.tag-color { border-radius: 10px; }
 .ss-boost-btn { padding: 9px 14px; border: 1px solid #7c6cff; border-radius: 999px; background: linear-gradient(90deg,#4c3bd8,#7c4bff); color: #fff; font-weight: 700; font-size: 12px; }
 .ss-placeholder { margin-top: 12px; width: 240px; height: 120px; border-radius: 12px; background: #2a2a30; }
 .ss-emojis { display: flex; flex-wrap: wrap; gap: 8px; }

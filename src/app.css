@@ -277,7 +277,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-composer > button, .pc-attachment-anchor > button { align-self: center; border: 0; padding: 0; background: transparent; color: #b5b5b5; width: 30px; height: 32px; display: grid; place-items: center; flex: none; line-height: 0; }
 .pc-composer > button svg, .pc-attachment-anchor > button svg { width: 20px; height: 20px; }
 .pc-composer > button:hover, .pc-attachment-anchor > button:hover { color: #fff; }
-.pc-composer textarea { background: transparent; color: #eee; border: 0; outline: 0; resize: none; flex: 1; min-height: 28px; max-height: 120px; line-height: 28px; min-width: 0; font-size: 14px; }
+.pc-composer textarea { background: transparent; color: #eee; border: 0; outline: 0; resize: none; flex: 1; min-height: 28px; max-height: 55dvh; line-height: 24px; min-width: 0; font-size: 14px; field-sizing: content; overflow-y: hidden; }
+.pc-composer textarea::-webkit-scrollbar { width: 6px; }
 .pc-composer textarea:focus, .pc-composer textarea:focus-visible { border: 0; outline: none; box-shadow: none; }
 .pc-composer textarea::placeholder { color: #777; }
 .pc-attachment-anchor { position: relative; display: flex; align-items: center; align-self: center; height: 32px; flex: none; }

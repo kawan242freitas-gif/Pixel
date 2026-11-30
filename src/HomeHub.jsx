@@ -12,6 +12,7 @@ import { useAvatarImage } from './avatarImage.js'
 import GlassInput from './GlassInput.jsx'
 import SearchField from './SearchField.jsx'
 import SearchBar from './SearchBar.jsx'
+import { autoResizeTextarea } from './autoResize.js'
 import './home-hub.css'
 import './friends.css'
 
@@ -49,6 +50,8 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const [directMessages, setDirectMessages] = useState([])
   const [sendingDirect, setSendingDirect] = useState(false)
   const [draft, setDraft] = useState('')
+  const hubComposerRef = useRef(null)
+  useEffect(() => { autoResizeTextarea(hubComposerRef.current) }, [draft])
   const [audience, setAudience] = useState('Público')
   const [attachment, setAttachment] = useState(null)
   const [posts, setPosts] = useState(() => readPosts(profile, people))
@@ -399,7 +402,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
       </main>{renderMemberProfileCard?.(selectedMember, { embedded: true, onClose: () => setSelectedPerson(null), onConversation: () => document.querySelector('.pc-hub-direct-composer input')?.focus() })}</div> : section === 'friends' ? FriendsView() : section === 'gamer' ? <GamerMode onNotice={onNotice} /> : <main className="pc-hub-feed">
         <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => onNotice('Criador de histórias será aberto em breve.')}><span className="pc-hub-story-ring own"><Avatar person={profile} size={44} /><i>+</i></span><small>Sua história</small></button>{storyPeople.slice(0, 7).map((person) => <button key={storyId(person)} onClick={() => openStory(person)} aria-label={`Ver história de ${nameOf(person)}`}><span className="pc-hub-story-ring"><Avatar person={person} size={44} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
 
-        <section className="pc-hub-composer"><div><Avatar person={profile} size={40} /><textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Compartilhe alguma coisa..." rows={1} /><button onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button></div>{attachment && <div className="pc-hub-attachment"><Paperclip size={15} />{attachment.question || attachment.name}<button onClick={() => setAttachment(null)} aria-label="Remover anexo">×</button></div>}<footer><input ref={fileInput} type="file" hidden onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = '' }} /><button onClick={() => openPicker('image')}><ImageIcon />Imagem</button><button onClick={() => openPicker('video')}><Video />Vídeo</button><button onClick={addPoll}><ListChecks />Enquete</button><button onClick={() => openPicker('file')}><Paperclip />Anexo</button><span /><button className="pc-hub-audience" onClick={() => setAudience((value) => value === 'Público' ? 'Amigos' : 'Público')}>{audience}</button><button className="pc-hub-publish" disabled={!draft.trim() && !attachment} onClick={addPost}>Publicar</button></footer></section>
+        <section className="pc-hub-composer"><div><Avatar person={profile} size={40} /><textarea ref={hubComposerRef} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Compartilhe alguma coisa..." rows={1} /><button onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button></div>{attachment && <div className="pc-hub-attachment"><Paperclip size={15} />{attachment.question || attachment.name}<button onClick={() => setAttachment(null)} aria-label="Remover anexo">×</button></div>}<footer><input ref={fileInput} type="file" hidden onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = '' }} /><button onClick={() => openPicker('image')}><ImageIcon />Imagem</button><button onClick={() => openPicker('video')}><Video />Vídeo</button><button onClick={addPoll}><ListChecks />Enquete</button><button onClick={() => openPicker('file')}><Paperclip />Anexo</button><span /><button className="pc-hub-audience" onClick={() => setAudience((value) => value === 'Público' ? 'Amigos' : 'Público')}>{audience}</button><button className="pc-hub-publish" disabled={!draft.trim() && !attachment} onClick={addPost}>Publicar</button></footer></section>
 
         <div className="pc-hub-feed-head"><span>{sectionLabels[section]}</span><small>{visiblePosts.length} publicações</small></div>
         {section === 'events' ? <section className="pc-hub-events"><article><CalendarDays /><div><b>Encontro da comunidade</b><span>Hoje · 20:00</span></div><button onClick={() => onNotice('Presença confirmada')}>Participar</button></article><article><Film /><div><b>Noite de vídeos</b><span>Sábado · 21:30</span></div><button onClick={() => onNotice('Lembrete ativado')}>Lembrar</button></article></section>
