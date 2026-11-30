@@ -65,9 +65,15 @@
   .pc-hub-friends { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 12px; height: 100%; max-height: none; margin: 0; padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); border-radius: 0; }
   .pc-friends-head { flex: none; justify-content: flex-start; min-height: 44px; }
   .pc-friends-tabs { margin-left: 0; }
+  .pc-friends-crumb { flex: none; }
+  .pc-friends-tabs { flex: 1; justify-content: space-between; gap: 4px; margin-left: 8px; }
+  .pc-friends-tabs button, .pc-friends-pending, .pc-friends-add { flex: 1; min-width: 0; height: 38px; padding: 0 6px; border-radius: 8px; font-size: 10px; line-height: 1.15; overflow-wrap: anywhere; text-align: center; }
+  .pc-friends-tabs button.active { background: rgba(255,255,255,.14); }
+  .pc-friends-head > svg { width: 20px; height: 20px; flex: none; }
   .pc-add-friend { flex: 1; min-height: 0; overflow-y: auto; padding: 0; }
   .pc-add-friend-form { max-width: none; }
-  .pc-add-friend-row { flex-wrap: wrap; }
+  .pc-add-friend-row { flex-wrap: nowrap; gap: 6px; }
+  .pc-add-friend-row .pc-add-friend-send { flex: 0 0 auto; height: 38px; padding: 0 10px; font-size: 11px; white-space: nowrap; }
   .pc-add-result { min-height: 56px; }
   .pc-hub-direct-view { padding: 0; }
   .pc-hub-direct-messages { padding: 12px 10px; }
