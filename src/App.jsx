@@ -1456,6 +1456,22 @@ export default function App() {
     if (!remaining.length) setAccountsModalOpen(false)
   }
 
+  async function leaveAccount() {
+    if (!supabase) return
+    await supabase.auth.signOut({ scope: 'local' })
+    setSession(null); setProfile(null); setServers([]); setCategories([]); setChannels([]); setMembers([]); setMessages([])
+    setDialog(null); setProfileOpen(false)
+    if (user?.id) setKnownAccounts(forgetAccount(user.id))
+  }
+  async function deleteAccount() {
+    if (!supabase || !user?.id) return false
+    const { error } = await supabase.rpc('delete_user_account')
+    if (error) { notify(error.message); return false }
+    await leaveAccount()
+    notify('Conta excluída')
+    return true
+  }
+
   if (!authReady) return <div className="loading-page">Carregando Vision X...</div>
   if (hasSupabase && (!session || addingAccount)) return <><AuthScreen onNotice={notify} onAuthenticated={addAccountSession} onCancel={session && addingAccount ? () => setAddingAccount(false) : null} switchingAccount={addingAccount} />{notice && <div className="toast">{notice}</div>}</>
   const currentRecado = activeRecado(profile, recadoNow)
@@ -1676,7 +1692,7 @@ export default function App() {
       if (editorProfile?.id) event.currentTarget.contentWindow?.postMessage({ type: 'polcord-profile-init', profile: { ...editorProfile, activityIcon: activityIcon(editorProfile) } }, location.origin)
     }} /></div>
     {soundboardOpen && call.joined && <Soundboard anchorRef={soundboardTriggerRef} serverId={serverId} serverName={server?.name || 'Servidor'} userId={user?.id} canManage={canManage} onClose={() => setSoundboardOpen(false)} onNotice={notify} onPlay={call.playRegisteredSound} onVolumeChange={setSoundboardVolume} />}
-    {dialog?.kind === 'settings' && <SettingsPanel profile={profile} appearance={profileAppearance} onClose={() => setDialog(null)} onEditProfile={() => { setDialog(null); setProfileEditorOpen(true) }} onLogout={() => leaveAccount(false)} onNotice={notify} onNameChange={async (value) => {
+    {dialog?.kind === 'settings' && <SettingsPanel profile={profile} appearance={profileAppearance} onClose={() => setDialog(null)} onEditProfile={() => { setDialog(null); setProfileEditorOpen(true) }} onLogout={() => leaveAccount()} onDeleteAccount={deleteAccount} ownedServers={servers.filter((item) => item.owner_id === user?.id)} onNotice={notify} onNameChange={async (value) => {
       if (!requireBackend()) return false
       const { error } = await supabase.from('profiles').update({ display_name: value }).eq('id', user.id)
       if (error) { notify(error.message); return false }
