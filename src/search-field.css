@@ -5,7 +5,7 @@
 .gsf-control:focus-within { box-shadow: inset 0 1px 1px rgba(255,255,255,.2), inset 0 0 0 2px rgba(129,140,248,.65), 0 0 18px -4px rgba(129,140,248,.45); }
 .gsf-icon { flex: none; color: rgba(255,255,255,.45); }
 .gsf-control:focus-within .gsf-icon { color: rgba(255,255,255,.7); }
-.gsf-control input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: #f4f1f6; font: 500 13px/1.4 var(--font-sans, system-ui, sans-serif); caret-color: #a5b4fc; }
+.gsf-control input { flex: 1; min-width: 0; height: 100%; border: 0 !important; border-radius: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; padding: 0; color: #f4f1f6; font: 500 13px/1.4 var(--font-sans, system-ui, sans-serif); caret-color: #a5b4fc; -webkit-appearance: none; appearance: none; }
 .gsf-control input::placeholder { color: rgba(255,255,255,.34); }
 .gsf-control input::-webkit-search-cancel-button { -webkit-appearance: none; }
 .gsf-clear { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 999px; background: rgba(255,255,255,.1); color: #cfc9d6; cursor: pointer; }

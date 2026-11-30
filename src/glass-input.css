@@ -5,5 +5,5 @@
 .wg-glass-icon { flex: none; display: inline-flex; color: rgba(255,255,255,.35); transition: color .15s; }
 .wg-glass-input.is-focused .wg-glass-icon { color: rgba(255,255,255,.55); }
 .wg-glass-input.is-focused { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35), 0 0 16px rgba(255,255,255,.08); }
-.wg-glass-content input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #fff; font: 500 13px/1.4 var(--font-sans, system-ui, sans-serif); caret-color: rgba(255,255,255,.7); }
+.wg-glass-content input { width: 100%; min-width: 0; border: 0 !important; border-radius: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; padding: 0; color: #fff; font: 500 13px/1.4 var(--font-sans, system-ui, sans-serif); caret-color: rgba(255,255,255,.7); -webkit-appearance: none; appearance: none; }
 .wg-glass-content input::placeholder { color: rgba(255,255,255,.3); }
