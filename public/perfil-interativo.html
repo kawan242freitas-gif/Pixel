@@ -77,25 +77,22 @@
 .music-clip-actions .music-primary:hover, .music-lyrics-dialog .music-primary:hover { background: #ff4264; }
 .music-clip-actions .music-save-start { background: #ec3053; color: #fff; }
 .music-clip-actions .music-save-start:hover:not(:disabled) { background: #ff4264; }
-.music-timeline { display: grid; gap: 7px; min-width: 0; }
-.music-timeline-heading { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; color: #b8a9ae; font-size: 10px; }
-.music-timeline-heading strong { color: #f4e9ed; font-size: 11px; white-space: nowrap; }
-.music-timeline-track { position: relative; height: 59px; outline: none; cursor: grab; touch-action: none; user-select: none; }
-.music-timeline-track:active { cursor: grabbing; }
-.music-timeline-track:focus-visible { outline: 2px solid #ec3053; outline-offset: 3px; border-radius: 5px; }
-.music-timeline-rail { position: absolute; top: 8px; left: 0; right: 0; height: 26px; border: 1px solid #765963; border-radius: 5px; background: linear-gradient(180deg,#3d3035,#2b252a); }
-.music-timeline-tick { position: absolute; top: 8px; z-index: 1; height: 26px; border-left: 1px solid #d8bdc781; pointer-events: none; }
-.music-timeline-tick small { position: absolute; top: 33px; left: 0; transform: translateX(-50%); color: #b7a9af; font-size: 9px; white-space: nowrap; }
-.music-timeline-tick:first-of-type small { transform: none; }
-.music-timeline-tick.is-last small { transform: translateX(-100%); }
-.music-timeline-selection { position: absolute; top: 3px; z-index: 2; height: 36px; border: 2px solid #fff; border-radius: 7px; background: #ec305344; box-shadow: 0 1px 12px #0008, inset 0 0 0 1px #ec305370; pointer-events: none; }
-.clip-edge { position:absolute; top:-2px; bottom:-2px; width:14px; pointer-events:auto; cursor:ew-resize; touch-action:none; }
-.clip-edge.left { right:100%; margin-right:-3px; }
-.clip-edge.right { left:100%; margin-left:-3px; }
-.clip-edge::after { content:''; position:absolute; top:8px; bottom:8px; width:4px; border-radius:3px; background:white; }
-.clip-edge.left::after { right:0; } .clip-edge.right::after { left:0; }
-.music-timeline-playhead { position: absolute; top: 1px; bottom: 1px; left: 0; width: 2px; transform: translateX(-50%); border-radius: 2px; background: #fff; box-shadow: 0 0 5px #fff; opacity: 0; }
-.music-timeline-playhead.is-playing { opacity: 1; }
+.xp-play { display: grid; gap: 9px; min-width: 0; }
+.xp-play-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; color: #b8a9ae; font-size: 10px; }
+.xp-play-head strong { color: #f4e9ed; font-size: 11px; white-space: nowrap; }
+.xp-play-track { position: relative; height: 58px; outline: none; cursor: pointer; touch-action: none; user-select: none; }
+.xp-play-track:focus-visible { outline: 2px solid #ec3053; outline-offset: 3px; border-radius: 6px; }
+.xp-play-rail { position: absolute; top: 10px; left: 0; right: 0; height: 22px; border-radius: 6px; background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff12; }
+.xp-play-tick { position: absolute; top: 10px; z-index: 1; height: 22px; border-left: 1px solid #ffffff24; pointer-events: none; }
+.xp-play-tick small { position: absolute; top: 26px; left: 0; transform: translateX(-50%); color: #b7a9af; font-size: 9px; white-space: nowrap; }
+.xp-play-tick:first-of-type small { transform: none; }
+.xp-play-tick.is-last small { transform: translateX(-100%); }
+.xp-play-selection { position: absolute; top: 6px; z-index: 2; height: 30px; border-radius: 8px; background: #ec305366; box-shadow: inset 0 0 0 1px #ff7d96; pointer-events: none; }
+.xp-play-handle { position: absolute; top: -2px; bottom: -2px; width: 12px; pointer-events: auto; cursor: ew-resize; touch-action: none; border-radius: 4px; background: #fff; box-shadow: 0 1px 4px #0008; }
+.xp-play-handle.left { left: -2px; }
+.xp-play-handle.right { right: -2px; }
+.xp-play-playhead { position: absolute; top: 2px; bottom: 2px; left: 0; width: 2px; transform: translateX(-50%); border-radius: 2px; background: #fff; box-shadow: 0 0 5px #fff; opacity: 0; }
+.xp-play-playhead.is-playing { opacity: 1; }
 .music-clip > p { font-size: 10px; }
 .music-lyrics-list { display: grid; align-content: start; gap: 0; max-height: 180px; overflow-y: auto; scrollbar-width: thin; }
 .music-lyrics-list.is-active { max-height: 260px; }
