@@ -38,6 +38,8 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+.pc-search input, .pc-hub-chat-search input, .pset-search input, .pc-soundboard-search input, .xp-search input, .ss-role-tools input, .ss-perm-search input { border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; border-radius: 0 !important; }
+.xp-search input { width: 100%; height: 100%; color: #eee; font-size: 12px; }
 html, body, #root { width: 100%; height: 100%; margin: 0; }
 body {
   background: #000;

@@ -1094,7 +1094,7 @@ export default function App() {
   }
   useEffect(() => {
     if (!expressionPicker) return undefined
-    const close = (event) => { if (!(event.target instanceof Element) || !event.target.closest('.expr-pop, .pc-expr-trigger')) setExpressionPicker(null) }
+    const close = (event) => { if (!(event.target instanceof Element) || !event.target.closest('.xp-pop, .pc-expr-trigger')) setExpressionPicker(null) }
     const escape = (event) => { if (event.key === 'Escape') setExpressionPicker(null) }
     document.addEventListener('pointerdown', close)
     document.addEventListener('keydown', escape)
