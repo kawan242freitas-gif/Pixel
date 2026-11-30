@@ -4,6 +4,8 @@ import {
   Link, MessageCircle, MoreHorizontal, Shield, Smile, Sparkles, Trash2, UserPlus, Users, X,
 } from 'lucide-react'
 import { supabase } from './supabase'
+import Roles from './Roles.jsx'
+import { hasPermission } from './permissions.js'
 import './server-settings.css'
 
 const COLORS = ['#1e1f24', '#ff2e93', '#f23c2d', '#ff8a1f', '#ffd439', '#a239d6', '#2196f3', '#20d0a8', '#5a9e2d', '#3a3a3a']
@@ -35,7 +37,11 @@ const NAV = [
 
 function nameOf(person) { return person?.display_name || person?.username || 'Usuário' }
 
-export default function ServerSettings({ server, canManage, members = [], userId, onClose, onNotice, onServersChanged, onCreateInvite }) {
+export default function ServerSettings({ server, canManage, perms = {}, roleEditor, members = [], userId, onClose, onNotice, onServersChanged, onRolesChanged, onCreateInvite }) {
+  const canCreateExpressions = hasPermission(perms, 'create_expressions')
+  const canManageExpressions = hasPermission(perms, 'manage_expressions')
+  const canInvite = hasPermission(perms, 'create_instant_invite')
+  const canManageRoles = hasPermission(perms, 'manage_roles')
   const [section, setSection] = useState('profile')
   const [name, setName] = useState(server?.name || '')
   const [description, setDescription] = useState(server?.description || '')
@@ -273,32 +279,33 @@ export default function ServerSettings({ server, canManage, members = [], userId
     if (section === 'emoji') return <>
       <h2>Emoji</h2>
       <p className="ss-lead">Adicione até 50 emojis customizados que todos podem usar neste servidor. Emojis de GIFs animados serão usados por membros com o Discord Nitro.</p>
-      <section className="ss-block"><button type="button" className="ss-btn primary" disabled={!canManage} onClick={() => emojiInput.current?.click()}>Enviar emoji</button><input ref={emojiInput} type="file" accept="image/png,image/gif,image/webp,image/jpeg" hidden onChange={(e) => openEmojiModal(e.target.files?.[0])} /><p>Se você quiser enviar vários emojis ou pular o editor, arraste e solte o(s) arquivo(s) nesta página. Os emojis serão nomeados usando o nome do arquivo.</p></section>
-      <section className="ss-block"><h3>Emoji</h3><p>{Math.max(0, 50 - emojis.length)} espaços disponíveis</p><div className="ss-emoji-table"><div className="ss-emoji-head"><span>Imagem</span><span>Nome</span><span>Enviado por</span></div>{emojis.map((row) => <div className="ss-emoji-row" key={row.id}>{emojiUrls[row.id] ? <img src={emojiUrls[row.id]} alt={row.name} /> : <span>🖼️</span>}<span>{row.name}</span><span className="ss-emoji-sender"><span className="ss-avatar">{(nameOf(emojiProfiles[row.uploaded_by])[0] || '?').toUpperCase()}</span>{nameOf(emojiProfiles[row.uploaded_by])}<button type="button" title="Editar emoji" disabled={!canManage} onClick={() => openEmojiEdit(row)}><Pencil size={14} /></button><button type="button" title="Remover emoji" disabled={!canManage} onClick={() => void removeEmoji(row)}><Trash2 size={14} /></button></span></div>)}</div></section>
+      <section className="ss-block"><button type="button" className="ss-btn primary" disabled={!canCreateExpressions} onClick={() => emojiInput.current?.click()}>Enviar emoji</button><input ref={emojiInput} type="file" accept="image/png,image/gif,image/webp,image/jpeg" hidden onChange={(e) => openEmojiModal(e.target.files?.[0])} /><p>Se você quiser enviar vários emojis ou pular o editor, arraste e solte o(s) arquivo(s) nesta página. Os emojis serão nomeados usando o nome do arquivo.</p></section>
+      <section className="ss-block"><h3>Emoji</h3><p>{Math.max(0, 50 - emojis.length)} espaços disponíveis</p><div className="ss-emoji-table"><div className="ss-emoji-head"><span>Imagem</span><span>Nome</span><span>Enviado por</span></div>{emojis.map((row) => <div className="ss-emoji-row" key={row.id}>{emojiUrls[row.id] ? <img src={emojiUrls[row.id]} alt={row.name} /> : <span>🖼️</span>}<span>{row.name}</span><span className="ss-emoji-sender"><span className="ss-avatar">{(nameOf(emojiProfiles[row.uploaded_by])[0] || '?').toUpperCase()}</span>{nameOf(emojiProfiles[row.uploaded_by])}<button type="button" title="Editar emoji" disabled={!canManageExpressions} onClick={() => openEmojiEdit(row)}><Pencil size={14} /></button><button type="button" title="Remover emoji" disabled={!canManageExpressions} onClick={() => void removeEmoji(row)}><Trash2 size={14} /></button></span></div>)}</div></section>
       <section className="ss-block"><h3>Emojis animados</h3><p>50 espaços disponíveis</p><div className="ss-animated-empty">Nenhum</div></section>
     </>
+    if (section === 'roles') return <Roles server={server} members={members} canManage={canManageRoles} editor={roleEditor} onNotice={onNotice} onRolesChanged={onRolesChanged} />
     if (section === 'members') return <>
       <h2>Membros</h2><p className="ss-lead">{members.length} membros neste servidor.</p>
       <div className="ss-list">{members.map((item) => <div key={item.user_id} className="ss-list-row"><span className="ss-avatar">{(nameOf(item.profiles)[0] || '?').toUpperCase()}</span><span>{nameOf(item.profiles)}<small>@{item.profiles?.username || 'usuario'}</small></span><em>{item.role === 'owner' ? 'Dono' : item.role === 'admin' ? 'Administrador' : 'Membro'}</em></div>)}</div>
     </>
     if (section === 'invites') return <>
       <h2>Convites</h2><p className="ss-lead">Convide pessoas para o seu servidor.</p>
-      {canManage && <button type="button" className="ss-btn primary" onClick={async () => { await onCreateInvite?.(); const { data } = await supabase.from('server_invites').select('code,created_at').eq('server_id', server.id).order('created_at', { ascending: false }); setInviteRows(data || []) }}>Criar convite</button>}
+      {canInvite && <button type="button" className="ss-btn primary" onClick={async () => { await onCreateInvite?.(); const { data } = await supabase.from('server_invites').select('code,created_at').eq('server_id', server.id).order('created_at', { ascending: false }); setInviteRows(data || []) }}>Criar convite</button>}
       <div className="ss-list">{inviteRows.map((item) => <div key={item.code} className="ss-list-row"><Link size={16} /><span>{item.code}<small>{location.origin}/invite/{item.code}</small></span></div>)}</div>
     </>
     if (section === 'soundboard') return <>
       <h2>Painel de efeitos sonoros</h2>
       <p className="ss-lead">Envie reações sonoras personalizadas que qualquer pessoa neste servidor pode usar. Os membros do Nitro poderão acessar esses sons em qualquer servidor.</p>
-      <div className="ss-sounds-empty"><h3>{sounds.length ? `${sounds.length} ${sounds.length === 1 ? 'som' : 'sons'}` : 'Nenhum som'}</h3><p>{sounds.length ? 'Use os sons na chamada pelo painel de sons.' : 'Comece a festa enviando um som'}</p><button type="button" className="ss-btn primary" disabled={!canManage} onClick={() => soundInput.current?.click()}>Enviar som</button><input ref={soundInput} type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm" hidden onChange={(e) => openSoundModal(e.target.files?.[0])} /></div>
-      <div className="ss-sound-list">{sounds.map((row) => <div className="ss-sound-row" key={row.id}><button type="button" className="ss-sound-play" title={`Ouvir ${row.name}`} onClick={() => { const audio = new Audio(soundUrls[row.id]); audio.volume = row.volume ?? 0.8; void audio.play() }}>▶</button><span>{row.name}<small>Volume {Math.round((row.volume ?? 0.8) * 100)}%</small></span><button type="button" title="Remover som" disabled={!canManage} onClick={() => void removeSound(row)}><Trash2 size={15} /></button></div>)}</div>
+      <div className="ss-sounds-empty"><h3>{sounds.length ? `${sounds.length} ${sounds.length === 1 ? 'som' : 'sons'}` : 'Nenhum som'}</h3><p>{sounds.length ? 'Use os sons na chamada pelo painel de sons.' : 'Comece a festa enviando um som'}</p><button type="button" className="ss-btn primary" disabled={!canCreateExpressions} onClick={() => soundInput.current?.click()}>Enviar som</button><input ref={soundInput} type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm" hidden onChange={(e) => openSoundModal(e.target.files?.[0])} /></div>
+      <div className="ss-sound-list">{sounds.map((row) => <div className="ss-sound-row" key={row.id}><button type="button" className="ss-sound-play" title={`Ouvir ${row.name}`} onClick={() => { const audio = new Audio(soundUrls[row.id]); audio.volume = row.volume ?? 0.8; void audio.play() }}>▶</button><span>{row.name}<small>Volume {Math.round((row.volume ?? 0.8) * 100)}%</small></span><button type="button" title="Remover som" disabled={!canManageExpressions} onClick={() => void removeSound(row)}><Trash2 size={15} /></button></div>)}</div>
     </>
     if (section === 'stickers') return <>
       <h2>Figurinhas</h2>
       <div className="ss-boost-banner"><div><b>Hora de Impulsionar</b><p>Impulsione seu servidor para o nível 1 e aproveite mais figurinhas e outras vantagens. Cada nível desbloqueia mais espaços de figurinha e novos benefícios para todos.</p><div className="ss-row"><button type="button" className="ss-boost-btn light" disabled>Impulsionar servidor</button><button type="button" className="ss-boost-btn light" disabled>Saiba mais</button></div></div></div>
       <section className="ss-block sticker-timeline">
         <div className="ss-timeline-dot on" /><div><h3>Nenhum impulso de servidor</h3><p>Ninguém impulsionou este servidor ainda. Tente perguntar se algum membro teria condições de apresentar sua comunidade com vantagens para todos!</p></div>
-        <div className="ss-sticker-grid-head"><div><b>Espaços grátis</b><span>{Math.max(0, 5 - stickers.length)} de 5 espaços disponíveis</span></div><button type="button" className="ss-btn primary" disabled={!canManage} onClick={() => stickerInput.current?.click()}>Enviar figurinha</button><input ref={stickerInput} type="file" accept="image/png,image/jpeg,image/gif" hidden onChange={(e) => openStickerModal(e.target.files?.[0])} /></div>
-        <div className="ss-sticker-grid">{stickers.map((row) => <button type="button" key={row.id} title={`Remover ${row.name}`} disabled={!canManage} onClick={() => void removeSticker(row)}>{stickerUrls[row.id] ? <img src={stickerUrls[row.id]} alt={row.name} /> : '🖼️'}<span>{row.name}</span><Trash2 size={13} /></button>)}{Array.from({ length: Math.max(0, 5 - stickers.length) }).map((_, index) => <div className="ss-sticker-empty" key={`empty-${index}`}>🖼️</div>)}</div>
+        <div className="ss-sticker-grid-head"><div><b>Espaços grátis</b><span>{Math.max(0, 5 - stickers.length)} de 5 espaços disponíveis</span></div><button type="button" className="ss-btn primary" disabled={!canCreateExpressions} onClick={() => stickerInput.current?.click()}>Enviar figurinha</button><input ref={stickerInput} type="file" accept="image/png,image/jpeg,image/gif" hidden onChange={(e) => openStickerModal(e.target.files?.[0])} /></div>
+        <div className="ss-sticker-grid">{stickers.map((row) => <button type="button" key={row.id} title={`Remover ${row.name}`} disabled={!canManageExpressions} onClick={() => void removeSticker(row)}>{stickerUrls[row.id] ? <img src={stickerUrls[row.id]} alt={row.name} /> : '🖼️'}<span>{row.name}</span><Trash2 size={13} /></button>)}{Array.from({ length: Math.max(0, 5 - stickers.length) }).map((_, index) => <div className="ss-sticker-empty" key={`empty-${index}`}>🖼️</div>)}</div>
       </section>
       {[['Nível 1', '2 impulsos de', '+10 espaços de figurinha'], ['Nível 2', '7 impulsos de', '+15 espaços de figurinha (total de 30)'], ['Nível 3', '14 impulsos de', '+30 espaços de figurinha (total de 60)']].map(([level, cost, gain]) => <section className="ss-block ss-boost-level" key={level}><div className="ss-level-head"><b>{level}</b><span>{cost} 🔒</span></div><div className="ss-level-body"><span>🔒</span><p>{gain}</p><button type="button" className="ss-buy-btn" disabled>Comprar nível</button></div></section>)}
     </>

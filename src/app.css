@@ -131,6 +131,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-channel-scroll { min-height: 0; overflow-y: auto; flex: 1; padding: 7px 8px 10px; scrollbar-width: thin; scrollbar-color: #393939 transparent; }
 .pc-event-link { width: 100%; text-align: left; background: none; border: 0; color: #bdbdbd; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 9px; padding: 8px 12px; border-bottom: 1px solid var(--line); margin-bottom: 7px; }
 .pc-event-link svg { width: 18px; height: 18px; flex: none; }
+.pc-no-channel-access { margin: 14px 10px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; color: #9a94a3; font-size: 12px; line-height: 1.5; }
 .pc-channel-group { margin: 15px 0 9px; }
 .pc-group-heading { color: #818181; display: flex; align-items: center; justify-content: space-between; text-transform: none; font-size: 12px; font-weight: 800; padding: 0 10px 6px 12px; }
 .pc-group-heading button { border: 0; background: none; color: #969696; display: grid; place-items: center; padding: 0; }

@@ -23,6 +23,7 @@ import { useAvatarImage } from './avatarImage.js'
 import CinemaChannel from './CinemaChannel.jsx'
 import { selectCallStage, sortCallParticipants } from './callStage.js'
 import { groupMessageReactions, quickReactionEmojis, readRecentEmojis, rememberEmoji } from './messageReactions.js'
+import { EVERYONE_PERMISSIONS, hasPermission, mergeRolePermissions } from './permissions.js'
 
 const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
@@ -215,6 +216,8 @@ export default function App() {
   const [messages, setMessages] = useState(hasSupabase ? [] : demoMessages)
   const [draft, setDraft] = useState('')
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false)
+  const [myRolePerms, setMyRolePerms] = useState({})
+  const [myRolePosition, setMyRolePosition] = useState(-1)
   const [voiceChatOpen, setVoiceChatOpen] = useState(false)
   const [voiceDraft, setVoiceDraft] = useState('')
   const [voiceSending, setVoiceSending] = useState(false)
@@ -537,7 +540,32 @@ export default function App() {
   const server = servers.find((item) => item.id === serverId)
   const channel = channels.find((item) => item.id === channelId)
   const myRole = members.find((item) => item.user_id === user?.id)?.role
-  const canManage = ['owner', 'admin'].includes(myRole) || !hasSupabase
+  const isServerLeader = ['owner', 'admin'].includes(myRole) || !hasSupabase
+  const myPerms = isServerLeader ? { administrator: true } : myRolePerms
+  const can = (key) => hasPermission(myPerms, key)
+  const canManage = can('manage_guild')
+  const canManageRoles = can('manage_roles')
+  const roleEditor = { isLeader: isServerLeader, position: myRolePosition, permissions: myPerms }
+
+  useEffect(() => {
+    if (!hasSupabase || !user?.id || !serverId) { setMyRolePerms({}); setMyRolePosition(-1); return undefined }
+    let active = true
+    void Promise.all([
+      supabase.from('roles').select('id,permissions,is_everyone,position').eq('server_id', serverId),
+      supabase.from('member_roles').select('role_id').eq('server_id', serverId).eq('user_id', user.id),
+    ]).then(([rolesResult, assignedResult]) => {
+      if (!active) return
+      const assigned = new Set((assignedResult.data || []).map((item) => item.role_id))
+      const rows = rolesResult.data || []
+      const everyone = rows.find((role) => role.is_everyone)
+      const base = everyone ? rows : [{ is_everyone: true, permissions: EVERYONE_PERMISSIONS, position: -1 }, ...rows]
+      setMyRolePerms(mergeRolePermissions(base, assigned))
+      let top = -1
+      for (const role of base) if (role.is_everyone || assigned.has(role.id)) top = Math.max(top, role.position || 0)
+      setMyRolePosition(top)
+    })
+    return () => { active = false }
+  }, [user?.id, serverId, hasSupabase])
   const previewMember = visibleMembers.find((item) => item.user_id === memberPreview?.userId)
   function toggleMemberPreview(event, userId, side = 'right') {
     event.stopPropagation()
@@ -852,7 +880,9 @@ export default function App() {
     }
   }, [serverId, channelId])
 
+  const canViewChannels = can('view_channels')
   const groups = useMemo(() => {
+    if (!canViewChannels) return []
     const sorted = [...channels].sort((a, b) => a.position - b.position)
     const result = []
     for (const type of ['text', 'voice']) {
@@ -864,7 +894,7 @@ export default function App() {
       result.push({ id: category.id, name: category.name, items })
     }
     return result
-  }, [channels, categories])
+  }, [channels, categories, canViewChannels])
   const filteredMessages = useMemo(() => search.trim()
     ? messages.filter((item) => item.content.toLowerCase().includes(search.toLowerCase()))
     : messages, [messages, search])
@@ -888,12 +918,14 @@ export default function App() {
 
   async function submitMessage(event) {
     event?.preventDefault()
+    if (!can('send_messages')) return notify('Você não tem permissão para enviar mensagens neste servidor.')
     if (sendingMessage || (!draft.trim() && !selectedAttachment) || !channel || channel.type !== 'text' || !user || !requireBackend()) return
     setSendingMessage(true)
     let uploadedPath = null
     let messageSaved = false
     try {
       const content = draft.trim() || (selectedAttachment?.kind === 'photo' ? 'Foto' : selectedAttachment?.file.name.slice(0, 255))
+      if (!can('mention_everyone') && /@(everyone|here)\b/i.test(content)) return notify('Você não tem permissão para mencionar @everyone ou @here neste servidor.')
       const row = { channel_id: channel.id, author_id: user.id, content }
       if (selectedAttachment) {
         const { file, kind } = selectedAttachment
@@ -935,6 +967,7 @@ export default function App() {
   }
   async function toggleMessageReaction(item, emoji) {
     if (!user || !requireBackend()) return
+    if (!can('add_reactions')) return notify('Você não tem permissão para adicionar reações neste servidor.')
     const active = item.reactions?.some((reaction) => reaction.user_id === user.id && reaction.emoji === emoji)
     const query = supabase.from('message_reactions')
     const { error } = active
@@ -994,7 +1027,7 @@ export default function App() {
       { sep: true },
       { icon: <Smile size={16} />, label: 'Remover reações', chevron: true, noop: true, danger: true },
       { icon: <X size={16} />, label: 'Remover todas as reações', noop: true, danger: true },
-      ...(own ? [{ sep: true }, { icon: <Trash2 size={16} />, label: 'Excluir mensagem', action: () => deleteMessage(item), danger: true }] : []),
+      ...(own || can('manage_messages') ? [{ sep: true }, { icon: <Trash2 size={16} />, label: 'Excluir mensagem', action: () => deleteMessage(item), danger: true }] : []),
     ]
     return <div className="pc-message-menu" style={{ left: messageMenu.x, top: messageMenu.y }} onPointerDown={(event) => event.stopPropagation()} role="menu" aria-label="Opções da mensagem">
       <div className="pc-message-menu-emojis">{quickReactions.map((emoji) => <button key={emoji} type="button" title={`Reagir com ${emoji}`} onClick={() => { void toggleMessageReaction(item, emoji); setMessageMenu(null) }}>{emoji}</button>)}</div>
@@ -1003,6 +1036,7 @@ export default function App() {
   }
   async function deleteMessage(item) {
     if (!requireBackend()) return
+    if (item.author_id !== user?.id && !can('manage_messages')) return notify('Você não tem permissão para gerenciar mensagens neste servidor.')
     const { error } = await supabase.from('messages').delete().eq('id', item.id)
     if (error) notify(error.message)
     else {
@@ -1079,6 +1113,7 @@ export default function App() {
   }
   async function createChannel(name, type = 'text', categoryId = null) {
     if (!requireBackend() || !serverId) return
+    if (!can('manage_channels')) return notify('Você não tem permissão para gerenciar canais neste servidor.')
     const existingCinema = type === 'voice' && name.trim().toLocaleLowerCase('pt-BR') === 'modo cinema'
       ? channels.find(isCinemaChannel)
       : null
@@ -1113,6 +1148,7 @@ export default function App() {
   }
   async function createInvite() {
     if (!requireBackend() || !serverId) return
+    if (!can('create_instant_invite')) return notify('Você não tem permissão para criar convites neste servidor.')
     const { data, error } = await supabase.from('server_invites').insert({ server_id: serverId, created_by: user.id }).select('code').single()
     if (error) return notify(error.message)
     const link = `${location.origin}/invite/${data.code}`
@@ -1242,7 +1278,7 @@ export default function App() {
     setContext(null)
     if (action === 'read') { setUnread((current) => ({ ...current, [selected.id]: false })); return }
     if (action === 'invite') return createInvite()
-    if (!canManage || !requireBackend()) return
+    if (!can('manage_channels') || !requireBackend()) return
     if (action === 'duplicate') return isCinemaChannel(selected) ? notify('Cada servidor pode ter apenas um canal Modo Cinema.') : createChannel(`${selected.name}-cópia`, selected.type, selected.category_id)
     if (action === 'edit') return isCinemaChannel(selected) ? notify('O nome do canal Modo Cinema é fixo.') : setDialog({ kind: 'edit-channel', value: selected.name, channel: selected })
     if (action === 'delete') {
@@ -1310,6 +1346,8 @@ export default function App() {
   const callStageProfile = callStage?.ownerId === 'local' ? profile : visibleMembers.find((item) => item.user_id === callStage?.ownerId)?.profiles
   const callTab = call.deafened ? 'deafen' : (call.muted || call.serverMuted) ? 'mute' : call.screenStream ? 'screen' : call.cameraStream ? 'camera' : null
   const onCallTabChange = (tab) => {
+    if (tab === 'mute' && !can('speak')) return notify('Você não tem permissão para falar neste servidor.')
+    if ((tab === 'camera' || tab === 'screen') && !can('video')) return notify('Você não tem permissão para usar vídeo neste servidor.')
     if (tab === 'mute') call.toggleMute()
     else if (tab === 'deafen') call.toggleDeafen()
     else if (tab === 'camera') void call.toggleCamera()
@@ -1370,14 +1408,15 @@ export default function App() {
           </div>}
         </div>
         <div className="pc-channel-scroll">
-          <button className="pc-event-link" onClick={() => notify('Eventos estará disponível em uma próxima etapa.')}><CalendarDays size={24} strokeWidth={2} /> Eventos</button>
+          {!canViewChannels && <div className="pc-no-channel-access">Você não tem permissão para ver os canais deste servidor.</div>}
+          {canViewChannels && <button className="pc-event-link" onClick={() => notify('Eventos estará disponível em uma próxima etapa.')}><CalendarDays size={24} strokeWidth={2} /> Eventos</button>}
           {groups.map((group) => <section key={group.id} className="pc-channel-group">
-            <div className="pc-group-heading"><span>{group.name}</span><button title={`Criar canal em ${group.name}`} onClick={() => setDialog({ kind: 'channel', categoryId: group.id === 'text' || group.id === 'voice' ? null : group.id, type: group.id === 'voice' ? 'voice' : 'text' })}><Plus size={16} /></button></div>
-            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><div className={`pc-channel-row ${isCallChannel(item) ? 'has-actions' : ''} ${isCinemaChannel(item) ? 'cinema' : ''}`}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} onClick={() => { setChannelId(item.id); setMobileNav(false); if (isCallChannel(item) && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
+            <div className="pc-group-heading"><span>{group.name}</span>{can('manage_channels') && <button title={`Criar canal em ${group.name}`} onClick={() => setDialog({ kind: 'channel', categoryId: group.id === 'text' || group.id === 'voice' ? null : group.id, type: group.id === 'voice' ? 'voice' : 'text' })}><Plus size={16} /></button>}</div>
+            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><div className={`pc-channel-row ${isCallChannel(item) ? 'has-actions' : ''} ${isCinemaChannel(item) ? 'cinema' : ''}`}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} onClick={() => { setChannelId(item.id); setMobileNav(false); if (isCallChannel(item) && !can('connect')) return notify('Você não tem permissão para conectar em canais de voz neste servidor.'); if (isCallChannel(item) && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
               onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setContext({ x: Math.min(event.clientX, innerWidth - 235), y: Math.min(event.clientY, innerHeight - 390), channel: item }) }}>
               {item.is_private ? <LockKeyhole size={17} /> : isCinemaChannel(item) ? <Popcorn size={18} /> : item.type === 'voice' ? <Volume2 size={18} /> : <Hash size={18} />}
               <span>{item.name}</span>{mutedChannels.includes(item.id) && <BellOff size={13} className="pc-channel-end" />}
-            </button>{isCallChannel(item) && <div className="pc-channel-hover-actions"><button type="button" title="Bate-papo" aria-label={`Abrir bate-papo de ${item.name}`} onClick={(event) => { event.stopPropagation(); event.currentTarget.blur(); notify(`Bate-papo de ${item.name} estará disponível em breve.`) }}><MessagesSquare size={16} /></button>{canManage && <button type="button" title="Editar canal" aria-label={`Editar canal ${item.name}`} onClick={(event) => { event.stopPropagation(); event.currentTarget.blur(); channelAction('edit', item) }}><Cog size={16} /></button>}</div>}</div>{isCallChannel(item) && voiceParticipants[item.id]?.length > 0 && <div className="pc-voice-participants">{voiceParticipants[item.id].map((peer) => {
+            </button>{isCallChannel(item) && <div className="pc-channel-hover-actions"><button type="button" title="Bate-papo" aria-label={`Abrir bate-papo de ${item.name}`} onClick={(event) => { event.stopPropagation(); event.currentTarget.blur(); notify(`Bate-papo de ${item.name} estará disponível em breve.`) }}><MessagesSquare size={16} /></button>{can('manage_channels') && <button type="button" title="Editar canal" aria-label={`Editar canal ${item.name}`} onClick={(event) => { event.stopPropagation(); event.currentTarget.blur(); channelAction('edit', item) }}><Cog size={16} /></button>}</div>}</div>{isCallChannel(item) && voiceParticipants[item.id]?.length > 0 && <div className="pc-voice-participants">{voiceParticipants[item.id].map((peer) => {
               const isMe = peer.user_id === user?.id
               const participant = isMe ? profile : profileWithPresence(peer.profiles || members.find((member) => member.user_id === peer.user_id)?.profiles, onlineUserIds, user?.id)
               const inMyCall = item.id === call.channelId
@@ -1404,7 +1443,7 @@ export default function App() {
               {peer.deafened && !call.remoteServerMuted[peer.id] && <div className="pc-call-muted" title="Áudio desativado" aria-label="Áudio desativado"><HeadphoneOff size={15} /></div>}{!peer.deafened && (call.remoteMuted[peer.id] || call.remoteServerMuted[peer.id]) && <div className={`pc-call-muted ${call.remoteServerMuted[peer.id] ? 'moderated' : ''}`} title={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}
               <audio ref={(el) => { if (!el) return; if (peer.stream && el.srcObject !== peer.stream) el.srcObject = peer.stream; const sink = readSettings().speakerId || ''; if (el.setSinkId && el.dataset.sinkId !== sink) { el.dataset.sinkId = sink; void el.setSinkId(sink).catch(() => {}) } }} autoPlay muted={call.deafened} data-settings-version={settingsVersion} />
               {!callStage && !!peer.stream?.getVideoTracks().length && <video ref={(el) => { if (el && el.srcObject !== peer.stream) el.srcObject = peer.stream }} autoPlay muted playsInline />}
-            </div>)}</div></> : <div className="pc-voice-empty"><Volume2 size={30} /><h2>{call.connecting ? 'Conectando à chamada...' : 'Entre na chamada de voz'}</h2><p>{channel.name}</p><button className="primary-button" disabled={call.connecting} onClick={() => void call.join(channel.id)}>{call.connecting ? 'Aguarde...' : 'Entrar na chamada'}</button></div>}
+            </div>)}</div></> : <div className="pc-voice-empty"><Volume2 size={30} /><h2>{call.connecting ? 'Conectando à chamada...' : 'Entre na chamada de voz'}</h2><p>{channel.name}</p><button className="primary-button" disabled={call.connecting || !can('connect')} onClick={() => void call.join(channel.id)}>{call.connecting ? 'Aguarde...' : can('connect') ? 'Entrar na chamada' : 'Você não pode entrar nesta chamada'}</button></div>}
           </div>
           {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><GlassTabs value={callTab} onChange={onCallTabChange} items={[
             { value: 'mute', title: call.serverMuted ? 'Microfone silenciado pela moderação' : call.muted ? 'Ativar microfone' : 'Desativar microfone', icon: call.muted || call.serverMuted ? <MicOff /> : <Mic />, tone: call.muted || call.serverMuted ? 'off' : '', disabled: call.serverMuted },
@@ -1425,16 +1464,16 @@ export default function App() {
                   {item.attachment_kind === 'document' && item.attachmentUrl && <a className="pc-message-document" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><FileText size={23} /><span>{item.attachment_name}</span><small>{item.attachment_size ? `${Math.max(1, Math.round(item.attachment_size / 1024))} KB` : ''}</small></a>}
                   {item.attachment_path && !item.attachmentUrl && <p>Não foi possível abrir este arquivo.</p>}
                   {(!item.attachment_path || item.content !== defaultContent) && <p>{item.content}{item.edited_at && <small className="pc-message-edited"> (editada)</small>}</p>}
-                </>}{reactionGroups.length > 0 && <div className="pc-message-reactions">{reactionGroups.map((reaction) => <button type="button" key={reaction.emoji} className={reaction.users.includes(user?.id) ? 'active' : ''} aria-pressed={reaction.users.includes(user?.id)} onClick={() => toggleMessageReaction(item, reaction.emoji)}><span>{reaction.emoji}</span>{reaction.users.length}</button>)}</div>}</div>{item.author_id === user?.id && <div className="pc-message-actions" role="toolbar" aria-label="Ações da mensagem">{quickReactions.map((emoji) => <button type="button" className="pc-message-quick-reaction" key={emoji} title={`Reagir com ${emoji}`} aria-label={`Reagir com ${emoji}`} onClick={() => toggleMessageReaction(item, emoji)}>{emoji}</button>)}<button type="button" title="Editar mensagem" aria-label="Editar mensagem" onClick={() => editMessage(item)}><Pencil size={15} /></button><button type="button" title="Responder" aria-label="Responder" onClick={() => replyToMessage(item)}><Reply size={16} /></button><button type="button" className="danger" title="Excluir mensagem" aria-label="Excluir mensagem" onClick={() => deleteMessage(item)}><Trash2 size={15} /></button></div>}{!item.attachment_kind && reactionGroups.length > 0 && <button type="button" className="pc-message-menu-trigger" title="Mais opções" aria-label="Mais opções da mensagem" onClick={(event) => openMessageMenu(event, item)}><MoreHorizontal size={16} /></button>}</article>
+                </>}{reactionGroups.length > 0 && <div className="pc-message-reactions">{reactionGroups.map((reaction) => <button type="button" key={reaction.emoji} className={reaction.users.includes(user?.id) ? 'active' : ''} aria-pressed={reaction.users.includes(user?.id)} disabled={!can('add_reactions')} onClick={() => toggleMessageReaction(item, reaction.emoji)}><span>{reaction.emoji}</span>{reaction.users.length}</button>)}</div>}</div>{(item.author_id === user?.id || can('manage_messages')) && <div className="pc-message-actions" role="toolbar" aria-label="Ações da mensagem">{can('add_reactions') && quickReactions.map((emoji) => <button type="button" className="pc-message-quick-reaction" key={emoji} title={`Reagir com ${emoji}`} aria-label={`Reagir com ${emoji}`} onClick={() => toggleMessageReaction(item, emoji)}>{emoji}</button>)}{item.author_id === user?.id && <button type="button" title="Editar mensagem" aria-label="Editar mensagem" onClick={() => editMessage(item)}><Pencil size={15} /></button>}<button type="button" title="Responder" aria-label="Responder" onClick={() => replyToMessage(item)}><Reply size={16} /></button><button type="button" className="danger" title="Excluir mensagem" aria-label="Excluir mensagem" onClick={() => deleteMessage(item)}><Trash2 size={15} /></button></div>}{!item.attachment_kind && reactionGroups.length > 0 && <button type="button" className="pc-message-menu-trigger" title="Mais opções" aria-label="Mais opções da mensagem" onClick={(event) => openMessageMenu(event, item)}><MoreHorizontal size={16} /></button>}</article>
             })}<div ref={messageEndRef} /></div>
             <form className="pc-composer" onSubmit={submitMessage} onClick={(event) => event.stopPropagation()}>
               {selectedAttachment && <div className="pc-attachment-chip"><span>{selectedAttachment.kind === 'photo' ? <ImageIcon size={16} /> : <FileText size={16} />}{selectedAttachment.file.name}</span><button type="button" aria-label="Remover anexo" onClick={() => setSelectedAttachment(null)}><X size={15} /></button></div>}
-              <div className="pc-attachment-anchor"><button type="button" title="Anexos" aria-label="Anexos" aria-haspopup="menu" aria-expanded={attachmentMenuOpen} onClick={() => setAttachmentMenuOpen((open) => !open)}><Plus size={20} /></button>
-                {attachmentMenuOpen && <div className="pc-attachment-menu" role="menu" aria-label="Anexos"><button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); photoInputRef.current?.click() }}><ImageIcon size={18} /> Foto</button><button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); setPollOpen(true) }}><ListChecks size={18} /> Enquete</button><button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); documentInputRef.current?.click() }}><FileText size={18} /> Documentos</button></div>}
+              <div className="pc-attachment-anchor"><button type="button" title="Anexos" aria-label="Anexos" aria-haspopup="menu" aria-expanded={attachmentMenuOpen} disabled={!can('attach_files') && !can('create_polls')} onClick={() => setAttachmentMenuOpen((open) => !open)}><Plus size={20} /></button>
+                {attachmentMenuOpen && <div className="pc-attachment-menu" role="menu" aria-label="Anexos">{can('attach_files') && <button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); photoInputRef.current?.click() }}><ImageIcon size={18} /> Foto</button>}{can('create_polls') && <button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); setPollOpen(true) }}><ListChecks size={18} /> Enquete</button>}{can('attach_files') && <button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); documentInputRef.current?.click() }}><FileText size={18} /> Documentos</button>}</div>}
                 <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(event) => chooseAttachment(event, 'photo')} />
                 <input ref={documentInputRef} type="file" accept=".pdf,.doc,.docx,.txt,.odt,.rtf" hidden onChange={(event) => chooseAttachment(event, 'document')} />
               </div>
-              <textarea ref={composerInputRef} value={draft} maxLength={4000} spellCheck={readSettings().spellcheck} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitMessage() } }} placeholder={`Conversar em # ${channel?.name || 'canal'}`} rows={1} /><button type="button" title="Emojis" onClick={() => setDraft((value) => `${value} 😊`)}><Smile size={19} /></button><button type="submit" title="Enviar" disabled={sendingMessage || (!draft.trim() && !selectedAttachment)}><Send size={18} /></button>
+              <textarea ref={composerInputRef} value={draft} maxLength={4000} spellCheck={readSettings().spellcheck} disabled={!can('send_messages')} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitMessage() } }} placeholder={can('send_messages') ? `Conversar em # ${channel?.name || 'canal'}` : 'Você não tem permissão para enviar mensagens neste canal'} rows={1} /><button type="button" title="Emojis" disabled={!can('send_messages')} onClick={() => setDraft((value) => `${value} 😊`)}><Smile size={19} /></button><button type="submit" title="Enviar" disabled={!can('send_messages') || sendingMessage || (!draft.trim() && !selectedAttachment)}><Send size={18} /></button>
             </form>
           </div>}
       </main>
@@ -1502,10 +1541,10 @@ export default function App() {
           }} />
         </label>)}
       </fieldset>}<hr />
-      {canManage && <><button onClick={() => channelAction('edit', context.channel)}>Editar canal</button><button onClick={() => channelAction('duplicate', context.channel)}>Duplicar canal</button><button onClick={() => { setContext(null); setDialog({ kind: 'channel', type: isCinemaChannel(context.channel) ? 'cinema' : context.channel.type, value: isCinemaChannel(context.channel) ? 'Modo Cinema' : '' }) }}>Criar canal de {isCinemaChannel(context.channel) ? 'cinema' : context.channel.type === 'voice' ? 'voz' : 'texto'}</button><button className="danger" onClick={() => channelAction('delete', context.channel)}>Excluir canal</button></>}
+      {can('manage_channels') && <><button onClick={() => channelAction('edit', context.channel)}>Editar canal</button><button onClick={() => channelAction('duplicate', context.channel)}>Duplicar canal</button><button onClick={() => { setContext(null); setDialog({ kind: 'channel', type: isCinemaChannel(context.channel) ? 'cinema' : context.channel.type, value: isCinemaChannel(context.channel) ? 'Modo Cinema' : '' }) }}>Criar canal de {isCinemaChannel(context.channel) ? 'cinema' : context.channel.type === 'voice' ? 'voz' : 'texto'}</button><button className="danger" onClick={() => channelAction('delete', context.channel)}>Excluir canal</button></>}
     </div>}
     {MessageMenu()}
-    {serverSettingsOpen && <ServerSettings server={server} canManage={canManage} members={visibleMembers} userId={user?.id} onClose={() => setServerSettingsOpen(false)} onNotice={notify} onServersChanged={loadServers} onCreateInvite={createInvite} />}
+    {serverSettingsOpen && <ServerSettings server={server} canManage={canManage} perms={myPerms} roleEditor={roleEditor} members={visibleMembers} userId={user?.id} onClose={() => setServerSettingsOpen(false)} onNotice={notify} onServersChanged={loadServers} onRolesChanged={loadServers} onCreateInvite={createInvite} />}
     <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html" onLoad={(event) => {
       profileEditorLoadedRef.current = true
       const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)
