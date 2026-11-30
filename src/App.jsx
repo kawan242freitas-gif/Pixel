@@ -651,7 +651,7 @@ export default function App() {
       return
     }
     memberPreviewAnchorRef.current = event.currentTarget
-    setMemberPreview({ userId, side, ...previewPosition(event.currentTarget, side) })
+    setMemberPreview({ userId, side, fromMembers: side === 'left', ...previewPosition(event.currentTarget, side) })
     setProfileOpen(false)
     setStatusMenuOpen(false)
   }
@@ -1602,7 +1602,7 @@ export default function App() {
           </div>}
       </main>
 
-      {showMembers && !callViewOpen && <aside className={`members pc-members ${showMembers ? 'mobile-open' : ''}`}><h3>MEMBROS — {visibleMembers.length}</h3>{visibleMembers.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.userId === item.user_id} onClick={(event) => toggleMemberPreview(event, item.user_id, 'left')}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
+      {showMembers && !callViewOpen && <aside className={`members pc-members ${showMembers ? 'mobile-open' : ''}`}><h3>MEMBROS — {visibleMembers.length}</h3>{visibleMembers.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.fromMembers && memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.fromMembers && memberPreview?.userId === item.user_id} onClick={(event) => toggleMemberPreview(event, item.user_id, 'left')}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
     </div>
 
     {previewMember && renderMemberProfileCard(previewMember, { style: { left: memberPreview.left, top: memberPreview.top }, onClose: () => setMemberPreview(null) })}
