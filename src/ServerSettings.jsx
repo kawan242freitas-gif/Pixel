@@ -7,6 +7,7 @@ import { supabase } from './supabase'
 import Roles from './Roles.jsx'
 import { hasPermission } from './permissions.js'
 import SearchBar from './SearchBar.jsx'
+import { dataUrlToFile, renderCrop } from './imageCrop.js'
 import './server-settings.css'
 
 const COLORS = ['#1e1f24', '#ff2e93', '#f23c2d', '#ff8a1f', '#ffd439', '#a239d6', '#2196f3', '#20d0a8', '#5a9e2d', '#3a3a3a']
@@ -59,6 +60,7 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
   const [emojiUrls, setEmojiUrls] = useState({})
   const [emojiProfiles, setEmojiProfiles] = useState({})
   const [emojiModal, setEmojiModal] = useState(null)
+  const [emojiCrop, setEmojiCrop] = useState(null)
   const [inviteRows, setInviteRows] = useState([])
   const [stickers, setStickers] = useState([])
   const [stickerUrls, setStickerUrls] = useState({})
@@ -94,6 +96,12 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
     setEmojiProfiles(Object.fromEntries((profiles || []).map((person) => [person.id, person])))
   }
   useEffect(() => { void loadEmojis() }, [server?.id])
+  useEffect(() => {
+    if (!emojiModal) { setEmojiCrop(null); return undefined }
+    let active = true
+    void renderCrop(emojiModal.preview, emojiModal.scale, emojiModal.offset).then((url) => { if (active) setEmojiCrop(url) })
+    return () => { active = false }
+  }, [emojiModal?.preview, emojiModal?.scale, emojiModal?.offset])
   useEffect(() => {
     if (!supabase || !server?.id) return
     void supabase.from('server_invites').select('code,created_at').eq('server_id', server.id).order('created_at', { ascending: false }).then(({ data }) => setInviteRows(data || []))
@@ -227,8 +235,9 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
       if (error) return onNotice(error.message)
       onNotice('Emoji atualizado')
     } else {
-      const file = emojiModal.file
-      const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
+      const cropped = dataUrlToFile(emojiCrop, `${emojiModal.name.trim() || 'emoji'}.png`)
+      const file = cropped || emojiModal.file
+      const extension = cropped ? 'png' : file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
       const path = `${server.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`
       const { error: uploadError } = await supabase.storage.from('server-emojis').upload(path, file)
       if (uploadError) return onNotice(uploadError.message)
@@ -330,13 +339,13 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
         <div className="ss-emoji-editor">
           <div className="ss-emoji-crop" onPointerDown={(event) => { const start = { x: event.clientX - emojiModal.offset.x, y: event.clientY - emojiModal.offset.y }; const move = (e) => setEmojiModal((current) => ({ ...current, offset: { x: start.x + (e.clientX - event.clientX), y: start.y + (e.clientY - event.clientY) } })); const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }; window.addEventListener('pointermove', move); window.addEventListener('pointerup', up) }}>
             <div className="ss-emoji-crop-bg" style={{ backgroundImage: `url("${emojiModal.preview}")`, transform: `scale(${emojiModal.scale})` }} />
-            <div className="ss-emoji-crop-frame" style={{ backgroundImage: `url("${emojiModal.preview}")`, transform: `translate(${emojiModal.offset.x}px, ${emojiModal.offset.y}px) scale(${emojiModal.scale})` }} />
+            <div className="ss-emoji-crop-frame" style={emojiCrop ? { backgroundImage: `url("${emojiCrop}")` } : undefined} />
             <span>Arraste a imagem para reposicionar.</span>
-            <div className="ss-emoji-zoom"><button type="button" aria-label="Diminuir zoom" onClick={() => setEmojiModal((current) => ({ ...current, scale: Math.max(0.5, current.scale - 0.1) }))}>−</button><input type="range" min="0.5" max="2" step="0.05" value={emojiModal.scale} onChange={(event) => setEmojiModal((current) => ({ ...current, scale: Number(event.target.value) }))} /><button type="button" aria-label="Aumentar zoom" onClick={() => setEmojiModal((current) => ({ ...current, scale: Math.min(2, current.scale + 0.1) }))}>+</button></div>
+            <div className="ss-emoji-zoom"><button type="button" aria-label="Diminuir zoom" onClick={() => setEmojiModal((current) => ({ ...current, scale: Math.max(1, Number((current.scale - 0.1).toFixed(2))) }))}>−</button><input type="range" min="1" max="3" step="0.05" value={emojiModal.scale} onChange={(event) => setEmojiModal((current) => ({ ...current, scale: Number(event.target.value) }))} /><button type="button" aria-label="Aumentar zoom" onClick={() => setEmojiModal((current) => ({ ...current, scale: Math.min(3, Number((current.scale + 0.1).toFixed(2))) }))}>+</button></div>
           </div>
           <div className="ss-emoji-side">
             <h3>Prévia</h3>
-            <div className="ss-emoji-previews"><div><span className="ss-emoji-small" style={{ backgroundImage: `url("${emojiModal.preview}")`, backgroundSize: `${48 * emojiModal.scale}%`, backgroundPosition: `calc(50% + ${emojiModal.offset.x}px) calc(50% + ${emojiModal.offset.y}px)` }}>😀</span></div><div style={{ backgroundImage: `url("${emojiModal.preview}")`, backgroundSize: `${100 * emojiModal.scale}%`, backgroundPosition: `calc(50% + ${emojiModal.offset.x}px) calc(50% + ${emojiModal.offset.y}px)` }} /></div>
+            <div className="ss-emoji-previews"><div>{emojiCrop ? <img className="ss-emoji-small" src={emojiCrop} alt="Prévia pequena" /> : <span className="ss-emoji-small">😀</span>}</div><div>{emojiCrop && <img className="ss-emoji-large" src={emojiCrop} alt="Prévia grande" />}</div></div>
             <label>Nome do Emoji *<div className="ss-emoji-name"><input className="ss-input" value={emojiModal.name} maxLength={32} onChange={(event) => setEmojiModal((current) => ({ ...current, name: event.target.value }))} /><button type="button" aria-label="Limpar nome" onClick={() => setEmojiModal((current) => ({ ...current, name: '' }))}><X size={14} /></button></div></label>
             {emojiModal.mode === 'add' && <label>Enviar para *<div className="ss-emoji-target"><span>{server?.name}</span><small>50 espaços</small><Check size={16} /></div></label>}
             <button type="button" className="ss-btn primary ss-emoji-finish" onClick={() => void saveEmojiModal()}>Terminar</button>
