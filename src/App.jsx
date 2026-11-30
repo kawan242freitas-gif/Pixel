@@ -482,8 +482,11 @@ export default function App() {
     if (error) { notify('Não foi possível responder o pedido.'); return }
     if (accept) {
       const [userA, userB] = [user.id, targetId].sort()
-      const { error: friendshipError } = await supabase.from('friendships').upsert({ user_a: userA, user_b: userB }, { onConflict: 'user_a,user_b' })
-      if (friendshipError) { notify('Não foi possível finalizar a amizade.'); return }
+      const { data: existing } = await supabase.from('friendships').select('user_a').eq('user_a', userA).eq('user_b', userB).maybeSingle()
+      if (!existing) {
+        const { error: friendshipError } = await supabase.from('friendships').insert({ user_a: userA, user_b: userB })
+        if (friendshipError) { notify(friendshipError.message || 'Não foi possível finalizar a amizade.'); return }
+      }
       setFriendIds((current) => new Set(current).add(targetId))
     }
     notify(accept ? 'Vocês agora são amigos' : 'Pedido recusado')
