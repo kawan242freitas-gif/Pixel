@@ -307,13 +307,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-member-preview-banner button { position: absolute; top: 8px; right: 8px; width: 27px; height: 27px; display: grid; place-items: center; background: #0008; color: #eee; border: 0; border-radius: 6px; }
 .pc-member-preview-banner button:hover { background: #000c; }
 .pc-member-preview-body { padding: 0 15px 16px; }
-.pc-member-preview-body > .pc-avatar { margin-top: -31px; border: 4px solid #0b0b0b; }
+.pc-member-preview-identity-row { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
+.pc-member-preview-identity-row > .pc-avatar { margin-top: -31px; border: 4px solid #0b0b0b; }
 .pc-member-preview-body h2 { margin: 5px 0 0; font: 800 20px var(--font-display); overflow-wrap: anywhere; }
 .pc-member-preview-username { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 2px 0 14px; color: #aaa; font-size: 13px; overflow-wrap: anywhere; }
 .pc-member-preview-pronouns { display: inline-flex; align-items: center; gap: 5px; }
 .pc-member-preview-tag { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 20px; padding: 0 6px; color: #ddd; background: #202126; border-radius: 7px; font-size: 10px; font-weight: 700; }
 .pc-member-preview-tag svg { flex: none; }
-.pc-member-preview-recado { margin: 0 0 14px; padding: 9px 10px; background: #1b1b1b; border-radius: 8px; color: #ddd; font-size: 13px; overflow-wrap: anywhere; }
+.pc-member-preview-recado-bubble { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: calc(100% - 76px); margin-bottom: 7px; padding: 6px 11px; border: 1px solid #5d474c; border-radius: 18px; background: #302326; color: #f4e8e9; box-shadow: 0 2px 7px #0003; font-size: 11px; font-style: italic; line-height: 1.35; overflow-wrap: anywhere; }
+.pc-member-preview-recado-bubble::before { content: ''; position: absolute; left: -5px; top: 9px; width: 8px; height: 8px; transform: rotate(45deg); border-left: 1px solid #5d474c; border-bottom: 1px solid #5d474c; background: #302326; }
+
 .pc-member-preview-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
 .pc-member-preview-actions button { min-width: 0; height: 35px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px; border: 0; border-radius: 7px; background: #202020; color: #ddd; font-size: 10px; font-weight: 700; }
 .pc-member-preview-actions button:hover { background: #2d2d2d; color: #fff; }
