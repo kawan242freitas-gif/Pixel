@@ -29,7 +29,7 @@
 .ob-back { background: #242429; color: #ddd; display: flex; align-items: center; gap: 7px; }
 .ob-next { display: flex; align-items: center; gap: 7px; background: #fff; color: #0b0b0d; }
 
-.ob-sync { position: fixed; inset: 0; z-index: 210; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(ellipse at 30% 20%, #2b2b2f 0%, transparent 50%), radial-gradient(ellipse at 80% 80%, #242428 0%, transparent 50%), #050505; color: #fff; overflow: hidden; }
+.ob-sync { position: fixed; inset: 0; z-index: 210; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #050505 url('/vision-x-banner.svg') center/cover no-repeat; color: #fff; overflow: hidden; }
 .ob-sync-glow { position: absolute; width: min(70vw, 620px); height: min(70vw, 620px); border-radius: 50%; background: radial-gradient(circle, #ffffff14 0%, transparent 65%); filter: blur(10px); }
 .ob-sync-logo { position: relative; width: 140px; height: 140px; display: grid; place-items: center; border: 1px solid #ffffff5c; border-radius: 34px; background: #0a0a0c; box-shadow: 0 0 50px #ffffff30, inset 0 0 40px #ffffff0d; }
 .ob-sync-logo img { width: 96px; height: 96px; }
