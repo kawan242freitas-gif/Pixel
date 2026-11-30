@@ -49,6 +49,15 @@ export function readSettings() {
   catch { return { ...defaults } }
 }
 
+// Atualiza uma preferência de qualquer lugar do app (ex.: painéis dos botões da chamada).
+export function updateSetting(key, value) {
+  const settings = { ...readSettings(), [key]: value }
+  try { localStorage.setItem(KEY, JSON.stringify(settings)) } catch { /* armazenamento pode estar cheio */ }
+  applySettings(settings)
+  window.dispatchEvent(new CustomEvent('polcord-settings-change', { detail: settings }))
+  return settings
+}
+
 export function applySettings(settings) {
   const root = document.documentElement
   if (settings.theme === 'mono-black') root.removeAttribute('data-theme')
