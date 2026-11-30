@@ -1,4 +1,4 @@
-.pc-hub-friends { grid-column: 2; grid-row: 2; margin: 14px 14px 14px 0; min-width: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 22px 22px; overflow: hidden; background: linear-gradient(180deg, rgba(92,42,132,.22), rgba(20,12,28,.12) 180px, transparent 380px); }
+.pc-hub-friends { grid-column: 2; grid-row: 2; margin: 14px 14px 14px 0; min-width: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 22px 22px; overflow: hidden; border-radius: 14px; background: linear-gradient(180deg, rgba(92,42,132,.22), rgba(20,12,28,.12) 180px, transparent 380px); }
 .pc-friends-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 38px; }
 .pc-friends-crumb, .pc-friends-back { display: inline-flex; align-items: center; gap: 7px; color: #f0e9f5; font-weight: 800; font-size: 13px; background: transparent; border: 0; padding: 6px 4px; }
 .pc-friends-tabs { display: flex; align-items: center; gap: 4px; margin-left: 8px; }
