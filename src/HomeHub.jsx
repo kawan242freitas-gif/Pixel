@@ -36,7 +36,7 @@ function readPosts(profile, people) {
   catch { return seedPosts(profile, people) }
 }
 
-export default function HomeHub({ profile, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onUnreadChange, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
+export default function HomeHub({ profile, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), sentRequests = new Set(), incomingRequests = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onUnreadChange, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
   const people = useMemo(() => {
     const seen = new Set(), rows = [profile, ...(members || []).map((item) => item.profiles)].filter(Boolean)
     return rows.filter((person) => { const key = person.id || person.username || nameOf(person); if (seen.has(key)) return false; seen.add(key); return true })
@@ -130,6 +130,19 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     return () => { active = false; clearTimeout(timer) }
   }, [addQuery, addFriendOpen, profile?.id])
 
+  function addFriendState(personId) {
+    if (friendIds.has(personId)) return 'friend'
+    if (sentRequests.has(personId)) return 'sent'
+    if (incomingRequests.has(personId)) return 'incoming'
+    return 'none'
+  }
+  function addFriendButton(person) {
+    const state = addFriendState(person.id)
+    if (state === 'friend') return <button type="button" disabled className="is-done">Amigos</button>
+    if (state === 'sent') return <button type="button" disabled className="is-pending">Pendente</button>
+    if (state === 'incoming') return <button type="button" onClick={() => onRespondFriendRequest?.(person.id, true)}>Aceitar pedido</button>
+    return <button type="button" onClick={() => sendAddFriend(person)}>Adicionar</button>
+  }
   function sendAddFriend(person) {
     if (!person) return onNotice('Digite um nome de usuário para buscar.')
     void onSendFriendRequest?.(person.id, addMessage)
@@ -311,7 +324,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         <div className="pc-add-friend-form">
           <div className="pc-add-friend-row">
             <GlassInput icon={<Search size={16} />} placeholder="Insira um nome de usuário" value={addQuery} onChange={(event) => setAddQuery(event.target.value)} />
-            <button type="button" className="pc-add-friend-send" disabled={!addResults.length} onClick={() => sendAddFriend(addResults[0])}>Enviar pedido de amizade</button>
+            <button type="button" className="pc-add-friend-send" disabled={!addResults.length || addFriendState(addResults[0].id) !== 'none'} onClick={() => addFriendState(addResults[0].id) === 'incoming' ? onRespondFriendRequest?.(addResults[0].id, true) : sendAddFriend(addResults[0])}>{addResults.length ? { sent: 'Pedido pendente', friend: 'Já são amigos', incoming: 'Aceitar pedido' }[addFriendState(addResults[0].id)] || 'Enviar pedido de amizade' : 'Enviar pedido de amizade'}</button>
           </div>
           <textarea value={addMessage} maxLength={120} placeholder="Personalize sua solicitação (opcional)" onChange={(event) => setAddMessage(event.target.value)} />
           <small className="pc-add-friend-count">{addMessage.length}/120</small>
@@ -320,7 +333,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         <div className="pc-add-results">{addResults.map((person) => <div className="pc-add-result" key={person.id}>
           <Avatar person={person} size={36} />
           <span className="pc-add-result-info"><b>{nameOf(person)}</b><small>@{person.username || 'usuario'}</small></span>
-          <button type="button" onClick={() => sendAddFriend(person)}>Adicionar</button>
+          {addFriendButton(person)}
         </div>)}</div>
       </div>
     </main>

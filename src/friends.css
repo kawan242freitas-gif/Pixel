@@ -47,3 +47,7 @@
 .pc-add-result b { color: #f4eff7; font-size: 13px; }
 .pc-add-result small { color: #a99caf; font-size: 11px; }
 .pc-add-result button { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: #5865f2; color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+.pc-add-result button:disabled { cursor: default; opacity: .7; }
+.pc-add-result button.is-pending { background: #3a3330; color: #e7b97e; }
+.pc-add-result button.is-done { background: #1e3b2c; color: #86d6a6; }
+.pc-add-friend-send:disabled { opacity: .55; cursor: default; }
