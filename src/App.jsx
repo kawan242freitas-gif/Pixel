@@ -535,10 +535,10 @@ export default function App() {
           {!isSelf && <button type="button" className={isBlocked ? 'is-blocked' : ''} onClick={() => void toggleBlock(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></svg><span>{isBlocked ? 'Desbloquear' : 'Bloquear'}</span></button>}
         </div>
         {music && <div className="pc-member-preview-detail pc-profile-music"><span>MÚSICA</span><ProfileMusicPlayer key={`${member.user_id}:${music.videoId}`} music={music} ownerName={displayName(person)} /></div>}
-        <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><div className="pc-member-preview-roles">{[
+        {!embedded && <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><div className="pc-member-preview-roles">{[
           ...(member.role === 'owner' ? [{ id: 'owner', name: 'Dono', color: '#ffd439' }] : member.role === 'admin' ? [{ id: 'admin', name: 'Administrador', color: '#5865f2' }] : []),
           ...(memberRolesMap[member.user_id] || []),
-        ].map((role) => <span className="pc-member-preview-role" key={role.id}><i style={{ background: role.color || '#99aab5' }} />{role.name}</span>)}{!(memberRolesMap[member.user_id] || []).length && member.role !== 'owner' && member.role !== 'admin' && <span className="pc-member-preview-role">Membro</span>}</div></div>
+        ].map((role) => <span className="pc-member-preview-role" key={role.id}><i style={{ background: role.color || '#99aab5' }} />{role.name}</span>)}{!(memberRolesMap[member.user_id] || []).length && member.role !== 'owner' && member.role !== 'admin' && <span className="pc-member-preview-role">Membro</span>}</div></div>}
         {person.created_at && <div className="pc-member-preview-detail"><span>MEMBRO DESDE</span><strong>{new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(person.created_at))}</strong></div>}
       </div>
     </section>
