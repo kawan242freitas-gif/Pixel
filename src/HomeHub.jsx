@@ -65,6 +65,8 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const [addMessage, setAddMessage] = useState('')
   const [addResults, setAddResults] = useState([])
   const [pendingOpen, setPendingOpen] = useState(false)
+  const outgoingRequests = useMemo(() => [...sentRequests].map((id) => ({ id, requester_id: profile?.id, addressee_id: id, profile: people.find((person) => person.id === id) || null, outgoing: true })), [sentRequests, people, profile?.id])
+  const allPending = useMemo(() => [...pendingRequests.map((request) => ({ ...request, outgoing: false })), ...outgoingRequests], [pendingRequests, outgoingRequests])
   const fileInput = useRef(null)
   const fileKind = useRef('image')
   const directEnd = useRef(null)
@@ -325,7 +327,14 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
           <button type="button" className="ok" title="Aceitar pedido" aria-label="Aceitar pedido" onClick={() => void onRespondFriendRequest?.(request.requester_id, true)}><Check size={18} /></button>
           <button type="button" title="Recusar pedido" aria-label="Recusar pedido" onClick={() => void onRespondFriendRequest?.(request.requester_id, false)}><X size={18} /></button>
         </div>)}
-        {!pendingRequests.length && <p className="pc-hub-empty">Nenhum pedido pendente.</p>}
+        {!pendingRequests.length && <p className="pc-hub-empty">Nenhum pedido recebido.</p>}
+        <h3>Enviados — {outgoingRequests.length}</h3>
+        {outgoingRequests.map((request) => <div className="pc-pending-row" key={`out-${request.id}`}>
+          <Avatar person={request.profile || {}} size={38} />
+          <span className="pc-pending-copy"><b>{nameOf(request.profile || { username: 'Usuário' })}</b><small>Pedido enviado</small></span>
+          <button type="button" className="cancel" title="Cancelar pedido" aria-label="Cancelar pedido" onClick={() => void onCancelFriendRequest?.(request.id)}><X size={18} /></button>
+        </div>)}
+        {!outgoingRequests.length && <p className="pc-hub-empty">Nenhum pedido enviado.</p>}
       </div>
     </main>
 
@@ -355,7 +364,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
       <div className="pc-friends-head">
         <span className="pc-friends-crumb"><Users size={14} /> Amigos</span>
         <div className="pc-friends-tabs"><button type="button" className={friendFilter === 'available' ? 'active' : ''} onClick={() => setFriendFilter('available')}>Disponível</button><button type="button" className={friendFilter === 'all' ? 'active' : ''} onClick={() => setFriendFilter('all')}>Todos</button></div>
-        {pendingRequests.length > 0 && <button type="button" className="pc-friends-pending" onClick={() => setPendingOpen(true)}>Pendentes <span>{pendingRequests.length}</span></button>}
+        {allPending.length > 0 && <button type="button" className="pc-friends-pending" onClick={() => setPendingOpen(true)}>Pendente <span>{allPending.length}</span></button>}
         <button type="button" className="pc-friends-add" onClick={() => setAddFriendOpen(true)}>Adicionar amigo</button>
       </div>
       <SearchField placeholder="Buscar" aria-label="Buscar amigos" value={friendQuery} onValueChange={setFriendQuery} className="pc-friends-search" cancelLabel="Cancelar" suggestions={friendPeople.map((person) => ({ value: nameOf(person), label: nameOf(person) })).filter((item, index, list) => friendQuery.trim() && item.value.toLocaleLowerCase('pt-BR').includes(friendQuery.toLocaleLowerCase('pt-BR')) && list.findIndex((other) => other.value === item.value) === index).slice(0, 6)} onSuggestionSelect={setFriendQuery} />
