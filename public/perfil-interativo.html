@@ -80,7 +80,10 @@
 .xp-play { display: grid; gap: 9px; min-width: 0; }
 .xp-play-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; color: #b8a9ae; font-size: 10px; }
 .xp-play-head strong { color: #f4e9ed; font-size: 11px; white-space: nowrap; }
-.xp-play-track { position: relative; height: 58px; outline: none; cursor: pointer; touch-action: none; user-select: none; }
+.xp-play-track { position: relative; height: 58px; outline: none; cursor: pointer; touch-action: none; user-select: none; overflow: hidden; }
+.music-clip iframe, .music-clip .music-preview, .editor-music-preview iframe, .editor-music-audio { display: none !important; width: 0 !important; height: 0 !important; border: 0 !important; }
+.music-selected-head img { width: 48px; height: 36px; flex: none; object-fit: cover; border-radius: 6px; }
+.xp-play-handle { max-width: 12px; }
 .xp-play-track:focus-visible { outline: 2px solid #ec3053; outline-offset: 3px; border-radius: 6px; }
 .xp-play-rail { position: absolute; top: 10px; left: 0; right: 0; height: 22px; border-radius: 6px; background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff12; }
 .xp-play-tick { position: absolute; top: 10px; z-index: 1; height: 22px; border-left: 1px solid #ffffff24; pointer-events: none; }
