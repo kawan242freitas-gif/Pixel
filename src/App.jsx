@@ -14,6 +14,7 @@ import Soundboard from './Soundboard.jsx'
 import CallControls from './CallControls.jsx'
 import SearchBar from './SearchBar.jsx'
 import ExpressionPicker from './ExpressionPicker.jsx'
+import Onboarding from './Onboarding.jsx'
 import { autoResizeTextarea } from './autoResize.js'
 import ServerSettings from './ServerSettings.jsx'
 import UserDock from './UserDock.jsx'
@@ -189,7 +190,7 @@ function AuthScreen({ onNotice, onAuthenticated, onCancel, switchingAccount = fa
       ? await accountAuth.auth.signInWithPassword({ email, password })
       : await accountAuth.auth.signUp({ email, password, options: { data: { username: name || email.split('@')[0], display_name: name || email.split('@')[0] } } })
     if (result.error) onNotice(result.error.message)
-    else if (result.data.session) await onAuthenticated(result.data.session)
+    else if (result.data.session) await onAuthenticated(result.data.session, mode === 'register')
     else if (mode === 'register' && !result.data.session) onNotice('Conta criada. Confirme o e-mail para entrar.')
     setWorking(false)
   }
@@ -324,6 +325,7 @@ export default function App() {
   }, [])
   const [homeOpen, setHomeOpen] = useState(false)
   const [serversLoaded, setServersLoaded] = useState(false)
+  const [onboarding, setOnboarding] = useState(false)
   const [homeSectionRequest, setHomeSectionRequest] = useState(null)
   const [memberPreview, setMemberPreview] = useState(null)
   const memberPreviewAnchorRef = useRef(null)
@@ -1437,8 +1439,9 @@ export default function App() {
     setAccountMenuOpen(false); setAccountsModalOpen(false); setProfileOpen(false); setAccountOptionsId(null)
   }
 
-  async function addAccountSession(nextSession) {
+  async function addAccountSession(nextSession, isNew = false) {
     setKnownAccounts(rememberAccount(nextSession))
+    setOnboarding(isNew)
     setProfile(null); setServers([]); setCategories([]); setChannels([]); setMembers([]); setMessages([])
     const { error } = await supabase.auth.setSession({ access_token: nextSession.access_token, refresh_token: nextSession.refresh_token })
     if (error) return notify(error.message)
@@ -1481,6 +1484,10 @@ export default function App() {
   }
 
   if (!authReady) return <div className="loading-page">Carregando Vision X...</div>
+  if (hasSupabase && onboarding && session) return <>
+    <Onboarding user={user} profile={profile} onNotice={notify} onComplete={() => { setOnboarding(false); setHomeOpen(true); setDialog(null) }} />
+    {notice && <div className="toast">{notice}</div>}
+  </>
   if (hasSupabase && (!session || addingAccount)) return <><AuthScreen onNotice={notify} onAuthenticated={addAccountSession} onCancel={session && addingAccount ? () => setAddingAccount(false) : null} switchingAccount={addingAccount} />{notice && <div className="toast">{notice}</div>}</>
   const currentRecado = activeRecado(profile, recadoNow)
   const accountList = [...knownAccounts].sort((a, b) => Number(b.id === user?.id) - Number(a.id === user?.id))
