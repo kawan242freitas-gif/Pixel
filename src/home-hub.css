@@ -72,6 +72,34 @@
 .pc-hub-story-ring { position: relative; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(#60a5fa,#2563eb,#1d4ed8,#38bdf8,#60a5fa); }
 .pc-hub-story-ring .pc-hub-avatar { border: 3px solid var(--pc-hub-panel); }
 .pc-hub-story-ring i { position: absolute; right: -1px; bottom: 0; width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 2px solid var(--pc-hub-panel); border-radius: 50%; background: #2563eb; color: white; font-style: normal; font-size: 14px; line-height: 1; }
+/* Status no estilo WhatsApp: barra de tempo no topo, legenda em baixo e resposta. */
+.wa-story-backdrop { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; background: #000; }
+.wa-story { position: relative; width: min(420px, 100vw); height: min(860px, 100dvh); overflow: hidden; background: #0b0b0d; color: #fff; user-select: none; touch-action: pan-y; }
+.wa-story-progress { position: absolute; z-index: 4; top: 8px; left: 8px; right: 8px; height: 3px; border-radius: 99px; background: #ffffff40; overflow: hidden; }
+.wa-story-progress i { display: block; height: 100%; border-radius: 99px; background: #fff; transition: width .1s linear; }
+.wa-story-head { position: absolute; z-index: 4; top: 20px; left: 10px; right: 10px; display: flex; align-items: center; gap: 10px; text-shadow: 0 1px 4px #000a; }
+.wa-story-head .pc-hub-avatar { border: 1px solid #ffffff66; }
+.wa-story-head span { flex: 1; display: grid; gap: 1px; }
+.wa-story-head b { font-size: 14px; }
+.wa-story-head small { color: #ffffffcc; font-size: 11px; }
+.wa-story-head button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #ffffff1a; color: #fff; cursor: pointer; }
+.wa-story-head button svg { width: 18px; }
+.wa-story-visual { position: absolute; inset: 0; display: grid; place-items: center; background: #14141a center/cover no-repeat; }
+.wa-story-visual::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #0008 0%, transparent 22%, transparent 55%, #000c 100%); }
+.wa-story-caption { position: absolute; z-index: 3; left: 0; right: 0; bottom: 86px; margin: 0; padding: 0 20px; color: #fff; font-size: 15px; font-weight: 600; text-align: center; text-shadow: 0 2px 8px #000; overflow-wrap: anywhere; }
+.wa-story-caption::before { content: ''; display: block; width: min(260px, 70%); height: 1px; margin: 0 auto 12px; background: #ffffff8c; }
+.wa-story-nav { position: absolute; z-index: 5; top: 50%; width: 42px; height: 42px; display: grid; place-items: center; transform: translateY(-50%); border: 0; border-radius: 50%; background: #0007; color: #fff; cursor: pointer; }
+.wa-story-nav.previous { left: 8px; }
+.wa-story-nav.next { right: 8px; }
+.wa-story-reply { position: absolute; z-index: 5; left: 10px; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid #ffffff33; border-radius: 999px; background: #0007; }
+.wa-story-reply input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 0; outline: 0; background: transparent; color: #fff; font-size: 14px; }
+.wa-story-reply input::placeholder { color: #ffffffb3; }
+.wa-story-reply button { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; }
+.wa-story-reply button.active { color: #ff557b; }
+.wa-story-reply button svg { width: 18px; }
+.wa-story-reply button:disabled { opacity: .45; }
+@media (max-width: 520px) { .wa-story { width: 100vw; height: 100dvh; } }
+
 .pc-hub-composer { margin-top: 12px; padding: 14px; border-radius: 14px; }
 .pc-hub-composer > div:first-child { display: flex; align-items: center; gap: 10px; }
 .pc-hub-composer textarea { flex: 1; min-width: 0; min-height: 38px; max-height: 55dvh; padding: 9px 12px; resize: none; field-sizing: content; overflow-y: hidden; border: 1px solid #2b2b2b; border-radius: 20px; outline: 0; background: var(--pc-hub-control); color: #eee; line-height: 18px; }

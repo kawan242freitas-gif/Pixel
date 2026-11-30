@@ -413,23 +413,47 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   </section>
 }
 
+const STORY_DURATION_MS = 30000
+
 function StoryViewer({ person, people, interaction, comment, onCommentChange, onComment, onLike, onMove, onClose }) {
   const image = person?.banner_url || person?.avatar_url || ''
-  const comments = Array.isArray(interaction.comments) ? interaction.comments : []
-  return <div className="pc-story-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-    <section className="pc-story-viewer" role="dialog" aria-modal="true" aria-label={`História de ${nameOf(person)}`}>
-      <div className="pc-story-stage">
-        <div className="pc-story-progress" aria-hidden="true"><i /></div>
-        <header className="pc-story-author"><Avatar person={person} size={38} /><span><b>{nameOf(person)}</b><small>Agora</small></span><button onClick={onClose} aria-label="Fechar história"><X /></button></header>
-        {people.length > 1 && <><button className="pc-story-nav previous" onClick={() => onMove(-1)} aria-label="História anterior"><ChevronLeft /></button><button className="pc-story-nav next" onClick={() => onMove(1)} aria-label="Próxima história"><ChevronRight /></button></>}
-        <div className={`pc-story-visual ${image ? 'has-image' : ''}`} style={image ? { backgroundImage: `linear-gradient(180deg, transparent 58%, rgba(2, 6, 23, .86)), url("${image.replaceAll('"', '%22')}")` } : undefined}>{!image && <Avatar person={person} size={104} />}</div>
-        <p className="pc-story-caption">{person?.custom_status || person?.bio || 'Compartilhou um momento com você.'}</p>
-      </div>
-      <aside className="pc-story-comments">
-        <header><span><b>Respostas</b><small>{comments.length} {comments.length === 1 ? 'comentário' : 'comentários'}</small></span><button className={interaction.liked ? 'active' : ''} onClick={onLike} aria-pressed={interaction.liked}><Heart fill={interaction.liked ? 'currentColor' : 'none'} />{interaction.liked ? 'Curtido' : 'Curtir'}</button></header>
-        <div className="pc-story-comment-list">{comments.length ? comments.map((item) => <article key={item.id}><Avatar person={{ display_name: item.author, avatar_url: item.avatar_url }} size={30} /><div><b>{item.author}</b><p>{item.text}</p><time>{new Date(item.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time></div></article>) : <div className="pc-story-comment-empty"><MessageCircle /><b>Sem respostas ainda</b><p>Seja a primeira pessoa a comentar.</p></div>}</div>
-        <form onSubmit={onComment}><input value={comment} maxLength={300} onChange={(event) => onCommentChange(event.target.value)} placeholder="Comente esta história..." autoFocus /><button disabled={!comment.trim()} aria-label="Enviar comentário"><Send /></button></form>
-      </aside>
+  const caption = person?.custom_status || person?.bio || ''
+  const [progress, setProgress] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const moveRef = useRef(onMove)
+  moveRef.current = onMove
+
+  useEffect(() => {
+    setProgress(0)
+    if (paused) return undefined
+    const started = Date.now()
+    const timer = window.setInterval(() => {
+      const next = Math.min(100, (Date.now() - started) / (STORY_DURATION_MS / 100))
+      setProgress(next)
+      if (next >= 100) { window.clearInterval(timer); moveRef.current(1) }
+    }, 100)
+    return () => window.clearInterval(timer)
+  }, [person?.id, paused])
+
+  return <div className="wa-story-backdrop" role="dialog" aria-modal="true" aria-label={`Status de ${nameOf(person)}`}>
+    <section className="wa-story" onPointerDown={() => setPaused(true)} onPointerUp={() => setPaused(false)} onPointerLeave={() => setPaused(false)}>
+      <div className="wa-story-progress" aria-hidden="true"><i style={{ width: `${progress}%` }} /></div>
+      <header className="wa-story-head">
+        <Avatar person={person} size={38} />
+        <span><b>{nameOf(person)}</b><small>Agora</small></span>
+        <button type="button" onClick={onClose} aria-label="Fechar status"><X /></button>
+      </header>
+      <div className={`wa-story-visual ${image ? 'has-image' : ''}`} style={image ? { backgroundImage: `url("${image.replaceAll('"', '%22')}")` } : undefined}>{!image && <Avatar person={person} size={104} />}</div>
+      {caption && <p className="wa-story-caption">{caption}</p>}
+      {people.length > 1 && <>
+        <button type="button" className="wa-story-nav previous" onClick={() => { setProgress(0); onMove(-1) }} aria-label="Status anterior"><ChevronLeft /></button>
+        <button type="button" className="wa-story-nav next" onClick={() => { setProgress(0); onMove(1) }} aria-label="Próximo status"><ChevronRight /></button>
+      </>}
+      <form className="wa-story-reply" onSubmit={(event) => { event.preventDefault(); onComment() }} onClick={(event) => event.stopPropagation()}>
+        <input value={comment} maxLength={300} onChange={(event) => onCommentChange(event.target.value)} placeholder="Responder..." aria-label="Responder ao status" />
+        <button type="button" className={interaction.liked ? 'active' : ''} onClick={onLike} aria-pressed={interaction.liked} aria-label="Curtir status"><Heart fill={interaction.liked ? 'currentColor' : 'none'} /></button>
+        <button type="submit" disabled={!comment.trim()} aria-label="Enviar resposta"><Send /></button>
+      </form>
     </section>
   </div>
 }
