@@ -38,3 +38,19 @@
 
 /* Mensagens de erro/aviso e botões secundários */
 :is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-notice, .ss-notice, .toast, .pc-toast, .pc-fatal pre) { background: var(--panel-2); color: var(--text); border-color: var(--line); }
+
+/* Correções vistas no celular: textos claros sobre fundo claro e barras escuras */
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.xp-pop, .xp-side, .xp-main, .xp-footer, .xp-search, .xp-item, .xp-tabs, .xp-tabs button) { background: var(--panel); color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) .xp-section-title { position: sticky; top: 0; z-index: 1; padding: 6px 2px 8px; background: var(--panel); color: var(--text-2); font-size: 11px; font-weight: 800; }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.xp-item, .xp-item img, .xp-unicode, .xp-placeholder, .xp-empty, .xp-footer img, .xp-preview-unicode) { background: var(--panel-2); color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-chat-head b, .chat-title, .pc-channel, .pc-channel span, .pc-sidebar .pc-server-name, .pc-sidebar strong) { color: var(--text) !important; }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-channel:hover, .pc-channel-row:hover .pc-channel, .pc-channel.selected) { background: var(--raise); color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-server-create-modal, .pc-server-create-modal > p, .pc-server-create-modal .pc-server-name-label, .pc-server-create-modal .pc-server-icon-upload, .pc-server-create-note) { background: var(--panel); color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) .pc-server-create-modal .pc-server-name-label input,
+:is([data-theme="mono-white"], [data-theme="dia"]) .pc-server-create-modal input,
+:is([data-theme="mono-white"], [data-theme="dia"]) .pc-server-create-modal textarea { background: var(--panel-2) !important; color: var(--text) !important; caret-color: var(--text) !important; border-color: var(--line) !important; }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-topline, .pc-rail, .pc-sidebar, .pc-main, .pc-users, .pc-user-dock, .pc-composer, .pc-hub-topbar) { border-color: var(--line) !important; }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.rail-item, .pc-server, .pc-rail-action, .pc-user-dock button, .pc-composer > button, .pc-attachment-anchor > button) { color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-add-friend-send, .primary-button, .pc-hub-publish, .pc-btn-primary, .ss-btn.primary) { background: var(--accent); color: var(--accent-ink); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-member-preview-banner, .pc-profile-banner, .ss-preview-banner) { background-color: var(--panel-2); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-message p, .pc-message small, .pc-hub-direct-text, .pc-hub-comment) { color: var(--text); }
