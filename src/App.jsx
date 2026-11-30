@@ -995,7 +995,14 @@ export default function App() {
   function openMessageMenu(event, item) {
     event.preventDefault()
     event.stopPropagation()
-    setMessageMenu({ x: Math.max(8, Math.min(event.clientX, window.innerWidth - 270)), y: Math.max(8, Math.min(event.clientY, window.innerHeight - 540)), item })
+    const rect = event.currentTarget?.getBoundingClientRect?.()
+    const x = rect ? Math.max(8, Math.min(rect.right - 248, window.innerWidth - 256)) : Math.max(8, Math.min(event.clientX, window.innerWidth - 256))
+    const menuHeight = Math.min(660, window.innerHeight - 16)
+    const anchorTop = rect ? rect.top : event.clientY
+    const anchorBottom = rect ? rect.bottom : event.clientY
+    const above = anchorTop >= menuHeight + 8
+    const y = above ? anchorTop - 8 : Math.min(anchorBottom + 8, window.innerHeight - 8)
+    setMessageMenu({ x, y, above, item })
   }
   useEffect(() => {
     if (!messageMenu) return undefined
@@ -1006,7 +1013,7 @@ export default function App() {
     return () => { window.removeEventListener('pointerdown', close, true); window.removeEventListener('keydown', onKey) }
   }, [messageMenu])
   function MessageMenu() {
-    if (!messageMenu) return null
+    if (!messageMenu?.item) return null
     const item = messageMenu.item
     const own = item.author_id === user?.id
     const rows = [
@@ -1031,7 +1038,7 @@ export default function App() {
       { icon: <X size={16} />, label: 'Remover todas as reações', noop: true, danger: true },
       ...(own || can('manage_messages') ? [{ sep: true }, { icon: <Trash2 size={16} />, label: 'Excluir mensagem', action: () => deleteMessage(item), danger: true }] : []),
     ]
-    return <div className="pc-message-menu" style={{ left: messageMenu.x, top: messageMenu.y }} onPointerDown={(event) => event.stopPropagation()} role="menu" aria-label="Opções da mensagem">
+    return <div className="pc-message-menu" style={{ left: messageMenu.x, top: messageMenu.y, transform: messageMenu.above ? 'translateY(-100%)' : undefined }} onPointerDown={(event) => event.stopPropagation()} role="menu" aria-label="Opções da mensagem">
       <div className="pc-message-menu-emojis">{quickReactions.map((emoji) => <button key={emoji} type="button" title={`Reagir com ${emoji}`} onClick={() => { void toggleMessageReaction(item, emoji); setMessageMenu(null) }}>{emoji}</button>)}</div>
       {rows.map((row, index) => row.sep ? <hr key={`sep-${index}`} /> : <button key={row.label} type="button" role="menuitem" className={`${row.danger ? 'danger' : ''} ${row.noop ? 'noop' : ''}`} onClick={() => { if (!row.noop) row.action?.(); setMessageMenu(null) }}>{row.icon}<span>{row.label}</span>{row.chevron && <ChevronRight size={15} className="pc-message-menu-chevron" />}</button>)}
     </div>
@@ -1461,7 +1468,7 @@ export default function App() {
                   {item.attachment_kind === 'document' && item.attachmentUrl && <a className="pc-message-document" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><FileText size={23} /><span>{item.attachment_name}</span><small>{item.attachment_size ? `${Math.max(1, Math.round(item.attachment_size / 1024))} KB` : ''}</small></a>}
                   {item.attachment_path && !item.attachmentUrl && <p>Não foi possível abrir este arquivo.</p>}
                   {(!item.attachment_path || item.content !== defaultContent) && <p>{item.content}{item.edited_at && <small className="pc-message-edited"> (editada)</small>}</p>}
-                </>}{reactionGroups.length > 0 && <div className="pc-message-reactions">{reactionGroups.map((reaction) => <button type="button" key={reaction.emoji} className={reaction.users.includes(user?.id) ? 'active' : ''} aria-pressed={reaction.users.includes(user?.id)} disabled={!can('add_reactions')} onClick={() => toggleMessageReaction(item, reaction.emoji)}><span>{reaction.emoji}</span>{reaction.users.length}</button>)}</div>}</div>{(item.author_id === user?.id || can('manage_messages')) && <div className="pc-message-actions" role="toolbar" aria-label="Ações da mensagem">{can('add_reactions') && quickReactions.map((emoji) => <button type="button" className="pc-message-quick-reaction" key={emoji} title={`Reagir com ${emoji}`} aria-label={`Reagir com ${emoji}`} onClick={() => toggleMessageReaction(item, emoji)}>{emoji}</button>)}{item.author_id === user?.id && <button type="button" title="Editar mensagem" aria-label="Editar mensagem" onClick={() => editMessage(item)}><Pencil size={15} /></button>}<button type="button" title="Responder" aria-label="Responder" onClick={() => replyToMessage(item)}><Reply size={16} /></button><button type="button" className="danger" title="Excluir mensagem" aria-label="Excluir mensagem" onClick={() => deleteMessage(item)}><Trash2 size={15} /></button></div>}{!item.attachment_kind && reactionGroups.length > 0 && <button type="button" className="pc-message-menu-trigger" title="Mais opções" aria-label="Mais opções da mensagem" onClick={(event) => openMessageMenu(event, item)}><MoreHorizontal size={16} /></button>}</article>
+                </>}{reactionGroups.length > 0 && <div className="pc-message-reactions">{reactionGroups.map((reaction) => <button type="button" key={reaction.emoji} className={reaction.users.includes(user?.id) ? 'active' : ''} aria-pressed={reaction.users.includes(user?.id)} disabled={!can('add_reactions')} onClick={() => toggleMessageReaction(item, reaction.emoji)}><span>{reaction.emoji}</span>{reaction.users.length}</button>)}</div>}</div><div className="pc-message-actions" role="toolbar" aria-label="Ações da mensagem">{can('add_reactions') && quickReactions.map((emoji) => <button type="button" className="pc-message-quick-reaction" key={emoji} title={`Reagir com ${emoji}`} aria-label={`Reagir com ${emoji}`} onClick={() => toggleMessageReaction(item, emoji)}>{emoji}</button>)}{item.author_id === user?.id && <button type="button" title="Editar mensagem" aria-label="Editar mensagem" onClick={() => editMessage(item)}><Pencil size={15} /></button>}<button type="button" title="Responder" aria-label="Responder" onClick={() => replyToMessage(item)}><Reply size={16} /></button>{(item.author_id === user?.id || can('manage_messages')) && <button type="button" className="danger" title="Excluir mensagem" aria-label="Excluir mensagem" onClick={() => deleteMessage(item)}><Trash2 size={15} /></button>}<button type="button" className="pc-message-menu-trigger" title="Mais opções" aria-label="Mais opções da mensagem" aria-expanded={messageMenu?.item?.id === item.id} onClick={(event) => openMessageMenu(event, item)}><MoreHorizontal size={16} /></button></div></article>
             })}<div ref={messageEndRef} /></div>
             <form className="pc-composer" onSubmit={submitMessage} onClick={(event) => event.stopPropagation()}>
               {selectedAttachment && <div className="pc-attachment-chip"><span>{selectedAttachment.kind === 'photo' ? <ImageIcon size={16} /> : <FileText size={16} />}{selectedAttachment.file.name}</span><button type="button" aria-label="Remover anexo" onClick={() => setSelectedAttachment(null)}><X size={15} /></button></div>}
