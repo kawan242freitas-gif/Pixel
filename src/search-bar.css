@@ -1,0 +1,4 @@
+.pc-searchbar { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.pc-searchbar > svg { flex: none; color: inherit; opacity: .8; }
+.pc-searchbar > input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+.pc-searchbar.has-input-class { display: contents; }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Clock3, Heart, Plus, Search, Star, Trash2, Volume2, X } from 'lucide-react'
 import { supabase } from './supabase'
+import SearchBar from './SearchBar.jsx'
 import './soundboard.css'
 
 const supported = new Set(['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/webm'])
@@ -100,7 +101,7 @@ export default function Soundboard({ anchorRef, serverId, serverName, userId, ca
   }
   return <div className="pc-soundboard-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="pc-soundboard" style={placement} role="dialog" aria-modal="false" aria-label={`Sons de ${serverName}`} onMouseDown={(event) => event.stopPropagation()}>
     <header><strong>Sons</strong><button type="button" onClick={onClose} aria-label="Fechar sons"><X size={18} /></button></header>
-    <div className="pc-soundboard-search"><Search size={18} /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Encontre o som perfeito" aria-label="Buscar sons" /><button type="button" title="Volume dos sons" onClick={() => setShowVolume(!showVolume)}><Volume2 size={19} /></button></div>
+    <div className="pc-soundboard-search"><SearchBar icon={false} autoFocus value={query} onValueChange={setQuery} placeholder="Encontre o som perfeito" aria-label="Buscar sons" /><button type="button" title="Volume dos sons" onClick={() => setShowVolume(!showVolume)}><Volume2 size={19} /></button></div>
     {showVolume && <label className="pc-soundboard-volume">Volume: {volume}%<input type="range" min="0" max="100" value={volume} onChange={(event) => { const value = Number(event.target.value); setVolume(value); onVolumeChange(value); localStorage.setItem('polcord.soundboard.volume', String(value)) }} /></label>}
     <div className="pc-soundboard-scroll">
       {error && <p className="pc-soundboard-error">{error}</p>}

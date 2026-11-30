@@ -11,6 +11,7 @@ import { adjacentStory, readStoryInteractions, saveStoryInteractions, storyId } 
 import { useAvatarImage } from './avatarImage.js'
 import GlassInput from './GlassInput.jsx'
 import SearchField from './SearchField.jsx'
+import SearchBar from './SearchBar.jsx'
 import './home-hub.css'
 import './friends.css'
 
@@ -354,7 +355,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     <div className={`pc-hub-layout ${selectedPerson ? 'chat-open' : ''}`}>
       <aside id="pc-hub-conversations" className="pc-hub-chats">
         <div className="pc-hub-chats-title"><h2>Conversas</h2>{unreadDirectCount > 0 && <span className="pc-badge pc-badge-messages" aria-label={`${unreadDirectCount} mensagens não lidas`}>{unreadDirectCount > 99 ? '99+' : unreadDirectCount}</span>}<button type="button" className="pc-hub-chats-toggle" aria-controls="pc-hub-conversations" aria-expanded={!chatsCollapsed} aria-label={chatsCollapsed ? 'Expandir conversas' : 'Recolher conversas'} title={chatsCollapsed ? 'Expandir conversas' : 'Recolher conversas'} onClick={() => setChatsCollapsed((value) => !value)}>{chatsCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</button></div>
-        <label className="pc-hub-chat-search"><Search size={16} /><input value={messageQuery} onChange={(event) => setMessageQuery(event.target.value)} placeholder="Buscar conversas" /></label>
+        <label className="pc-hub-chat-search"><SearchBar icon={false} value={messageQuery} onValueChange={setMessageQuery} placeholder="Buscar conversas" /></label>
         <div className="pc-hub-chat-list">{filteredPeople.map((person) => {
           const latest = latestMessage(person)
           const unread = unreadByPerson[person.id] || 0
