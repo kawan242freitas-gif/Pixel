@@ -78,7 +78,8 @@
 .wa-story-progress { position: absolute; z-index: 4; top: 8px; left: 8px; right: 8px; height: 3px; border-radius: 99px; background: #ffffff40; overflow: hidden; }
 .wa-story-progress i { display: block; height: 100%; border-radius: 99px; background: #fff; transition: width .1s linear; }
 .wa-story-head { position: absolute; z-index: 4; top: 20px; left: 10px; right: 10px; display: flex; align-items: center; gap: 10px; text-shadow: 0 1px 4px #000a; }
-.wa-story-head .pc-hub-avatar { border: 1px solid #ffffff66; }
+.wa-story-head .pc-hub-avatar { width: 38px !important; height: 38px !important; flex: none; overflow: hidden; border: 1px solid #ffffff66; }
+.wa-story-head .pc-hub-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .wa-story-head span { flex: 1; display: grid; gap: 1px; }
 .wa-story-head b { font-size: 14px; }
 .wa-story-head small { color: #ffffffcc; font-size: 11px; }
@@ -87,7 +88,7 @@
 .wa-story-visual { position: absolute; inset: 0; display: grid; place-items: center; background: #14141a center/cover no-repeat; }
 .wa-story-visual::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #0008 0%, transparent 22%, transparent 55%, #000c 100%); }
 .wa-story-caption { position: absolute; z-index: 3; left: 0; right: 0; bottom: 86px; margin: 0; padding: 0 20px; color: #fff; font-size: 15px; font-weight: 600; text-align: center; text-shadow: 0 2px 8px #000; overflow-wrap: anywhere; }
-.wa-story-caption::before { content: ''; display: block; width: min(260px, 70%); height: 1px; margin: 0 auto 12px; background: #ffffff8c; }
+.wa-story-caption::after { content: ''; display: block; width: min(260px, 70%); height: 1px; margin: 12px auto 0; background: #ffffff8c; }
 .wa-story-nav { position: absolute; z-index: 5; top: 50%; width: 42px; height: 42px; display: grid; place-items: center; transform: translateY(-50%); border: 0; border-radius: 50%; background: #0007; color: #fff; cursor: pointer; }
 .wa-story-nav.previous { left: 8px; }
 .wa-story-nav.next { right: 8px; }

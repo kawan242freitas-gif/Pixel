@@ -2,6 +2,8 @@
 @media (max-width: 820px) {
   html, body, #root { height: 100%; overflow: hidden; }
   .pc-app { display: grid; grid-template-columns: 62px minmax(0, 1fr); grid-template-rows: 100dvh; gap: 0; padding: 0; --pc-navigation-width: 0px; position: relative; z-index: 1; }
+  .wa-story-backdrop { inset: 0 !important; width: 100vw !important; height: 100dvh !important; }
+  .wa-story { width: 100vw !important; height: 100dvh !important; max-width: none !important; max-height: none !important; border-radius: 0 !important; }
   .pc-rail, .pc-sidebar, .pc-members, .pc-mobile-scrim { z-index: 20; }
   .pc-profile-pop, .pc-member-preview { z-index: 90 !important; }
   .pc-topline, .pc-status-menu, .pc-voice-chat { z-index: 95; }
