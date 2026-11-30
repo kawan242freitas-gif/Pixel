@@ -31,7 +31,7 @@ const alertLabels = { inherit: 'Usar padrão da categoria', all: 'Todas as mensa
 const serverColors = ['#5865f2', '#0ea5e9', '#14b8a6', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#64748b']
 const defaultServerColor = serverColors[0]
 const serverColorsKey = 'polcord.server-colors'
-const validServerColor = (color) => serverColors.includes(color) ? color : defaultServerColor
+const validServerColor = (color) => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color : defaultServerColor
 function readServerColors() { try { return JSON.parse(localStorage.getItem(serverColorsKey) || '{}') } catch { return {} } }
 function rememberServerColor(id, color) {
   try { localStorage.setItem(serverColorsKey, JSON.stringify({ ...readServerColors(), [id]: validServerColor(color) })) } catch { /* a cor do banco continua valendo */ }
@@ -99,6 +99,7 @@ function formatTime(value) {
   return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: !readSettings().clock24 }).format(new Date(value))
 }
 function displayName(profile) { return profile?.display_name || profile?.username || 'Usuário' }
+function tagStyle(info) { return info?.tag_color ? { background: info.tag_color, color: '#fff' } : undefined }
 function activeRecado(profile, now = Date.now()) {
   return profile?.custom_status && (!profile.custom_status_expires_at || new Date(profile.custom_status_expires_at).getTime() > now)
     ? profile.custom_status : ''
@@ -494,7 +495,7 @@ export default function App() {
     } : null
     return <section className={`pc-member-preview ${embedded ? 'pc-member-preview-embedded' : ''}`} style={style} aria-label={`Perfil de ${displayName(person)}`} onClick={(event) => event.stopPropagation()}>
       <div className="pc-member-preview-banner" style={person.banner_url ? { backgroundImage: `url("${person.banner_url}")` } : undefined}>{onClose && <button type="button" aria-label="Fechar prévia do perfil" onClick={onClose}><X size={17} /></button>}</div>
-      <div className="pc-member-preview-body"><Avatar profile={person} size={66} freezeGif={false} /><h2>{displayName(person)}</h2><p className="pc-member-preview-username"><span>@{person.username || 'usuario'}</span>{person.pronouns && <span className="pc-member-preview-pronouns"><span className="pc-profile-separator">•</span>{person.pronouns}</span>}{person.profile_tag && <span className="pc-member-preview-tag"><Gem size={13} aria-hidden="true" /><span>{person.profile_tag}</span></span>}</p>
+      <div className="pc-member-preview-body"><Avatar profile={person} size={66} freezeGif={false} /><h2>{displayName(person)}</h2><p className="pc-member-preview-username"><span>@{person.username || 'usuario'}</span>{person.pronouns && <span className="pc-member-preview-pronouns"><span className="pc-profile-separator">•</span>{person.pronouns}</span>}{person.profile_tag && <span className="pc-member-preview-tag" style={tagStyle(serverTagInfo(person.profile_tag))}><Gem size={13} aria-hidden="true" /><span>{[serverTagInfo(person.profile_tag)?.tag_badge, person.profile_tag].filter(Boolean).join(' ')}</span></span>}</p>
         {recado && <p className="pc-member-preview-recado">{person.custom_status_emoji} {recado}</p>}
         {person.bio && <div className="pc-member-preview-detail"><span>BIO</span><strong>{person.bio}</strong></div>}
         {activity && <div className="pc-member-preview-detail"><span>ATIVIDADE</span><ActivityCard activity={activity} compact /></div>}
@@ -515,8 +516,9 @@ export default function App() {
     const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)
     if (!editorProfile?.id) return
     setProfileEditorReady(false)
-    profileEditorRef.current.contentWindow.postMessage({ type: 'polcord-profile-init', profile: { ...editorProfile, activityIcon: activityIcon(editorProfile) } }, location.origin)
-  }, [profile?.id, user?.id])
+    const serverTags = servers.filter((item) => item.tag).map((item) => ({ tag: item.tag, badge: item.tag_badge || '💎', color: item.tag_color || '#5865f2', name: item.name }))
+    profileEditorRef.current.contentWindow.postMessage({ type: 'polcord-profile-init', profile: { ...editorProfile, activityIcon: activityIcon(editorProfile), serverTags } }, location.origin)
+  }, [profile?.id, user?.id, servers])
   useEffect(() => {
     const onReady = event => {
       if (event.origin !== location.origin || event.source !== profileEditorRef.current?.contentWindow || event.data?.type !== 'polcord-profile-ready') return
@@ -538,6 +540,7 @@ export default function App() {
     return () => window.clearInterval(timer)
   }, [])
   const server = servers.find((item) => item.id === serverId)
+  const serverTagInfo = (tag) => tag ? servers.find((item) => item.tag === tag) : null
   const channel = channels.find((item) => item.id === channelId)
   const myRole = members.find((item) => item.user_id === user?.id)?.role
   const ownerBypass = isServerOwner(myRole)
@@ -1489,7 +1492,7 @@ export default function App() {
 
     {profileOpen && <div className="pc-profile-pop" style={{ '--profile-pop-bg': profileAppearance.theme, '--profile-pop-banner': profileAppearance.banner }} onClick={(event) => event.stopPropagation()}>
       <div className="pc-profile-banner" style={profile?.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined} />
-      <div className="pc-profile-body"><div className="pc-profile-avatar-row"><Avatar profile={profile} size={72} showPresence={false} freezeGif={false} />{recadoEnabled ? <button type="button" className={`pc-profile-recado ${currentRecado || profileAppearance.thought ? 'has-recado' : ''}`} onClick={() => setRecadoOpen(true)}>{currentRecado ? profile?.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{profile.custom_status_emoji}</span> : profileAppearance.thought ? null : <span className="pc-recado-plus"><Plus size={12} /></span>}<span className="pc-recado-text">{currentRecado || profileAppearance.thought || 'Adicionar recado'}</span></button> : profileAppearance.thought && <div className="pc-profile-recado has-recado"><span className="pc-recado-text">{profileAppearance.thought}</span></div>}</div><div className="pc-profile-name-row"><h2 style={{ fontWeight: profileAppearance.style === 'normal' ? 500 : 800, fontStyle: profileAppearance.style === 'italic' ? 'italic' : 'normal', letterSpacing: profileAppearance.style === 'spaced' ? '2px' : undefined }}>{displayName(profile)}</h2></div><p className="pc-profile-username"><span>{profile?.username || ''}</span>{profileAppearance.pronouns && <span className="pc-profile-pronouns"><span className="pc-profile-separator">•</span>{profileAppearance.pronouns}</span>}{profileAppearance.region && <button type="button" className="pc-profile-tag" aria-label={`Editar tag ${profileAppearance.region}`} onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><Gem size={14} aria-hidden="true" /><span>{profileAppearance.region}</span></button>}</p>
+      <div className="pc-profile-body"><div className="pc-profile-avatar-row"><Avatar profile={profile} size={72} showPresence={false} freezeGif={false} />{recadoEnabled ? <button type="button" className={`pc-profile-recado ${currentRecado || profileAppearance.thought ? 'has-recado' : ''}`} onClick={() => setRecadoOpen(true)}>{currentRecado ? profile?.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{profile.custom_status_emoji}</span> : profileAppearance.thought ? null : <span className="pc-recado-plus"><Plus size={12} /></span>}<span className="pc-recado-text">{currentRecado || profileAppearance.thought || 'Adicionar recado'}</span></button> : profileAppearance.thought && <div className="pc-profile-recado has-recado"><span className="pc-recado-text">{profileAppearance.thought}</span></div>}</div><div className="pc-profile-name-row"><h2 style={{ fontWeight: profileAppearance.style === 'normal' ? 500 : 800, fontStyle: profileAppearance.style === 'italic' ? 'italic' : 'normal', letterSpacing: profileAppearance.style === 'spaced' ? '2px' : undefined }}>{displayName(profile)}</h2></div><p className="pc-profile-username"><span>{profile?.username || ''}</span>{profileAppearance.pronouns && <span className="pc-profile-pronouns"><span className="pc-profile-separator">•</span>{profileAppearance.pronouns}</span>}{profileAppearance.region && <button type="button" className="pc-profile-tag" style={tagStyle(serverTagInfo(profileAppearance.region))} aria-label={`Editar tag ${profileAppearance.region}`} onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><Gem size={14} aria-hidden="true" /><span>{[serverTagInfo(profileAppearance.region)?.tag_badge, profileAppearance.region].filter(Boolean).join(' ')}</span></button>}</p>
         {profileAppearance.bio && <div className="pc-profile-detail"><strong>Bio</strong><p>{profileAppearance.bio}</p></div>}
         {activeActivity(profile, recadoNow) && <div className="pc-profile-detail"><strong>Atividade</strong><ActivityCard activity={activeActivity(profile, recadoNow)} /></div>}
         {profileAppearance.music && <div className="pc-profile-detail pc-profile-music"><strong>Música</strong><ProfileMusicPlayer key={profileAppearance.music.videoId} music={profileAppearance.music} ownerName={displayName(profile)} /></div>}

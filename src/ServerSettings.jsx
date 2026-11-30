@@ -45,6 +45,7 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
   const [section, setSection] = useState('profile')
   const [name, setName] = useState(server?.name || '')
   const [description, setDescription] = useState(server?.description || '')
+  const [iconUrl, setIconUrl] = useState(server?.icon_url || '')
   const [features, setFeatures] = useState(() => Array.isArray(server?.features) && server.features.length ? [...server.features, ...DEFAULT_FEATURES].slice(0, 5) : [...DEFAULT_FEATURES])
   const [games, setGames] = useState(() => Array.isArray(server?.games) ? server.games : [])
   const [gameQuery, setGameQuery] = useState('')
@@ -200,7 +201,8 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
     const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, { upsert: true })
     if (uploadError) return onNotice(uploadError.message)
     const { data } = supabase.storage.from('avatars').getPublicUrl(path)
-    await patch({ icon_url: data.publicUrl }, 'Ícone do servidor atualizado')
+    const saved = await patch({ icon_url: data.publicUrl }, 'Ícone do servidor atualizado')
+    if (saved) setIconUrl(data.publicUrl)
   }
 
   function openEmojiModal(file) {
@@ -252,7 +254,7 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
       <h2>Perfil do servidor</h2>
       <p className="ss-lead">Personalize como seu servidor aparece em links de convite e, se habilitado, em Descoberta de Servidores e mensagens do canal de anúncios.</p>
       <section className="ss-block"><h3>Nome</h3><input className="ss-input" value={name} maxLength={100} disabled={!canManage} onChange={(e) => setName(e.target.value)} /></section>
-      <section className="ss-block"><h3>Ícone</h3><p>Recomendamos uma imagem de, pelo menos, 512x512.</p><div className="ss-row"><button type="button" className="ss-btn primary" disabled={!canManage} onClick={() => iconInput.current?.click()}>Altere o ícone do servidor</button><button type="button" className="ss-btn danger" disabled={!canManage} onClick={() => patch({ icon_url: null }, 'Ícone removido')}>Remover o ícone</button><input ref={iconInput} type="file" accept="image/*" hidden onChange={(e) => void uploadIcon(e.target.files?.[0])} /></div></section>
+      <section className="ss-block"><h3>Ícone</h3><p>Recomendamos uma imagem de, pelo menos, 512x512.</p><div className="ss-row"><button type="button" className="ss-btn primary" disabled={!canManage} onClick={() => iconInput.current?.click()}>Altere o ícone do servidor</button><button type="button" className="ss-btn danger" disabled={!canManage} onClick={() => { setIconUrl(''); void patch({ icon_url: null }, 'Ícone removido') }}>Remover o ícone</button><input ref={iconInput} type="file" accept="image/*" hidden onChange={(e) => void uploadIcon(e.target.files?.[0])} /></div></section>
       <section className="ss-block"><h3>Faixa</h3><div className="ss-colors">{COLORS.map((item) => <button type="button" key={item} className={color === item ? 'active' : ''} style={{ background: item }} aria-label={`Cor ${item}`} disabled={!canManage} onClick={() => { setColor(item); void patch({ icon_color: item }, 'Faixa atualizada') }} />)}</div></section>
       <section className="ss-block"><h3>Características</h3><p>Adicione até 5 características para mostrar os interesses e a personalidade do seu servidor.</p><div className="ss-features">{features.map((emoji, index) => <input key={index} className="ss-feature" value={emoji} maxLength={8} disabled={!canManage} onChange={(e) => setFeatures((current) => current.map((item, i) => i === index ? e.target.value : item))} onBlur={() => void patch({ features }, 'Características salvas')} />)}</div></section>
       <section className="ss-block"><h3>Descrição</h3><p>Como seu servidor começou? Por que as pessoas devem participar?</p><textarea className="ss-textarea" value={description} maxLength={500} placeholder="Conte ao mundo mais sobre esse servidor." disabled={!canManage} onChange={(e) => setDescription(e.target.value)} onBlur={() => void patch({ description }, 'Descrição salva')} /></section>
@@ -319,7 +321,7 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
         <div className="ss-nav-scroll">{NAV.map((item, index) => item.group ? <div className="ss-nav-group" key={`g-${index}`}>{item.group}</div> : <button type="button" key={item.id} className={section === item.id ? 'active' : ''} onClick={() => setSection(item.id)}><item.icon size={16} />{item.label}</button>)}</div>
       </aside>
       <div className="ss-content">{Section()}</div>
-      <aside className="ss-preview"><div className="ss-preview-card"><div className="ss-preview-banner" style={{ background: `linear-gradient(135deg, ${color}, #15151a)` }} /><div className="ss-preview-icon" style={{ background: color }}>{(name[0] || '?').toUpperCase()}</div><b>{name || 'Servidor'}</b><span className="ss-preview-status">● 1 online ● {members.length} membro{members.length === 1 ? '' : 's'}</span><small>Desde {server?.created_at ? new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(server.created_at)) : 'hoje'}</small></div><button type="button" className="ss-close" onClick={onClose} aria-label="Fechar"><X size={22} /><small>ESC</small></button></aside>
+      <aside className="ss-preview"><div className="ss-preview-card"><div className="ss-preview-banner" style={{ background: `linear-gradient(135deg, ${color}, #15151a)` }} /><div className="ss-preview-icon" style={{ background: color }}>{iconUrl ? <img src={iconUrl} alt="" /> : (name[0] || '?').toUpperCase()}</div><b>{name || 'Servidor'}</b>{tag && <span className="ss-preview-tag">{tagBadge} {tag}</span>}<span className="ss-preview-status">● 1 online ● {members.length} membro{members.length === 1 ? '' : 's'}</span>{description && <span className="ss-preview-description">{description}</span>}<small>Desde {server?.created_at ? new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(server.created_at)) : 'hoje'}</small></div><button type="button" className="ss-close" onClick={onClose} aria-label="Fechar"><X size={22} /></button></aside>
     </section>
     {emojiModal && <div className="ss-sticker-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEmojiModal(null) }}>
       <div className="ss-emoji-modal" role="dialog" aria-modal="true" aria-label={emojiModal.mode === 'edit' ? 'Editar emoji' : 'Adicionar emoji'} onMouseDown={(event) => event.stopPropagation()}>
