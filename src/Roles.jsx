@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Link, MoreHorizontal, Pencil, Plus, Search, Shield, Trash2, Users, X } from 'lucide-react'
 import { supabase } from './supabase'
 import { EVERYONE_PERMISSIONS, hasPermission } from './permissions.js'
@@ -79,11 +79,13 @@ export default function Roles({ server, members = [], canManage, editor, onNotic
   const [permQuery, setPermQuery] = useState('')
   const [draft, setDraft] = useState(null)
   const [menuFor, setMenuFor] = useState(null)
+  const [creating, setCreating] = useState(false)
+  const creatingRef = useRef(false)
 
   async function load() {
     if (!supabase || !server?.id) return
     const [{ data: roleRows, error }, { data: assignmentsRows }] = await Promise.all([
-      supabase.from('roles').select('*').eq('server_id', server.id).order('position', { ascending: false }),
+      supabase.from('roles').select('*').eq('server_id', server.id).order('position', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('member_roles').select('role_id,user_id').eq('server_id', server.id),
     ])
     if (error) return onNotice(error.message)
@@ -111,13 +113,25 @@ export default function Roles({ server, members = [], canManage, editor, onNotic
   }, [assignments])
 
   async function createRole() {
-    const position = Math.max(0, ...roles.map((row) => row.position)) + 1
-    const { data, error } = await supabase.from('roles').insert({ server_id: server.id, name: 'novo cargo', position, permissions: {} }).select().single()
-    if (error) return onNotice(error.message)
-    onNotice('Cargo criado')
-    await load()
-    setSelectedId(data.id)
-    setTab('display')
+    // Um clique por vez: cliques rápidos usavam a lista antiga e criava vários cargos na mesma posição.
+    if (creatingRef.current || !canManage || !server?.id) return
+    creatingRef.current = true
+    setCreating(true)
+    try {
+      const position = Math.max(0, ...roles.map((row) => row.position)) + 1
+      const used = new Set(roles.map((row) => row.name.toLocaleLowerCase('pt-BR')))
+      let name = 'novo cargo'
+      let suffix = 2
+      while (used.has(name.toLocaleLowerCase('pt-BR'))) name = `novo cargo ${suffix++}`
+      const { data, error } = await supabase.from('roles').insert({ server_id: server.id, name, position, permissions: {} }).select().single()
+      if (error) { onNotice(error.message); return }
+      onNotice('Cargo criado. Edite o nome e as permissões abaixo.')
+      await load()
+      if (data?.id) { setSelectedId(data.id); setTab('display') }
+    } finally {
+      creatingRef.current = false
+      setCreating(false)
+    }
   }
 
   async function saveRole() {
@@ -174,7 +188,7 @@ export default function Roles({ server, members = [], canManage, editor, onNotic
     <h2>Cargos</h2>
     <p className="ss-lead">Use cargos para agrupar os membros do servidor e dar permissões.</p>
     <button type="button" className="ss-role-default" onClick={() => { const everyone = roles.find((row) => row.is_everyone); if (everyone) { setSelectedId(everyone.id); setTab('permissions') } }}><span className="ss-role-default-icon"><Users size={20} /></span><span><b>Permissões padrão</b><small>@everyone · vale para todos os membros do servidor</small></span><ChevronRight size={18} /></button>
-    <div className="ss-role-tools"><label><SearchBar icon={false} value={query} onValueChange={setQuery} placeholder="Buscar cargos" /></label>{canManage && <button type="button" className="ss-btn primary" onClick={() => void createRole()}>Criar cargo</button>}</div>
+    <div className="ss-role-tools"><label><SearchBar icon={false} value={query} onValueChange={setQuery} placeholder="Buscar cargos" /></label>{canManage && <button type="button" className="ss-btn primary" disabled={creating} onClick={() => void createRole()}>{creating ? 'Criando...' : 'Criar cargo'}</button>}</div>
     <p className="ss-lead">Os membros usam a cor do cargo mais alto que eles possuem nesta lista. Arraste os cargos para reordenar.</p>
     <div className="ss-role-table"><div className="ss-role-head"><span>Cargos — {roles.filter((row) => !row.is_everyone).length}</span><span>Membros</span></div>{filtered.filter((row) => !row.is_everyone).map((row) => <div className="ss-role-row" key={row.id}><span><i style={{ background: row.color }} />{row.name}</span><span>{memberCountMap[row.id] || 0} <Users size={14} /></span><span className="ss-role-actions"><button type="button" title="Editar cargo" disabled={!canEdit(row)} onClick={() => { setSelectedId(row.id); setTab('display') }}><Pencil size={15} /></button><button type="button" title="Mais opções" disabled={!canEdit(row)} onClick={() => setMenuFor(menuFor === row.id ? null : row.id)}><MoreHorizontal size={17} /></button>{menuFor === row.id && <div className="ss-role-menu"><button type="button" onClick={() => { void moveRole(row.id, 1); setMenuFor(null) }}><ChevronRight size={14} style={{ transform: 'rotate(-90deg)' }} /> Subir cargo</button><button type="button" onClick={() => { void moveRole(row.id, -1); setMenuFor(null) }}><ChevronRight size={14} style={{ transform: 'rotate(90deg)' }} /> Descer cargo</button><button type="button" className="danger" onClick={() => { void deleteRole(row.id); setMenuFor(null) }}><Trash2 size={14} /> Excluir cargo</button></div>}</span></div>)}</div>
   </>
@@ -183,7 +197,7 @@ export default function Roles({ server, members = [], canManage, editor, onNotic
     <div className="ss-role-editor">
       <aside className="ss-role-side">
         <button type="button" className="ss-role-back" onClick={() => setSelectedId(null)}><ChevronLeft size={16} /> Voltar</button>
-        {canManage && <button type="button" className="ss-role-add" title="Criar cargo" onClick={() => void createRole()}><Plus size={16} /></button>}
+        {canManage && <button type="button" className="ss-role-add" title="Criar cargo" disabled={creating} onClick={() => void createRole()}><Plus size={16} /></button>}
         <div className="ss-role-side-list">{[...roles].sort((a, b) => b.position - a.position).map((row) => <button type="button" key={row.id} className={selectedId === row.id ? 'active' : ''} onClick={() => setSelectedId(row.id)}><i style={{ background: row.color }} />{row.name}</button>)}</div>
       </aside>
       <div className="ss-role-main">
