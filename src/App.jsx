@@ -987,6 +987,7 @@ export default function App() {
   const [recentEmojis, setRecentEmojis] = useState(readRecentEmojis)
   const [expressionPicker, setExpressionPicker] = useState(null)
   const [messageMenu, setMessageMenu] = useState(null)
+  const messageMenuRef = useRef(null)
   const quickReactions = useMemo(() => quickReactionEmojis(messages, 4, recentEmojis), [messages, recentEmojis])
   const voiceParticipants = useMemo(() => {
     const grouped = {}
@@ -1137,6 +1138,16 @@ export default function App() {
   }, [expressionPicker])
 
   useEffect(() => {
+    if (!messageMenu || !messageMenuRef.current) return
+    const header = document.querySelector('.pc-chat-head')?.getBoundingClientRect()
+    const composer = document.querySelector('.pc-composer')?.getBoundingClientRect()
+    const minTop = (header?.bottom ?? 32) + 8
+    const maxTop = (composer?.top ?? window.innerHeight) - 8
+    const height = Math.min(messageMenuRef.current.scrollHeight, Math.max(80, maxTop - minTop))
+    const top = Math.min(Math.max(messageMenu.y, minTop), Math.max(minTop, maxTop - height))
+    if (top !== messageMenu.y || height !== messageMenu.height) setMessageMenu((current) => current ? { ...current, y: top, height } : current)
+  }, [messageMenu?.item?.id, messageMenu?.y])
+  useEffect(() => {
     if (!messageMenu) return undefined
     const close = (event) => { if (event?.target instanceof Element && event.target.closest('.pc-message-menu')) return; setMessageMenu(null) }
     const onKey = (event) => { if (event.key === 'Escape') setMessageMenu(null) }
@@ -1170,7 +1181,7 @@ export default function App() {
       { icon: <X size={16} />, label: 'Remover todas as reações', noop: true, danger: true },
       ...(own || can('manage_messages') ? [{ sep: true }, { icon: <Trash2 size={16} />, label: 'Excluir mensagem', action: () => deleteMessage(item), danger: true }] : []),
     ]
-    return <div className="pc-message-menu" style={{ left: messageMenu.x, top: messageMenu.y, transform: messageMenu.above ? 'translateY(-100%)' : undefined }} onPointerDown={(event) => event.stopPropagation()} role="menu" aria-label="Opções da mensagem">
+    return <div ref={messageMenuRef} className="pc-message-menu" style={{ left: messageMenu.x, top: messageMenu.y, maxHeight: messageMenu.height, overflowY: 'auto', transform: undefined }} onPointerDown={(event) => event.stopPropagation()} role="menu" aria-label="Opções da mensagem">
       <div className="pc-message-menu-emojis">{quickReactions.map((emoji) => <button key={emoji} type="button" title={`Reagir com ${emoji}`} onClick={() => { void toggleMessageReaction(item, emoji); setMessageMenu(null) }}>{emoji}</button>)}</div>
       {rows.map((row, index) => row.sep ? <hr key={`sep-${index}`} /> : <button key={row.label} type="button" role="menuitem" className={`${row.danger ? 'danger' : ''} ${row.noop ? 'noop' : ''}`} onClick={() => { if (!row.noop) row.action?.(); setMessageMenu(null) }}>{row.icon}<span>{row.label}</span>{row.chevron && <ChevronRight size={15} className="pc-message-menu-chevron" />}</button>)}
     </div>
