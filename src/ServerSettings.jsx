@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bell, Bookmark, Check, ChevronDown, ChevronRight, Compass, Gamepad2, Gem, Hash, Image as ImageIcon,
-  Link, MessageCircle, MoreHorizontal, Shield, Smile, Sparkles, Trash2, UserPlus, Users, X,
+  Link, MessageCircle, MoreHorizontal, Pencil, Shield, Smile, Sparkles, Trash2, UserPlus, Users, X,
 } from 'lucide-react'
 import { supabase } from './supabase'
 import Roles from './Roles.jsx'
