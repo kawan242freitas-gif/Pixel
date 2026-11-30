@@ -281,7 +281,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     const friendsRows = (list) => list.map((person) => <div className="pc-friend-row" key={person.id || person.username}>
       <button type="button" className="pc-friend-identity" onClick={() => setSelectedPerson(person)}>
         <Avatar person={person} size={40} showPresence />
-        <span><b>{nameOf(person)}</b><small>{person.custom_status || (person.status === 'idle' ? 'Ausente' : person.status === 'dnd' ? 'Não perturbe' : person.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span>
+        <span className="pc-friend-identity-copy"><b>{nameOf(person)}</b><small>{person.custom_status || (person.status === 'idle' ? 'Ausente' : person.status === 'dnd' ? 'Não perturbe' : person.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span>
       </button>
       <div className="pc-friend-actions">
         <button type="button" title="Mensagem direta" aria-label={`Conversar com ${nameOf(person)}`} onClick={() => setSelectedPerson(person)}><MessageCircle size={18} /></button>
@@ -318,7 +318,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         <p className="pc-add-friend-note">O que você escrever aqui também aparecerá nas suas mensagens diretas se vocês se tornarem amigos.</p>
         <div className="pc-add-results">{addResults.map((person) => <div className="pc-add-result" key={person.id}>
           <Avatar person={person} size={36} />
-          <span><b>{nameOf(person)}</b><small>@{person.username || 'usuario'}</small></span>
+          <span className="pc-add-result-info"><b>{nameOf(person)}</b><small>@{person.username || 'usuario'}</small></span>
           <button type="button" onClick={() => sendAddFriend(person)}>Adicionar</button>
         </div>)}</div>
       </div>

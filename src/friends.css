@@ -16,7 +16,8 @@
 .pc-friend-row { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 8px; border-radius: 10px; border-bottom: 1px solid rgba(255,255,255,.06); }
 .pc-friend-row:hover { background: rgba(255,255,255,.045); }
 .pc-friend-identity { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
-.pc-friend-identity > span { display: grid; gap: 2px; min-width: 0; }
+.pc-friend-identity .pc-friend-identity-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.pc-friend-identity .pc-hub-avatar { flex: none; width: 40px; height: 40px; overflow: hidden; }
 .pc-friend-identity b { color: #f4eff7; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-friend-identity small { color: #a99caf; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-friend-actions { flex: none; display: flex; gap: 6px; }
@@ -41,7 +42,8 @@
 .pc-add-friend-count { justify-self: end; color: #9c90a4; font-size: 11px; }
 .pc-add-friend-note { margin: 12px 0 18px !important; font-size: 12px !important; }
 .pc-add-result { display: flex; align-items: center; gap: 10px; padding: 8px; border-bottom: 1px solid rgba(255,255,255,.07); }
-.pc-add-result span { flex: 1; display: grid; gap: 2px; }
+.pc-add-result .pc-add-result-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.pc-add-result .pc-hub-avatar { flex: none; width: 36px; height: 36px; overflow: hidden; }
 .pc-add-result b { color: #f4eff7; font-size: 13px; }
 .pc-add-result small { color: #a99caf; font-size: 11px; }
 .pc-add-result button { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: #5865f2; color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
