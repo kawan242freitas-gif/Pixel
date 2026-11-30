@@ -318,7 +318,7 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
         <strong className="ss-nav-title">{server?.name || 'Servidor'}</strong>
         <div className="ss-nav-scroll">{NAV.map((item, index) => item.group ? <div className="ss-nav-group" key={`g-${index}`}>{item.group}</div> : <button type="button" key={item.id} className={section === item.id ? 'active' : ''} onClick={() => setSection(item.id)}><item.icon size={16} />{item.label}</button>)}</div>
       </aside>
-      <div className="ss-content"><Section /></div>
+      <div className="ss-content">{Section()}</div>
       <aside className="ss-preview"><div className="ss-preview-card"><div className="ss-preview-banner" style={{ background: `linear-gradient(135deg, ${color}, #15151a)` }} /><div className="ss-preview-icon" style={{ background: color }}>{(name[0] || '?').toUpperCase()}</div><b>{name || 'Servidor'}</b><span className="ss-preview-status">● 1 online ● {members.length} membro{members.length === 1 ? '' : 's'}</span><small>Desde {server?.created_at ? new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(server.created_at)) : 'hoje'}</small></div><button type="button" className="ss-close" onClick={onClose} aria-label="Fechar"><X size={22} /><small>ESC</small></button></aside>
     </section>
     {emojiModal && <div className="ss-sticker-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEmojiModal(null) }}>
