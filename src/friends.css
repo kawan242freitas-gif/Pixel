@@ -34,7 +34,7 @@
 .pc-add-friend-form { display: grid; gap: 8px; max-width: 760px; padding: 12px 14px 8px; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; background: rgba(255,255,255,.02); }
 .pc-add-friend-row { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.12); }
 .pc-add-friend-row .wg-glass-input { flex: 1; min-width: 0; }
-.pc-add-friend-form textarea { width: 100%; min-height: 84px; resize: vertical; padding: 12px 0 2px; border: 0; background: transparent; color: #fff; font: inherit; font-size: 13px; outline: 0; }
+.pc-add-friend-form textarea { width: 100%; min-height: 84px; resize: none; padding: 12px 0 2px; border: 0; background: transparent; color: #fff; font: inherit; font-size: 13px; outline: 0; }
 .pc-add-friend-form textarea::placeholder { color: #8e8396; }
 .pc-add-friend-send { flex: none; height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: #5865f2; color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; }
 .pc-add-friend-send:disabled { opacity: .45; cursor: default; }
