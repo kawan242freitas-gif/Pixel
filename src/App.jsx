@@ -319,6 +319,7 @@ export default function App() {
   const [sentRequests, setSentRequests] = useState(() => new Set())
   const [incomingRequests, setIncomingRequests] = useState(() => new Set())
   const [pendingRequests, setPendingRequests] = useState([])
+  const [memberRolesMap, setMemberRolesMap] = useState({})
   const [pendingProfiles, setPendingProfiles] = useState({})
   useEffect(() => {
     if (!profileOpen && !statusMenuOpen && !accountMenuOpen && !serverMenu && !context && !callModerationMenu && !attachmentMenuOpen && !soundboardOpen && !memberPreview && !accountOptionsId) return undefined
@@ -520,7 +521,10 @@ export default function App() {
           {!isSelf && <button type="button" className={isBlocked ? 'is-blocked' : ''} onClick={() => void toggleBlock(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></svg><span>{isBlocked ? 'Desbloquear' : 'Bloquear'}</span></button>}
         </div>
         {music && <div className="pc-member-preview-detail pc-profile-music"><span>MÚSICA</span><ProfileMusicPlayer key={`${member.user_id}:${music.videoId}`} music={music} ownerName={displayName(person)} /></div>}
-        <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><strong>{member.role === 'owner' ? 'Dono do servidor' : member.role === 'admin' ? 'Administrador' : ''}</strong></div>
+        <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><div className="pc-member-preview-roles">{[
+          ...(member.role === 'owner' ? [{ id: 'owner', name: 'Dono', color: '#ffd439' }] : member.role === 'admin' ? [{ id: 'admin', name: 'Administrador', color: '#5865f2' }] : []),
+          ...(memberRolesMap[member.user_id] || []),
+        ].map((role) => <span className="pc-member-preview-role" key={role.id}><i style={{ background: role.color || '#99aab5' }} />{role.name}</span>)}{!(memberRolesMap[member.user_id] || []).length && member.role !== 'owner' && member.role !== 'admin' && <span className="pc-member-preview-role">Membro</span>}</div></div>
         {person.created_at && <div className="pc-member-preview-detail"><span>MEMBRO DESDE</span><strong>{new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(person.created_at))}</strong></div>}
       </div>
     </section>
@@ -586,6 +590,28 @@ export default function App() {
     })
     return () => { active = false }
   }, [user?.id, serverId, hasSupabase])
+
+  // Cargos de todos os membros do servidor, para as pílulas do cartão de perfil.
+  useEffect(() => {
+    if (!supabase || !serverId) { setMemberRolesMap({}); return undefined }
+    let active = true
+    void Promise.all([
+      supabase.from('roles').select('id,name,color,position,is_everyone').eq('server_id', serverId),
+      supabase.from('member_roles').select('role_id,user_id').eq('server_id', serverId),
+    ]).then(([rolesResult, assignmentsResult]) => {
+      if (!active) return
+      const byId = Object.fromEntries((rolesResult.data || []).map((role) => [role.id, role]))
+      const map = {}
+      for (const row of assignmentsResult.data || []) {
+        const role = byId[row.role_id]
+        if (!role || role.is_everyone) continue
+        ;(map[row.user_id] ||= []).push(role)
+      }
+      for (const list of Object.values(map)) list.sort((a, b) => (b.position || 0) - (a.position || 0))
+      setMemberRolesMap(map)
+    })
+    return () => { active = false }
+  }, [serverId])
   const previewMember = visibleMembers.find((item) => item.user_id === memberPreview?.userId)
   function toggleMemberPreview(event, userId, side = 'right') {
     event.stopPropagation()
