@@ -104,5 +104,42 @@
 .ss-file-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 10px; border: 1px solid #ffffff1c; border-radius: 9px; background: #1c1c22; font-weight: 500; color: #ccc; }
 .ss-file-row button { padding: 6px 10px; border: 0; border-radius: 7px; background: #2c2c34; color: #eee; font-weight: 700; cursor: pointer; }
 .ss-sticker-modal footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid #ffffff14; }
+.ss-emoji-table { border: 1px solid #ffffff14; border-radius: 12px; overflow: hidden; background: #18181d; }
+.ss-emoji-head, .ss-emoji-row { display: grid; grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 10px; padding: 10px 14px; }
+.ss-emoji-head { background: #222228; color: #b6b0bc; font-size: 11px; font-weight: 800; }
+.ss-emoji-row { border-top: 1px solid #ffffff10; font-size: 12px; color: #e5e1e9; }
+.ss-emoji-row img, .ss-emoji-row > span:first-child { width: 32px; height: 32px; object-fit: contain; display: grid; place-items: center; }
+.ss-emoji-sender { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ss-emoji-sender > .ss-avatar { width: 24px; height: 24px; font-size: 10px; }
+.ss-emoji-sender > button { margin-left: auto; width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: #9d97a4; cursor: pointer; }
+.ss-emoji-sender > button:hover { background: #ffffff14; color: #fff; }
+.ss-emoji-sender > button:last-child:hover { color: #ff818a; }
+.ss-animated-empty { display: grid; place-items: center; min-height: 80px; color: #8c8793; font-size: 13px; }
+.ss-emoji-modal { width: min(860px, 94%); max-height: 92%; overflow: hidden; border: 1px solid #ffffff1c; border-radius: 14px; background: #17171c; box-shadow: 0 30px 80px #000d; }
+.ss-emoji-modal > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; }
+.ss-emoji-modal > header h2 { margin: 0; font-size: 16px; color: #fff; }
+.ss-emoji-modal > header button { width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: #bbb; cursor: pointer; }
+.ss-emoji-modal > header button:hover { background: #ffffff14; color: #fff; }
+.ss-emoji-editor { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 0; }
+.ss-emoji-crop { position: relative; min-height: 430px; overflow: hidden; cursor: grab; touch-action: none; }
+.ss-emoji-crop-bg { position: absolute; inset: -20%; background-position: center; background-size: cover; filter: blur(26px) brightness(.45); }
+.ss-emoji-crop-frame { position: absolute; left: 50%; top: 50%; width: 180px; height: 180px; margin: -90px 0 0 -90px; background-position: center; background-size: cover; background-repeat: no-repeat; border: 2px solid #fff; }
+.ss-emoji-crop > span { position: absolute; left: 0; right: 0; bottom: 78px; text-align: center; color: #c9c3cf; font-size: 11px; }
+.ss-emoji-zoom { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: 80%; height: 42px; padding: 0 12px; border: 1px solid #ffffff1c; border-radius: 999px; background: #121216e6; }
+.ss-emoji-zoom button { width: 24px; height: 24px; flex: none; border: 0; border-radius: 50%; background: #ffffff14; color: #fff; cursor: pointer; }
+.ss-emoji-zoom input { flex: 1; accent-color: #5865f2; }
+.ss-emoji-side { display: flex; flex-direction: column; gap: 14px; padding: 6px 18px 20px; border-left: 1px solid #ffffff14; }
+.ss-emoji-side h3 { margin: 0; color: #ddd; font-size: 12px; }
+.ss-emoji-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ss-emoji-previews > div { height: 96px; display: grid; place-items: center; border: 1px solid #ffffff14; border-radius: 10px; background-color: #2a2a30; background-repeat: no-repeat; }
+.ss-emoji-small { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background-color: #2a2a30; background-repeat: no-repeat; font-size: 18px; }
+.ss-emoji-side label { display: grid; gap: 6px; color: #c7c1cd; font-size: 12px; font-weight: 700; }
+.ss-emoji-name { position: relative; }
+.ss-emoji-name input { padding-right: 34px; }
+.ss-emoji-name button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 50%; background: #33333b; color: #ccc; cursor: pointer; }
+.ss-emoji-target { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 1px solid #5865f2; border-radius: 9px; background: #1c1c22; color: #eee; font-weight: 500; }
+.ss-emoji-target small { margin-left: auto; color: #97919e; font-size: 10px; }
+.ss-emoji-target svg { color: #7fd1a3; }
+.ss-emoji-finish { margin-top: auto; }
 @media (max-width: 1050px) { .ss-modal { grid-template-columns: 210px minmax(0,1fr); } .ss-preview { display: none; } }
 @media (max-width: 720px) { .ss-modal { grid-template-columns: 1fr; } .ss-nav { display: none; } }

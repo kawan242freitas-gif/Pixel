@@ -49,6 +49,8 @@ export default function ServerSettings({ server, canManage, members = [], userId
   const [tagColor, setTagColor] = useState(server?.tag_color || BADGE_COLORS[0])
   const [emojis, setEmojis] = useState([])
   const [emojiUrls, setEmojiUrls] = useState({})
+  const [emojiProfiles, setEmojiProfiles] = useState({})
+  const [emojiModal, setEmojiModal] = useState(null)
   const [inviteRows, setInviteRows] = useState([])
   const [stickers, setStickers] = useState([])
   const [stickerUrls, setStickerUrls] = useState({})
@@ -75,6 +77,9 @@ export default function ServerSettings({ server, canManage, members = [], userId
       if (signed?.signedUrl) urls[row.id] = signed.signedUrl
     }))
     setEmojiUrls(urls)
+    const ids = [...new Set(data.map((row) => row.uploaded_by))]
+    const { data: profiles } = await supabase.from('profiles').select('id,display_name,username,avatar_url').in('id', ids)
+    setEmojiProfiles(Object.fromEntries((profiles || []).map((person) => [person.id, person])))
   }
   useEffect(() => { void loadEmojis() }, [server?.id])
   useEffect(() => {
@@ -145,17 +150,37 @@ export default function ServerSettings({ server, canManage, members = [], userId
     await patch({ icon_url: data.publicUrl }, 'Ícone do servidor atualizado')
   }
 
-  async function addEmoji(file) {
-    if (!file || !server?.id) return
-    const label = window.prompt('Nome do emoji (até 32 caracteres):', file.name.replace(/\.[^.]+$/, '').slice(0, 32))?.trim()
-    if (!label) return
-    const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
-    const path = `${server.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`
-    const { error: uploadError } = await supabase.storage.from('server-emojis').upload(path, file)
-    if (uploadError) return onNotice(uploadError.message)
-    const { error } = await supabase.from('server_emojis').insert({ server_id: server.id, name: label.slice(0, 32), storage_path: path, uploaded_by: userId || server.owner_id })
-    if (error) { await supabase.storage.from('server-emojis').remove([path]); return onNotice(error.message) }
-    onNotice('Emoji adicionado')
+  function openEmojiModal(file) {
+    if (!file) return
+    if (!['image/png', 'image/gif', 'image/webp', 'image/jpeg'].includes(file.type) || file.size > 2 * 1024 * 1024) return onNotice('Use PNG, GIF, WEBP ou JPG de até 2 MB.')
+    setEmojiModal({ mode: 'add', file, preview: URL.createObjectURL(file), name: file.name.replace(/\.[^.]+$/, '').slice(0, 32), scale: 1, offset: { x: 0, y: 0 } })
+  }
+
+  function openEmojiEdit(row) {
+    const url = emojiUrls[row.id]
+    if (!url) return
+    setEmojiModal({ mode: 'edit', row, preview: url, name: row.name, scale: 1, offset: { x: 0, y: 0 } })
+  }
+
+  async function saveEmojiModal() {
+    if (!emojiModal || !server?.id) return
+    const label = emojiModal.name.trim()
+    if (!label) return onNotice('Informe o nome do emoji.')
+    if (emojiModal.mode === 'edit') {
+      const { error } = await supabase.from('server_emojis').update({ name: label.slice(0, 32) }).eq('id', emojiModal.row.id)
+      if (error) return onNotice(error.message)
+      onNotice('Emoji atualizado')
+    } else {
+      const file = emojiModal.file
+      const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
+      const path = `${server.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`
+      const { error: uploadError } = await supabase.storage.from('server-emojis').upload(path, file)
+      if (uploadError) return onNotice(uploadError.message)
+      const { error } = await supabase.from('server_emojis').insert({ server_id: server.id, name: label.slice(0, 32), storage_path: path, uploaded_by: userId || server.owner_id })
+      if (error) { await supabase.storage.from('server-emojis').remove([path]); return onNotice(error.message) }
+      onNotice('Emoji adicionado')
+    }
+    setEmojiModal(null)
     await loadEmojis()
   }
 
@@ -200,9 +225,10 @@ export default function ServerSettings({ server, canManage, members = [], userId
     </>
     if (section === 'emoji') return <>
       <h2>Emoji</h2>
-      <p className="ss-lead">Adicione até 50 emojis customizados que todos podem usar neste servidor.</p>
-      <section className="ss-block"><button type="button" className="ss-btn primary" disabled={!canManage} onClick={() => emojiInput.current?.click()}>Enviar emoji</button><input ref={emojiInput} type="file" accept="image/png,image/gif,image/webp,image/jpeg" hidden onChange={(e) => void addEmoji(e.target.files?.[0])} /><p>Você pode enviar vários emojis arrastando os arquivos para esta página.</p></section>
-      <section className="ss-block"><h3>{emojis.length ? `${emojis.length} emojis` : 'Sem emojis'}</h3><p>{emojis.length ? 'Clique em um emoji para removê-lo.' : 'Comece a festa enviando um emoji!'}</p><div className="ss-emojis">{emojis.map((row) => <button type="button" key={row.id} title={`Remover ${row.name}`} disabled={!canManage} onClick={() => void removeEmoji(row)}>{emojiUrls[row.id] ? <img src={emojiUrls[row.id]} alt={row.name} /> : '🖼️'}<span>{row.name}</span><Trash2 size={13} /></button>)}</div></section>
+      <p className="ss-lead">Adicione até 50 emojis customizados que todos podem usar neste servidor. Emojis de GIFs animados serão usados por membros com o Discord Nitro.</p>
+      <section className="ss-block"><button type="button" className="ss-btn primary" disabled={!canManage} onClick={() => emojiInput.current?.click()}>Enviar emoji</button><input ref={emojiInput} type="file" accept="image/png,image/gif,image/webp,image/jpeg" hidden onChange={(e) => openEmojiModal(e.target.files?.[0])} /><p>Se você quiser enviar vários emojis ou pular o editor, arraste e solte o(s) arquivo(s) nesta página. Os emojis serão nomeados usando o nome do arquivo.</p></section>
+      <section className="ss-block"><h3>Emoji</h3><p>{Math.max(0, 50 - emojis.length)} espaços disponíveis</p><div className="ss-emoji-table"><div className="ss-emoji-head"><span>Imagem</span><span>Nome</span><span>Enviado por</span></div>{emojis.map((row) => <div className="ss-emoji-row" key={row.id}>{emojiUrls[row.id] ? <img src={emojiUrls[row.id]} alt={row.name} /> : <span>🖼️</span>}<span>{row.name}</span><span className="ss-emoji-sender"><span className="ss-avatar">{(nameOf(emojiProfiles[row.uploaded_by])[0] || '?').toUpperCase()}</span>{nameOf(emojiProfiles[row.uploaded_by])}<button type="button" title="Editar emoji" disabled={!canManage} onClick={() => openEmojiEdit(row)}><Pencil size={14} /></button><button type="button" title="Remover emoji" disabled={!canManage} onClick={() => void removeEmoji(row)}><Trash2 size={14} /></button></span></div>)}</div></section>
+      <section className="ss-block"><h3>Emojis animados</h3><p>50 espaços disponíveis</p><div className="ss-animated-empty">Nenhum</div></section>
     </>
     if (section === 'members') return <>
       <h2>Membros</h2><p className="ss-lead">{members.length} membros neste servidor.</p>
@@ -235,6 +261,26 @@ export default function ServerSettings({ server, canManage, members = [], userId
       <div className="ss-content"><Section /></div>
       <aside className="ss-preview"><div className="ss-preview-card"><div className="ss-preview-banner" style={{ background: `linear-gradient(135deg, ${color}, #15151a)` }} /><div className="ss-preview-icon" style={{ background: color }}>{(name[0] || '?').toUpperCase()}</div><b>{name || 'Servidor'}</b><span className="ss-preview-status">● 1 online ● {members.length} membro{members.length === 1 ? '' : 's'}</span><small>Desde {server?.created_at ? new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(server.created_at)) : 'hoje'}</small></div><button type="button" className="ss-close" onClick={onClose} aria-label="Fechar"><X size={22} /><small>ESC</small></button></aside>
     </section>
+    {emojiModal && <div className="ss-sticker-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEmojiModal(null) }}>
+      <div className="ss-emoji-modal" role="dialog" aria-modal="true" aria-label={emojiModal.mode === 'edit' ? 'Editar emoji' : 'Adicionar emoji'} onMouseDown={(event) => event.stopPropagation()}>
+        <header><button type="button" aria-label="Fechar" onClick={() => setEmojiModal(null)}><X size={20} /></button><h2>{emojiModal.mode === 'edit' ? 'Editar emoji' : 'Adicionar emoji'}</h2><button type="button" aria-label="Redefinir" onClick={() => setEmojiModal((current) => ({ ...current, scale: 1, offset: { x: 0, y: 0 } }))}><MoreHorizontal size={20} /></button></header>
+        <div className="ss-emoji-editor">
+          <div className="ss-emoji-crop" onPointerDown={(event) => { const start = { x: event.clientX - emojiModal.offset.x, y: event.clientY - emojiModal.offset.y }; const move = (e) => setEmojiModal((current) => ({ ...current, offset: { x: start.x + (e.clientX - event.clientX), y: start.y + (e.clientY - event.clientY) } })); const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }; window.addEventListener('pointermove', move); window.addEventListener('pointerup', up) }}>
+            <div className="ss-emoji-crop-bg" style={{ backgroundImage: `url("${emojiModal.preview}")`, transform: `scale(${emojiModal.scale})` }} />
+            <div className="ss-emoji-crop-frame" style={{ backgroundImage: `url("${emojiModal.preview}")`, transform: `translate(${emojiModal.offset.x}px, ${emojiModal.offset.y}px) scale(${emojiModal.scale})` }} />
+            <span>Arraste a imagem para reposicionar.</span>
+            <div className="ss-emoji-zoom"><button type="button" aria-label="Diminuir zoom" onClick={() => setEmojiModal((current) => ({ ...current, scale: Math.max(0.5, current.scale - 0.1) }))}>−</button><input type="range" min="0.5" max="2" step="0.05" value={emojiModal.scale} onChange={(event) => setEmojiModal((current) => ({ ...current, scale: Number(event.target.value) }))} /><button type="button" aria-label="Aumentar zoom" onClick={() => setEmojiModal((current) => ({ ...current, scale: Math.min(2, current.scale + 0.1) }))}>+</button></div>
+          </div>
+          <div className="ss-emoji-side">
+            <h3>Prévia</h3>
+            <div className="ss-emoji-previews"><div><span className="ss-emoji-small" style={{ backgroundImage: `url("${emojiModal.preview}")`, backgroundSize: `${48 * emojiModal.scale}%`, backgroundPosition: `calc(50% + ${emojiModal.offset.x}px) calc(50% + ${emojiModal.offset.y}px)` }}>😀</span></div><div style={{ backgroundImage: `url("${emojiModal.preview}")`, backgroundSize: `${100 * emojiModal.scale}%`, backgroundPosition: `calc(50% + ${emojiModal.offset.x}px) calc(50% + ${emojiModal.offset.y}px)` }} /></div>
+            <label>Nome do Emoji *<div className="ss-emoji-name"><input className="ss-input" value={emojiModal.name} maxLength={32} onChange={(event) => setEmojiModal((current) => ({ ...current, name: event.target.value }))} /><button type="button" aria-label="Limpar nome" onClick={() => setEmojiModal((current) => ({ ...current, name: '' }))}><X size={14} /></button></div></label>
+            {emojiModal.mode === 'add' && <label>Enviar para *<div className="ss-emoji-target"><span>{server?.name}</span><small>50 espaços</small><Check size={16} /></div></label>}
+            <button type="button" className="ss-btn primary ss-emoji-finish" onClick={() => void saveEmojiModal()}>Terminar</button>
+          </div>
+        </div>
+      </div>
+    </div>}
     {stickerModal && <div className="ss-sticker-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setStickerModal(null) }}>
       <div className="ss-sticker-modal" role="dialog" aria-modal="true" aria-label="Enviar uma figurinha" onMouseDown={(event) => event.stopPropagation()}>
         <header><h2>Enviar um arquivo</h2><button type="button" aria-label="Fechar" onClick={() => setStickerModal(null)}><X size={20} /></button></header>
