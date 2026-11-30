@@ -316,7 +316,12 @@ export default function App() {
   const soundboardTriggerRef = useRef(null)
   const [soundboardVolume, setSoundboardVolume] = useState(() => Number(localStorage.getItem('polcord.soundboard.volume') ?? 80))
   const [search, setSearch] = useState('')
-  const [showMembers, setShowMembers] = useState(true)
+  const [showMembers, setShowMembers] = useState(() => window.innerWidth > 820)
+  useEffect(() => {
+    const onResize = () => setShowMembers(window.innerWidth > 820)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
   const [homeOpen, setHomeOpen] = useState(false)
   const [homeSectionRequest, setHomeSectionRequest] = useState(null)
   const [memberPreview, setMemberPreview] = useState(null)
@@ -1497,7 +1502,7 @@ export default function App() {
 
       {homeOpen && <Suspense fallback={<div className="pc-hub-loading">Abrindo a Home...</div>}><HomeHub profile={profile} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} friendIds={friendIds} sentRequests={sentRequests} incomingRequests={incomingRequests} pendingRequests={pendingRequests.map((request) => ({ ...request, profile: pendingProfiles[request.requester_id] }))} onSendFriendRequest={sendFriendRequest} onRespondFriendRequest={respondFriendRequest} onCancelFriendRequest={cancelFriendRequest} onUnreadChange={handleHomeUnread} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => setProfileOpen((open) => !open)} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} /></Suspense>}
 
-      {mobileNav && <div className="pc-mobile-scrim" onClick={() => setMobileNav(false)} />}
+      {(mobileNav || showMembers) && <div className="pc-mobile-scrim" onClick={() => { setMobileNav(false); setShowMembers(false) }} />}
       <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''}`} onClick={(event) => event.stopPropagation()}>
         <div className="pc-server-heading"><div className="pc-server-name-row"><span>{server?.name || 'Seus servidores'}</span><button type="button" className="pc-server-menu-toggle" aria-label="Opções do servidor" aria-haspopup="menu" aria-expanded={serverMenu} onClick={(event) => { event.stopPropagation(); setServerMenu(!serverMenu) }}><ChevronDown size={24} /></button></div>
           {serverMenu && <div className="pc-server-menu" role="menu" onClick={(event) => event.stopPropagation()}>
@@ -1579,7 +1584,7 @@ export default function App() {
           </div>}
       </main>
 
-      {showMembers && !callViewOpen && <aside className="members pc-members"><h3>MEMBROS — {visibleMembers.length}</h3>{visibleMembers.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.userId === item.user_id} onClick={(event) => toggleMemberPreview(event, item.user_id, 'left')}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
+      {showMembers && !callViewOpen && <aside className={`members pc-members ${showMembers ? 'mobile-open' : ''}`}><h3>MEMBROS — {visibleMembers.length}</h3>{visibleMembers.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.userId === item.user_id} onClick={(event) => toggleMemberPreview(event, item.user_id, 'left')}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
     </div>
 
     {previewMember && renderMemberProfileCard(previewMember, { style: { left: memberPreview.left, top: memberPreview.top }, onClose: () => setMemberPreview(null) })}

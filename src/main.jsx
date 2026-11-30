@@ -6,6 +6,7 @@ import './polcord-base.css'
 import './app.css'
 import './settings-panel.css'
 import './cinema-channel.css'
+import './mobile.css'
 
 if (window.polcordDesktop?.isDesktop) document.documentElement.dataset.desktop = 'true'
 
