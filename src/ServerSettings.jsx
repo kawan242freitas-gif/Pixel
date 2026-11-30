@@ -55,6 +55,10 @@ export default function ServerSettings({ server, canManage, members = [], userId
   const [stickers, setStickers] = useState([])
   const [stickerUrls, setStickerUrls] = useState({})
   const [stickerModal, setStickerModal] = useState(null)
+  const [sounds, setSounds] = useState([])
+  const [soundUrls, setSoundUrls] = useState({})
+  const [soundModal, setSoundModal] = useState(null)
+  const soundInput = useRef(null)
   const stickerInput = useRef(null)
   const [saving, setSaving] = useState(false)
   const iconInput = useRef(null)
@@ -127,6 +131,49 @@ export default function ServerSettings({ server, canManage, members = [], userId
     await supabase.storage.from('server-stickers').remove([row.storage_path])
     onNotice('Figurinha removida')
     await loadStickers()
+  }
+
+  async function loadSounds() {
+    if (!supabase || !server?.id) return
+    const { data, error } = await supabase.from('server_sounds').select('*').eq('server_id', server.id).order('created_at', { ascending: false })
+    if (error || !data?.length) { setSounds(data || []); return }
+    setSounds(data)
+    const urls = {}
+    await Promise.all(data.map(async (row) => {
+      const { data: signed } = await supabase.storage.from('server-sounds').createSignedUrl(row.storage_path, 3600)
+      if (signed?.signedUrl) urls[row.id] = signed.signedUrl
+    }))
+    setSoundUrls(urls)
+  }
+  useEffect(() => { void loadSounds() }, [server?.id])
+
+  function openSoundModal(file) {
+    if (!file) return
+    if (!['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/webm'].includes(file.type) && !/\.(mp3|wav|ogg|webm)$/i.test(file.name)) return onNotice('Use MP3, WAV, OGG ou WebM.')
+    if (file.size > 2 * 1024 * 1024) return onNotice('O som deve ter até 2 MB.')
+    setSoundModal({ file, preview: URL.createObjectURL(file), name: file.name.replace(/\.[^.]+$/, '').slice(0, 40), volume: 80 })
+  }
+
+  async function addSound() {
+    if (!soundModal || !server?.id) return
+    const label = soundModal.name.trim()
+    if (!label) return onNotice('Informe o nome do som.')
+    const extension = soundModal.file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3'
+    const path = `${server.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`
+    const { error: uploadError } = await supabase.storage.from('server-sounds').upload(path, soundModal.file)
+    if (uploadError) return onNotice(uploadError.message)
+    const { error } = await supabase.from('server_sounds').insert({ server_id: server.id, name: label.slice(0, 40), storage_path: path, uploaded_by: userId || server.owner_id, volume: Number(soundModal.volume) / 100 })
+    if (error) { await supabase.storage.from('server-sounds').remove([path]); return onNotice(error.message) }
+    onNotice('Som adicionado')
+    setSoundModal(null)
+    await loadSounds()
+  }
+
+  async function removeSound(row) {
+    await supabase.from('server_sounds').delete().eq('id', row.id)
+    await supabase.storage.from('server-sounds').remove([row.storage_path])
+    onNotice('Som removido')
+    await loadSounds()
   }
 
   async function patch(changes, message) {
@@ -239,6 +286,12 @@ export default function ServerSettings({ server, canManage, members = [], userId
       {canManage && <button type="button" className="ss-btn primary" onClick={async () => { await onCreateInvite?.(); const { data } = await supabase.from('server_invites').select('code,created_at').eq('server_id', server.id).order('created_at', { ascending: false }); setInviteRows(data || []) }}>Criar convite</button>}
       <div className="ss-list">{inviteRows.map((item) => <div key={item.code} className="ss-list-row"><Link size={16} /><span>{item.code}<small>{location.origin}/invite/{item.code}</small></span></div>)}</div>
     </>
+    if (section === 'soundboard') return <>
+      <h2>Painel de efeitos sonoros</h2>
+      <p className="ss-lead">Envie reações sonoras personalizadas que qualquer pessoa neste servidor pode usar. Os membros do Nitro poderão acessar esses sons em qualquer servidor.</p>
+      <div className="ss-sounds-empty"><h3>{sounds.length ? `${sounds.length} ${sounds.length === 1 ? 'som' : 'sons'}` : 'Nenhum som'}</h3><p>{sounds.length ? 'Use os sons na chamada pelo painel de sons.' : 'Comece a festa enviando um som'}</p><button type="button" className="ss-btn primary" disabled={!canManage} onClick={() => soundInput.current?.click()}>Enviar som</button><input ref={soundInput} type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm" hidden onChange={(e) => openSoundModal(e.target.files?.[0])} /></div>
+      <div className="ss-sound-list">{sounds.map((row) => <div className="ss-sound-row" key={row.id}><button type="button" className="ss-sound-play" title={`Ouvir ${row.name}`} onClick={() => { const audio = new Audio(soundUrls[row.id]); audio.volume = row.volume ?? 0.8; void audio.play() }}>▶</button><span>{row.name}<small>Volume {Math.round((row.volume ?? 0.8) * 100)}%</small></span><button type="button" title="Remover som" disabled={!canManage} onClick={() => void removeSound(row)}><Trash2 size={15} /></button></div>)}</div>
+    </>
     if (section === 'stickers') return <>
       <h2>Figurinhas</h2>
       <div className="ss-boost-banner"><div><b>Hora de Impulsionar</b><p>Impulsione seu servidor para o nível 1 e aproveite mais figurinhas e outras vantagens. Cada nível desbloqueia mais espaços de figurinha e novos benefícios para todos.</p><div className="ss-row"><button type="button" className="ss-boost-btn light" disabled>Impulsionar servidor</button><button type="button" className="ss-boost-btn light" disabled>Saiba mais</button></div></div></div>
@@ -279,6 +332,18 @@ export default function ServerSettings({ server, canManage, members = [], userId
             <button type="button" className="ss-btn primary ss-emoji-finish" onClick={() => void saveEmojiModal()}>Terminar</button>
           </div>
         </div>
+      </div>
+    </div>}
+    {soundModal && <div className="ss-sticker-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSoundModal(null) }}>
+      <div className="ss-sound-modal" role="dialog" aria-modal="true" aria-label="Enviar um som" onMouseDown={(event) => event.stopPropagation()}>
+        <header><h2>Enviar um som</h2><button type="button" aria-label="Fechar" onClick={() => setSoundModal(null)}><X size={20} /></button></header>
+        <div className="ss-sound-modal-body">
+          <div className="ss-sound-preview-card"><button type="button" aria-label="Ouvir prévia" onClick={() => { const audio = new Audio(soundModal.preview); audio.volume = Number(soundModal.volume) / 100; void audio.play() }}>▶</button><div className="ss-waveform">{Array.from({ length: 48 }).map((_, index) => <i key={index} style={{ height: `${12 + Math.abs(Math.sin(index * 1.7) * 46)}px` }} />)}</div></div>
+          <label>Arquivo *<div className="ss-file-row"><span>{soundModal.file.name}</span><button type="button" onClick={() => soundInput.current?.click()}>Navegar</button></div></label>
+          <label>Nome do som *<input className="ss-input" value={soundModal.name} maxLength={40} onChange={(event) => setSoundModal((current) => ({ ...current, name: event.target.value }))} placeholder="Nome do som" /></label>
+          <label>Volume do som <input type="range" min="0" max="100" value={soundModal.volume} onChange={(event) => setSoundModal((current) => ({ ...current, volume: Number(event.target.value) }))} /></label>
+        </div>
+        <footer><button type="button" className="ss-btn" onClick={() => setSoundModal(null)}>Deixa pra lá</button><button type="button" className="ss-btn primary" onClick={() => void addSound()}>Enviar</button></footer>
       </div>
     </div>}
     {stickerModal && <div className="ss-sticker-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setStickerModal(null) }}>

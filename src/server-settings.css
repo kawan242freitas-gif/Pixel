@@ -141,5 +141,27 @@
 .ss-emoji-target small { margin-left: auto; color: #97919e; font-size: 10px; }
 .ss-emoji-target svg { color: #7fd1a3; }
 .ss-emoji-finish { margin-top: auto; }
+.ss-sounds-empty { display: grid; place-items: center; gap: 6px; padding: 50px 0 24px; text-align: center; }
+.ss-sounds-empty h3 { margin: 0; font-size: 20px; color: #eee; }
+.ss-sounds-empty p { margin: 0 0 12px; color: #97919e; font-size: 12px; }
+.ss-sound-list { display: grid; gap: 6px; }
+.ss-sound-row { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #ffffff12; border-radius: 10px; background: #19191f; }
+.ss-sound-play { width: 34px; height: 34px; flex: none; border: 0; border-radius: 50%; background: #2c2c34; color: #eee; cursor: pointer; }
+.ss-sound-row > span { flex: 1; display: grid; gap: 2px; color: #eee; font-size: 12px; }
+.ss-sound-row small { color: #8d8793; font-size: 10px; }
+.ss-sound-row > button:last-child { width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: #9d97a4; cursor: pointer; }
+.ss-sound-row > button:last-child:hover { background: #ffffff14; color: #ff818a; }
+.ss-sound-modal { width: min(460px, 92%); border: 1px solid #ffffff1c; border-radius: 14px; background: #17171c; box-shadow: 0 30px 80px #000d; }
+.ss-sound-modal header { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 12px; }
+.ss-sound-modal header h2 { margin: 0; color: #fff; font-size: 16px; }
+.ss-sound-modal header button { border: 0; background: none; color: #bbb; cursor: pointer; }
+.ss-sound-modal-body { display: grid; gap: 14px; padding: 4px 20px 18px; }
+.ss-sound-modal-body label { display: grid; gap: 6px; color: #c7c1cd; font-size: 12px; font-weight: 700; }
+.ss-sound-modal-body input[type="range"] { width: 100%; accent-color: #5865f2; }
+.ss-sound-preview-card { display: flex; align-items: center; gap: 10px; height: 90px; padding: 12px; border: 1px solid #ffffff14; border-radius: 10px; background: #101014; }
+.ss-sound-preview-card > button { width: 38px; height: 38px; flex: none; border: 0; border-radius: 50%; background: #2c2c34; color: #eee; cursor: pointer; }
+.ss-waveform { flex: 1; height: 60px; display: flex; align-items: center; gap: 2px; overflow: hidden; }
+.ss-waveform i { flex: 1; min-width: 2px; border-radius: 2px; background: #8d8d96; }
+.ss-sound-modal footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid #ffffff14; }
 @media (max-width: 1050px) { .ss-modal { grid-template-columns: 210px minmax(0,1fr); } .ss-preview { display: none; } }
 @media (max-width: 720px) { .ss-modal { grid-template-columns: 1fr; } .ss-nav { display: none; } }
