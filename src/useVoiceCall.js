@@ -280,14 +280,24 @@ export function useVoiceCall(supabase, user, onError) {
       if (!session?.access_token) throw new Error('Sessão expirada. Entre novamente para usar a chamada.')
       state.current.accessToken = session.access_token
       const preferences = voicePreferences()
-      const inputStream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: preferences.microphoneId ? { ideal: preferences.microphoneId } : undefined, echoCancellation: preferences.echoCancellation !== false, noiseSuppression: preferences.noiseSuppression !== false, autoGainControl: preferences.autoGain !== false }, video: false })
-      if (generation !== state.current.generation) { inputStream.getTracks().forEach((track) => track.stop()); return }
+      // Sem permissão de microfone ainda é possível entrar na call: usa-se uma faixa silenciosa.
+      let inputStream = null
+      let micDenied = false
+      try {
+        inputStream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: preferences.microphoneId ? { ideal: preferences.microphoneId } : undefined, echoCancellation: preferences.echoCancellation !== false, noiseSuppression: preferences.noiseSuppression !== false, autoGainControl: preferences.autoGain !== false }, video: false })
+      } catch (error) {
+        if (['NotAllowedError', 'SecurityError', 'NotFoundError', 'OverconstrainedError'].includes(error.name)) micDenied = true
+        else throw error
+      }
+      if (generation !== state.current.generation) { inputStream?.getTracks().forEach((track) => track.stop()); return }
       const gainContext = new AudioContext()
-      const source = gainContext.createMediaStreamSource(inputStream)
       const gainNode = gainContext.createGain()
       gainNode.gain.value = Math.max(0, Math.min(2, Number(preferences.microphoneGain ?? 100) / 100))
       const destination = gainContext.createMediaStreamDestination()
-      source.connect(gainNode).connect(destination)
+      if (inputStream) {
+        const source = gainContext.createMediaStreamSource(inputStream)
+        source.connect(gainNode).connect(destination)
+      }
       const stream = destination.stream
       stream.getAudioTracks().forEach((track) => { track.enabled = false })
       const current = state.current
@@ -297,6 +307,10 @@ export function useVoiceCall(supabase, user, onError) {
       current.audioDestination = destination
       current.stream = stream
       startMeter('local', stream)
+      if (micDenied) {
+        setLocalMute(true)
+        errorRef.current?.('Sem permissão de microfone: você entrou sem falar. Libere o acesso ao microfone para ativá-lo.')
+      }
       current.channelId = nextChannelId
       current.userId = user.id
       await refreshModeration(nextChannelId)
