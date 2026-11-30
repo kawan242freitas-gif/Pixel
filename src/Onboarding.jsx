@@ -76,7 +76,7 @@ export default function Onboarding({ user, profile, onComplete, onNotice }) {
       window.setTimeout(() => setSyncLabel('Enviando seus dados a nuvem'), 3250)
       window.setTimeout(() => setFading(false), 3600)
       window.setTimeout(() => setProgress(100), 3800)
-      window.setTimeout(() => onComplete(), 4600)
+      window.setTimeout(() => { try { localStorage.setItem(`visionx.onboarding.done.${user.id}`, '1') } catch { /* sem armazenamento */ } onComplete() }, 4600)
     } catch (error) {
       onNotice(error.message || 'Não foi possível salvar o perfil.')
       setPhase('form')

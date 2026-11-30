@@ -820,6 +820,10 @@ export default function App() {
     // Contas novas não entram automaticamente em nenhum servidor.
     setServerId((current) => serverRows.some((item) => item.id === current) ? current : null)
     setServersLoaded(true)
+    // Conta recém-criada (inclusive quando o e-mail exigiu confirmação e o usuário entrou depois).
+    const onboardingDone = localStorage.getItem(`visionx.onboarding.done.${user.id}`) === '1'
+    const createdAt = profileResult.data?.created_at ? new Date(profileResult.data.created_at).getTime() : 0
+    if (!onboardingDone && !serverRows.length && createdAt && Date.now() - createdAt < 24 * 60 * 60 * 1000) setOnboarding(true)
   }, [user?.id, notify])
   useEffect(() => { if (user) loadServers() }, [user?.id, loadServers])
 
