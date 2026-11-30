@@ -230,6 +230,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-message-meta button:hover { text-decoration: underline; }
 .pc-message-meta time { font-size: 11px; color: #787878; }
 .pc-message p { margin: 2px 0 0; color: #d2d2d2; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.pc-message-sticker { display: block; width: 160px; height: 160px; object-fit: contain; margin-top: 4px; }
 .pc-message-photo { display: block; width: fit-content; max-width: min(360px, 100%); margin-top: 7px; }
 .pc-message-photo img { display: block; max-width: 100%; max-height: 320px; border-radius: 9px; border: 1px solid #ffffff1b; object-fit: contain; }
 .pc-message-document { display: flex; align-items: center; gap: 10px; width: min(360px, 100%); margin-top: 7px; padding: 11px; border: 1px solid #ffffff25; border-radius: 9px; background: #242424; color: #e8e8e8; text-decoration: none; }

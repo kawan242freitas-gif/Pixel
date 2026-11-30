@@ -1119,8 +1119,8 @@ export default function App() {
       const { error: uploadError } = await supabase.storage.from('chat-attachments').upload(path, file, { contentType: file.type, upsert: false })
       if (uploadError) return notify(uploadError.message)
       const { error } = await supabase.from('messages').insert({
-        channel_id: channel.id, author_id: user.id, content: item.name || 'Figurinha',
-        attachment_path: path, attachment_name: file.name.slice(0, 255), attachment_kind: 'photo',
+        channel_id: channel.id, author_id: user.id, content: 'Figurinha',
+        attachment_path: path, attachment_name: file.name.slice(0, 255), attachment_kind: 'sticker',
         attachment_mime: file.type, attachment_size: file.size,
       })
       if (error) { await supabase.storage.from('chat-attachments').remove([path]); return notify(error.message) }
@@ -1524,7 +1524,7 @@ export default function App() {
       <div className="pc-voice-chat-messages">
         {messages.length ? messages.map((item) => <article key={item.id} className="pc-voice-chat-message">
           <Avatar profile={item.profiles} size={30} showPresence={false} />
-          <div><div className="pc-voice-chat-meta"><b>{displayName(item.profiles)}</b><time>{formatTime(item.created_at)}</time></div><p>{item.kind === 'poll' ? `[Enquete] ${item.content}` : item.attachment_kind ? `[${item.attachment_kind === 'photo' ? 'Foto' : 'Arquivo'}] ${item.content}` : item.content}</p></div>
+          <div><div className="pc-voice-chat-meta"><b>{displayName(item.profiles)}</b><time>{formatTime(item.created_at)}</time></div><p>{item.kind === 'poll' ? `[Enquete] ${item.content}` : item.attachment_kind ? `[${item.attachment_kind === 'photo' ? 'Foto' : item.attachment_kind === 'sticker' ? 'Figurinha' : 'Arquivo'}] ${item.content}` : item.content}</p></div>
         </article>) : <div className="pc-voice-chat-empty"><MessageCircle size={42} /><h3>Bem-vindo(a) a {channel.name}!</h3><p>Este é o começo do chat deste canal.</p></div>}
       </div>
       <form className="pc-voice-chat-composer" onSubmit={submitVoiceMessage}>
@@ -1615,14 +1615,15 @@ export default function App() {
             <div className="messages pc-messages"><div className="pc-chat-intro"><div className="pc-intro-symbol"><Hash size={27} /></div><h1>Bem-vindo a #{channel?.name || 'geral'}!</h1><p>Este é o começo deste canal.</p></div>{filteredMessages.map((item) => {
               const votes = item.pollVotes || []
               const ownVote = votes.find((vote) => vote.user_id === user?.id)?.option_id
-              const defaultContent = item.attachment_kind === 'photo' ? 'Foto' : item.attachment_name
+              const defaultContent = item.attachment_kind === 'photo' ? 'Foto' : item.attachment_kind === 'sticker' ? 'Figurinha' : item.attachment_name
               const reactionGroups = groupMessageReactions(item.reactions)
               return <article key={item.id} className="msg pc-message" onContextMenu={(event) => { if (!item.attachment_kind && reactionGroups.length > 0) openMessageMenu(event, item) }}><button type="button" className="pc-message-author-avatar" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}><Avatar profile={item.profiles} size={38} showPresence={false} /></button><div><div className="pc-message-meta"><button type="button" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}>{displayName(item.profiles)}</button><time>{formatTime(item.created_at)}</time></div>
                 {item.kind === 'poll' ? <div className="pc-poll"><strong>{item.content}</strong><div className="pc-poll-options">{(item.pollOptions || []).map((option) => { const count = votes.filter((vote) => vote.option_id === option.id).length; const percent = votes.length ? Math.round(count / votes.length * 100) : 0; return <button key={option.id} type="button" className={ownVote === option.id ? 'selected' : ''} aria-pressed={ownVote === option.id} disabled={votingPollId === item.id} onClick={() => votePoll(item.id, option.id, ownVote)}><span className="pc-poll-option-fill" style={{ width: `${percent}%` }} /><span className="pc-poll-option-label">{option.label}</span><span className="pc-poll-option-count">{percent}%</span></button> })}</div><small>{votes.length} {votes.length === 1 ? 'voto' : 'votos'} · Escolha uma opção para votar</small></div> : <>
+                  {item.attachment_kind === 'sticker' && item.attachmentUrl && <img className="pc-message-sticker" src={item.attachmentUrl} alt={item.attachment_name || 'Figurinha'} loading="lazy" />}
                   {item.attachment_kind === 'photo' && item.attachmentUrl && <a className="pc-message-photo" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><img src={item.attachmentUrl} alt={item.attachment_name || 'Foto enviada'} loading="lazy" /></a>}
                   {item.attachment_kind === 'document' && item.attachmentUrl && <a className="pc-message-document" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><FileText size={23} /><span>{item.attachment_name}</span><small>{item.attachment_size ? `${Math.max(1, Math.round(item.attachment_size / 1024))} KB` : ''}</small></a>}
                   {item.attachment_path && !item.attachmentUrl && <p>Não foi possível abrir este arquivo.</p>}
-                  {(!item.attachment_path || item.content !== defaultContent) && <p>{item.content}{item.edited_at && <small className="pc-message-edited"> (editada)</small>}</p>}
+                  {item.attachment_kind !== 'sticker' && (!item.attachment_path || item.content !== defaultContent) && <p>{item.content}{item.edited_at && <small className="pc-message-edited"> (editada)</small>}</p>}
                 </>}{reactionGroups.length > 0 && <div className="pc-message-reactions">{reactionGroups.map((reaction) => <button type="button" key={reaction.emoji} className={reaction.users.includes(user?.id) ? 'active' : ''} aria-pressed={reaction.users.includes(user?.id)} disabled={!can('add_reactions')} onClick={() => toggleMessageReaction(item, reaction.emoji)}><span>{reaction.emoji}</span>{reaction.users.length}</button>)}</div>}</div><div className="pc-message-actions" role="toolbar" aria-label="Ações da mensagem">{can('add_reactions') && quickReactions.map((emoji) => <button type="button" className="pc-message-quick-reaction" key={emoji} title={`Reagir com ${emoji}`} aria-label={`Reagir com ${emoji}`} onClick={() => toggleMessageReaction(item, emoji)}>{emoji}</button>)}{item.author_id === user?.id && <button type="button" title="Editar mensagem" aria-label="Editar mensagem" onClick={() => editMessage(item)}><Pencil size={15} /></button>}<button type="button" title="Responder" aria-label="Responder" onClick={() => replyToMessage(item)}><Reply size={16} /></button>{(item.author_id === user?.id || can('manage_messages')) && <button type="button" className="danger" title="Excluir mensagem" aria-label="Excluir mensagem" onClick={() => deleteMessage(item)}><Trash2 size={15} /></button>}<button type="button" className="pc-message-menu-trigger" title="Mais opções" aria-label="Mais opções da mensagem" aria-expanded={messageMenu?.item?.id === item.id} onClick={(event) => openMessageMenu(event, item)}><MoreHorizontal size={16} /></button></div></article>
             })}<div ref={messageEndRef} /></div>
             <form className="pc-composer" onSubmit={submitMessage} onClick={(event) => event.stopPropagation()}>
