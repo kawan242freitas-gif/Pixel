@@ -160,6 +160,10 @@
 .pc-hub-direct-meta b { color: #fafafa; font-size: 13px; font-weight: 700; }
 .pc-hub-direct-meta time { color: #787878; font-size: 11px; font-variant-numeric: tabular-nums; }
 .pc-hub-direct-text { margin: 2px 0 0; color: #d2d2d2; font-size: 14px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pc-hub-direct-row.own { flex-direction: row-reverse; }
+.pc-hub-direct-row.own .pc-hub-direct-content { max-width: min(70%, 36rem); }
+.pc-hub-direct-row.own .pc-hub-direct-meta { justify-content: flex-end; }
+.pc-hub-direct-row.own .pc-hub-direct-text { text-align: right; }
 .pc-hub-direct-composer { min-height: 52px; flex: none; display: flex; align-items: center; gap: 8px; margin: 0 14px 20px; padding: 8px; border: 1px solid #2b2b2b; border-radius: 12px; background: var(--pc-hub-control); }
 .pc-hub-direct-composer input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: #eee; }
 .pc-hub-direct-composer button { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: #a0a0aa; }
