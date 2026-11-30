@@ -323,6 +323,7 @@ export default function App() {
     return () => window.removeEventListener('resize', onResize)
   }, [])
   const [homeOpen, setHomeOpen] = useState(false)
+  const [serversLoaded, setServersLoaded] = useState(false)
   const [homeSectionRequest, setHomeSectionRequest] = useState(null)
   const [memberPreview, setMemberPreview] = useState(null)
   const memberPreviewAnchorRef = useRef(null)
@@ -777,6 +778,9 @@ export default function App() {
   }, [profileEditorOpen, user?.id, notify])
 
   useEffect(() => {
+    if (serversLoaded && !serverId && !homeOpen) setHomeOpen(true)
+  }, [serversLoaded, serverId, homeOpen])
+  useEffect(() => {
     if (!supabase) return
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true) })
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
@@ -813,6 +817,7 @@ export default function App() {
     setRecadoEnabled(!!profileResult.data && Object.prototype.hasOwnProperty.call(profileResult.data, 'custom_status'))
     // Contas novas não entram automaticamente em nenhum servidor.
     setServerId((current) => serverRows.some((item) => item.id === current) ? current : null)
+    setServersLoaded(true)
   }, [user?.id, notify])
   useEffect(() => { if (user) loadServers() }, [user?.id, loadServers])
 
@@ -1239,6 +1244,7 @@ export default function App() {
     rememberServerColor(data.id, iconColor)
     await loadServers()
     setServerId(data.id)
+    setHomeOpen(false)
     setDialog(null)
   }
   async function createChannel(name, type = 'text', categoryId = null) {
@@ -1273,6 +1279,7 @@ export default function App() {
     if (error) return notify(error.message)
     await loadServers()
     setServerId(data)
+    setHomeOpen(false)
     setDialog(null)
     history.replaceState(null, '', '/')
   }
