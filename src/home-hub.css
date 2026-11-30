@@ -93,7 +93,7 @@
 .wa-story-nav.previous { left: 8px; }
 .wa-story-nav.next { right: 8px; }
 .wa-story-reply { position: absolute; z-index: 5; left: 10px; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid #ffffff33; border-radius: 999px; background: #0007; }
-.wa-story-reply input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 0; outline: 0; background: transparent; color: #fff; font-size: 14px; }
+.wa-story-reply input { flex: 1; min-width: 0; height: 34px; padding: 0 4px; border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; border-radius: 0 !important; color: #fff; font-size: 14px; }
 .wa-story-reply input::placeholder { color: #ffffffb3; }
 .wa-story-reply button { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; }
 .wa-story-reply button.active { color: #ff557b; }
