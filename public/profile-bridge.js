@@ -200,7 +200,6 @@
       music: Object.prototype.hasOwnProperty.call(profile, 'music_video_id')
         ? profile.music_video_id ? { videoId: profile.music_video_id, title: profile.music_title || '', channel: profile.music_channel || '', clipSeconds: profile.music_clip_seconds ?? (local.music?.videoId === profile.music_video_id ? local.music.clipSeconds : 30), startSeconds: profile.music_start_seconds ?? (local.music?.videoId === profile.music_video_id ? local.music.startSeconds : 0), durationSeconds: profile.music_duration_seconds ?? (local.music?.videoId === profile.music_video_id ? local.music.durationSeconds : null), lyricsOverride: profile.music_lyrics_override ?? (local.music?.videoId === profile.music_video_id ? local.music.lyricsOverride : '') } : null
         : local.music || null,
-      serverTags: Array.isArray(profile.serverTags) ? profile.serverTags : [],
     };
     persist();
     savedProfile = currentProfile();

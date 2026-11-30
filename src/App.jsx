@@ -535,9 +535,8 @@ export default function App() {
     const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)
     if (!editorProfile?.id) return
     setProfileEditorReady(false)
-    const serverTags = servers.filter((item) => item.tag).map((item) => ({ tag: item.tag, badge: item.tag_badge || '💎', color: item.tag_color || '#5865f2', name: item.name }))
-    profileEditorRef.current.contentWindow.postMessage({ type: 'polcord-profile-init', profile: { ...editorProfile, activityIcon: activityIcon(editorProfile), serverTags } }, location.origin)
-  }, [profile?.id, user?.id, servers])
+    profileEditorRef.current.contentWindow.postMessage({ type: 'polcord-profile-init', profile: { ...editorProfile, activityIcon: activityIcon(editorProfile) } }, location.origin)
+  }, [profile?.id, user?.id])
   useEffect(() => {
     const onReady = event => {
       if (event.origin !== location.origin || event.source !== profileEditorRef.current?.contentWindow || event.data?.type !== 'polcord-profile-ready') return
@@ -1593,7 +1592,7 @@ export default function App() {
     </div>}
     {MessageMenu()}
     {serverSettingsOpen && <ServerSettings server={server} canManage={canManage} perms={myPerms} roleEditor={roleEditor} members={visibleMembers} userId={user?.id} onClose={() => setServerSettingsOpen(false)} onNotice={notify} onServersChanged={loadServers} onRolesChanged={loadServers} onCreateInvite={createInvite} />}
-    <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html?v=20261130b" onLoad={(event) => {
+    <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html?v=20261130c" onLoad={(event) => {
       profileEditorLoadedRef.current = true
       const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)
       if (editorProfile?.id) event.currentTarget.contentWindow?.postMessage({ type: 'polcord-profile-init', profile: { ...editorProfile, activityIcon: activityIcon(editorProfile) } }, location.origin)
