@@ -310,7 +310,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-member-preview-body h2 { margin: 5px 0 0; font: 800 20px var(--font-display); overflow-wrap: anywhere; }
 .pc-member-preview-username { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 2px 0 14px; color: #aaa; font-size: 13px; overflow-wrap: anywhere; }
 .pc-member-preview-pronouns { display: inline-flex; align-items: center; gap: 5px; }
-.pc-member-preview-tag { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 54px; height: 26px; padding: 0 9px; color: #ddd; background: #202126; border-radius: 9px; font-size: 12px; font-weight: 700; }
+.pc-member-preview-tag { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 20px; padding: 0 6px; color: #ddd; background: #202126; border-radius: 7px; font-size: 10px; font-weight: 700; }
 .pc-member-preview-tag svg { flex: none; }
 .pc-member-preview-recado { margin: 0 0 14px; padding: 9px 10px; background: #1b1b1b; border-radius: 8px; color: #ddd; font-size: 13px; overflow-wrap: anywhere; }
 .pc-member-preview-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
@@ -362,7 +362,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-profile-body > .pc-profile-username { margin-bottom: 8px; color: #c8c8cb; }
 .pc-profile-pronouns { display: inline-flex; align-items: center; gap: 5px; }
 .pc-profile-separator { color: #fff; }
-.pc-profile-tag { display: inline-grid; grid-template-columns: 14px minmax(0, 1fr); align-items: center; gap: 4px; width: 64px; min-height: 24px; padding: 5px 8px; border: 0; border-radius: 9px; background: #ffffff12; color: #ddd; font-size: 11px; line-height: 1; white-space: nowrap; cursor: pointer; }
+.pc-profile-tag { display: inline-grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: 3px; min-width: 0; width: auto; min-height: 20px; padding: 3px 6px; border: 0; border-radius: 7px; background: #ffffff12; color: #ddd; font-size: 9px; line-height: 1; white-space: nowrap; cursor: pointer; }
+.pc-profile-tag svg { width: 11px; height: 11px; }
 .pc-profile-tag:hover { background: #ffffff20; color: #fff; }
 .pc-profile-tag svg { display: block; }
 .pc-profile-tag > span { display: block; text-align: center; }
