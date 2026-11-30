@@ -308,8 +308,10 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         <h2>Adicionar amigo</h2>
         <p>Você pode adicionar amigos com o nome de usuário deles.</p>
         <div className="pc-add-friend-form">
-          <GlassInput icon={<Search size={16} />} placeholder="Insira um nome de usuário" value={addQuery} onChange={(event) => setAddQuery(event.target.value)} />
-          <button type="button" className="pc-add-friend-send" disabled={!addResults.length} onClick={() => sendAddFriend(addResults[0])}>Enviar pedido de amizade</button>
+          <div className="pc-add-friend-row">
+            <GlassInput icon={<Search size={16} />} placeholder="Insira um nome de usuário" value={addQuery} onChange={(event) => setAddQuery(event.target.value)} />
+            <button type="button" className="pc-add-friend-send" disabled={!addResults.length} onClick={() => sendAddFriend(addResults[0])}>Enviar pedido de amizade</button>
+          </div>
           <textarea value={addMessage} maxLength={120} placeholder="Personalize sua solicitação (opcional)" onChange={(event) => setAddMessage(event.target.value)} />
           <small className="pc-add-friend-count">{addMessage.length}/120</small>
         </div>
