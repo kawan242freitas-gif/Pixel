@@ -1656,7 +1656,6 @@ export default function App() {
           <button type="button" ref={accountTrigger} aria-controls="account-switch-menu" aria-expanded={accountMenuOpen} onClick={() => { setAccountMenuOpen((open) => !open); setStatusMenuOpen(false) }}><span className="pc-profile-action-icon" aria-hidden="true"><ArrowLeftRight size={16} /></span>Mudar de conta<ChevronRight className="pc-account-chevron" size={16} /></button>
 
         </div>
-        <div className="pc-profile-account-actions"><button type="button" className="pc-logout" onClick={() => removeAccount(accountList.find((account) => account.id === user?.id))}><LogOut size={16} /> Sair da conta</button></div>
       </div>
     </div>}
           {profileOpen && accountMenuOpen && <div ref={accountFlyout} id="account-switch-menu" className="pc-profile-actions pc-account-switch-menu" onClick={(event) => event.stopPropagation()}>
