@@ -374,9 +374,8 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
             return <article key={item.id} className={`pc-hub-direct-row ${own ? 'own' : ''} ${grouped ? 'grouped' : ''}`} aria-label={`${nameOf(sender)}: ${item.content}`} data-from={own ? 'user' : 'assistant'}>
               <Avatar person={sender} size={34} />
               <div className="pc-hub-direct-content">
-                {!grouped && <b>{nameOf(sender)}</b>}
-                <div className="pc-hub-direct-bubble" data-glass-motion>{item.content}</div>
-                <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>
+                <div className="pc-hub-direct-meta">{!grouped && <b>{nameOf(sender)}</b>}<time dateTime={item.created_at}>{new Date(item.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time></div>
+                <p className="pc-hub-direct-text">{item.content}</p>
               </div>
             </article>
           })}

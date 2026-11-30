@@ -23,7 +23,7 @@ import { useAvatarImage } from './avatarImage.js'
 import CinemaChannel from './CinemaChannel.jsx'
 import { selectCallStage, sortCallParticipants } from './callStage.js'
 import { groupMessageReactions, quickReactionEmojis, readRecentEmojis, rememberEmoji } from './messageReactions.js'
-import { EVERYONE_PERMISSIONS, hasPermission, mergeRolePermissions } from './permissions.js'
+import { EVERYONE_PERMISSIONS, OWNER_PERMISSIONS, hasPermission, isServerOwner, mergeRolePermissions } from './permissions.js'
 
 const HomeHub = lazy(() => import('./HomeHub.jsx'))
 
@@ -540,12 +540,14 @@ export default function App() {
   const server = servers.find((item) => item.id === serverId)
   const channel = channels.find((item) => item.id === channelId)
   const myRole = members.find((item) => item.user_id === user?.id)?.role
-  const isServerLeader = ['owner', 'admin'].includes(myRole) || !hasSupabase
-  const myPerms = isServerLeader ? { administrator: true } : myRolePerms
+  const ownerBypass = isServerOwner(myRole)
+  const isServerLeader = ownerBypass || myRole === 'admin' || !hasSupabase
+  // Dono ignora cargos por completo: a regra vale antes de qualquer verificação de permissão.
+  const myPerms = ownerBypass ? OWNER_PERMISSIONS : isServerLeader ? { administrator: true } : myRolePerms
   const can = (key) => hasPermission(myPerms, key)
   const canManage = can('manage_guild')
   const canManageRoles = can('manage_roles')
-  const roleEditor = { isLeader: isServerLeader, position: myRolePosition, permissions: myPerms }
+  const roleEditor = { isLeader: isServerLeader, isOwner: ownerBypass, position: myRolePosition, permissions: myPerms }
 
   useEffect(() => {
     if (!hasSupabase || !user?.id || !serverId) { setMyRolePerms({}); setMyRolePosition(-1); return undefined }

@@ -19,9 +19,15 @@ export const EVERYONE_PERMISSIONS = {
   change_nickname: true,
 }
 
-// Administrador concede todas as permissões e ignora restrições.
+// Regra global: o dono do servidor está acima de qualquer cargo e nunca é barrado.
+export const OWNER_PERMISSIONS = { owner: true, administrator: true }
+
+export function isServerOwner(role) {
+  return role === 'owner'
+}
+
 export function hasPermission(permissions, key) {
-  return !!permissions?.administrator || !!permissions?.[key]
+  return !!permissions?.owner || !!permissions?.administrator || !!permissions?.[key]
 }
 
 // Mescla @everyone + cargos atribuídos. Cargos superiores sobrescrevem inferiores.
