@@ -61,6 +61,8 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
   const [emojiProfiles, setEmojiProfiles] = useState({})
   const [emojiModal, setEmojiModal] = useState(null)
   const [emojiCrop, setEmojiCrop] = useState(null)
+  const [iconModal, setIconModal] = useState(null)
+  const [iconCrop, setIconCrop] = useState(null)
   const [inviteRows, setInviteRows] = useState([])
   const [stickers, setStickers] = useState([])
   const [stickerUrls, setStickerUrls] = useState({})
@@ -102,6 +104,12 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
     void renderCrop(emojiModal.preview, emojiModal.scale, emojiModal.offset).then((url) => { if (active) setEmojiCrop(url) })
     return () => { active = false }
   }, [emojiModal?.preview, emojiModal?.scale, emojiModal?.offset])
+  useEffect(() => {
+    if (!iconModal) { setIconCrop(null); return undefined }
+    let active = true
+    void renderCrop(iconModal.preview, iconModal.scale, { x: 0, y: 0 }, 180, 256).then((url) => { if (active) setIconCrop(url) })
+    return () => { active = false }
+  }, [iconModal?.preview, iconModal?.scale])
   useEffect(() => {
     if (!supabase || !server?.id) return
     void supabase.from('server_invites').select('code,created_at').eq('server_id', server.id).order('created_at', { ascending: false }).then(({ data }) => setInviteRows(data || []))
@@ -203,15 +211,22 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
     return true
   }
 
-  async function uploadIcon(file) {
-    if (!file || !server?.id) return
-    const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
-    const path = `${server.id}/icon-${Date.now()}.${extension}`
-    const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, { upsert: true })
+  function openIconModal(file) {
+    if (!file) return
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type) || file.size > 10 * 1024 * 1024) return onNotice('Use PNG, JPG, WEBP ou GIF de até 10 MB.')
+    setIconModal({ file, preview: URL.createObjectURL(file), scale: 1 })
+  }
+  async function applyIcon() {
+    if (!iconModal || !server?.id) return
+    const file = dataUrlToFile(iconCrop, 'icone-do-servidor.png')
+    if (!file) return onNotice('Não foi possível preparar a imagem.')
+    const path = `${server.id}/icon-${Date.now()}.png`
+    const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, { contentType: 'image/png', upsert: true })
     if (uploadError) return onNotice(uploadError.message)
     const { data } = supabase.storage.from('avatars').getPublicUrl(path)
     const saved = await patch({ icon_url: data.publicUrl }, 'Ícone do servidor atualizado')
     if (saved) setIconUrl(data.publicUrl)
+    setIconModal(null)
   }
 
   function openEmojiModal(file) {
@@ -264,7 +279,7 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
       <h2>Perfil do servidor</h2>
       <p className="ss-lead">Personalize como seu servidor aparece em links de convite e, se habilitado, em Descoberta de Servidores e mensagens do canal de anúncios.</p>
       <section className="ss-block"><h3>Nome</h3><input className="ss-input" value={name} maxLength={100} disabled={!canManage} onChange={(e) => setName(e.target.value)} /></section>
-      <section className="ss-block"><h3>Ícone</h3><p>Recomendamos uma imagem de, pelo menos, 512x512.</p><div className="ss-row"><button type="button" className="ss-btn primary" disabled={!canManage} onClick={() => iconInput.current?.click()}>Altere o ícone do servidor</button><button type="button" className="ss-btn danger" disabled={!canManage} onClick={() => { setIconUrl(''); void patch({ icon_url: null }, 'Ícone removido') }}>Remover o ícone</button><input ref={iconInput} type="file" accept="image/*" hidden onChange={(e) => void uploadIcon(e.target.files?.[0])} /></div></section>
+      <section className="ss-block"><h3>Ícone</h3><p>Recomendamos uma imagem de, pelo menos, 512x512.</p><div className="ss-row"><button type="button" className="ss-btn primary" disabled={!canManage} onClick={() => iconInput.current?.click()}>Altere o ícone do servidor</button><button type="button" className="ss-btn danger" disabled={!canManage} onClick={() => { setIconUrl(''); void patch({ icon_url: null }, 'Ícone removido') }}>Remover o ícone</button><input ref={iconInput} type="file" accept="image/*" hidden onChange={(e) => openIconModal(e.target.files?.[0])} /></div></section>
       <section className="ss-block"><h3>Faixa</h3><div className="ss-colors">{COLORS.map((item) => <button type="button" key={item} className={color === item ? 'active' : ''} style={{ background: item }} aria-label={`Cor ${item}`} disabled={!canManage} onClick={() => { setColor(item); void patch({ icon_color: item }, 'Faixa atualizada') }} />)}</div></section>
       <section className="ss-block"><h3>Características</h3><p>Adicione até 5 características para mostrar os interesses e a personalidade do seu servidor.</p><div className="ss-features">{features.map((emoji, index) => <input key={index} className="ss-feature" value={emoji} maxLength={8} disabled={!canManage} onChange={(e) => setFeatures((current) => current.map((item, i) => i === index ? e.target.value : item))} onBlur={() => void patch({ features }, 'Características salvas')} />)}</div></section>
       <section className="ss-block"><h3>Descrição</h3><p>Como seu servidor começou? Por que as pessoas devem participar?</p><textarea className="ss-textarea" value={description} maxLength={500} placeholder="Conte ao mundo mais sobre esse servidor." disabled={!canManage} onChange={(e) => setDescription(e.target.value)} onBlur={() => void patch({ description }, 'Descrição salva')} /></section>
@@ -333,6 +348,19 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
       <div className="ss-content">{Section()}</div>
       <aside className="ss-preview"><div className="ss-preview-card"><div className="ss-preview-banner" style={{ background: `linear-gradient(135deg, ${color}, #15151a)` }} /><div className="ss-preview-icon" style={{ background: color }}>{iconUrl ? <img src={iconUrl} alt="" /> : (name[0] || '?').toUpperCase()}</div><b>{name || 'Servidor'}</b>{tag && <span className="ss-preview-tag" style={{ background: `${tagColor}2e`, color: tagColor }}>{tagBadge} {tag}</span>}<span className="ss-preview-status">● 1 online ● {members.length} membro{members.length === 1 ? '' : 's'}</span>{description && <span className="ss-preview-description">{description}</span>}<small>Desde {server?.created_at ? new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(server.created_at)) : 'hoje'}</small></div><button type="button" className="ss-close" onClick={onClose} aria-label="Fechar"><X size={22} /></button></aside>
     </section>
+    {iconModal && <div className="ss-sticker-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setIconModal(null) }}>
+      <div className="ss-icon-modal" role="dialog" aria-modal="true" aria-label="Editar imagem" onMouseDown={(event) => event.stopPropagation()}>
+        <header><h2>Editar imagem</h2><button type="button" aria-label="Fechar" onClick={() => setIconModal(null)}><X size={20} /></button></header>
+        <div className="ss-icon-editor">
+          <div className="ss-icon-preview">
+            <div className="ss-icon-preview-bg" style={{ backgroundImage: `url("${iconModal.preview}")` }} />
+            <div className="ss-icon-preview-frame" style={iconCrop ? { backgroundImage: `url("${iconCrop}")` } : undefined} />
+          </div>
+          <div className="ss-icon-zoom"><button type="button" title="Diminuir zoom" onClick={() => setIconModal((current) => ({ ...current, scale: Math.max(1, Number((current.scale - 0.1).toFixed(2))) }))}><ImageIcon size={15} /></button><input type="range" min="1" max="3" step="0.05" value={iconModal.scale} onChange={(event) => setIconModal((current) => ({ ...current, scale: Number(event.target.value) }))} /><button type="button" title="Aumentar zoom" onClick={() => setIconModal((current) => ({ ...current, scale: Math.min(3, Number((current.scale + 0.1).toFixed(2))) }))}><ImageIcon size={20} /></button></div>
+        </div>
+        <footer><button type="button" className="ss-icon-reset" onClick={() => setIconModal((current) => ({ ...current, scale: 1 }))}>Redefinir</button><button type="button" className="ss-btn" onClick={() => setIconModal(null)}>Cancelar</button><button type="button" className="ss-btn primary" onClick={() => void applyIcon()}>Aplicar</button></footer>
+      </div>
+    </div>}
     {emojiModal && <div className="ss-sticker-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEmojiModal(null) }}>
       <div className="ss-emoji-modal" role="dialog" aria-modal="true" aria-label={emojiModal.mode === 'edit' ? 'Editar emoji' : 'Adicionar emoji'} onMouseDown={(event) => event.stopPropagation()}>
         <header><button type="button" aria-label="Fechar" onClick={() => setEmojiModal(null)}><X size={20} /></button><h2>{emojiModal.mode === 'edit' ? 'Editar emoji' : 'Adicionar emoji'}</h2><button type="button" aria-label="Redefinir" onClick={() => setEmojiModal((current) => ({ ...current, scale: 1, offset: { x: 0, y: 0 } }))}><MoreHorizontal size={20} /></button></header>
