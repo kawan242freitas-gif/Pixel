@@ -68,6 +68,33 @@
   .ss-nav-scroll > button { font-size: 10px; padding: 8px; }
 }
 
+/* iPhone 15 / 16 (393 x 852 CSS px) e telefones da mesma faixa: tudo maior e mais legível. */
+@media (max-width: 430px) {
+  .pc-rail { height: 62px; padding: 7px 10px; gap: 8px; }
+  .pc-server, .pc-server-tile { width: 48px; height: 48px; }
+  .pc-sidebar { top: 62px; width: min(350px, 90vw); }
+  .pc-sidebar button, .pc-hub-chat-list > button { min-height: 46px; font-size: 15px; }
+  .pc-sidebar h4, .pc-group-heading, .pc-hub-chats-title h2 { font-size: 13px; }
+  .pc-chat-head { height: 60px; padding: 0 10px; gap: 8px; }
+  .pc-chat-head b { font-size: 17px; }
+  .pc-mobile-menu, .pc-chat-head .pc-icon { width: 46px; height: 46px; }
+  .pc-messages { padding: 14px 12px 8px; }
+  .pc-message { padding: 12px 14px; gap: 12px; }
+  .pc-message p, .pc-hub-direct-text { font-size: 16px; line-height: 1.45; }
+  .pc-message-meta button, .pc-hub-direct-meta b { font-size: 14px; }
+  .pc-message-meta time, .pc-hub-direct-meta time { font-size: 12px; }
+  .pc-composer { margin: 0 10px calc(10px + env(safe-area-inset-bottom)); padding: 10px; gap: 8px; }
+  .pc-composer > button, .pc-attachment-anchor > button { width: 44px; height: 44px; }
+  .pc-composer textarea { min-height: 44px; font-size: 17px; line-height: 23px; }
+  .pc-members { top: 62px; width: min(350px, 90vw); }
+  .pc-members .pc-member { min-height: 60px; }
+  .pc-profile-pop { bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .xp-pop { height: min(460px, 68dvh); }
+  .pc-message-actions button { width: 38px; height: 38px; }
+  .pc-voice-chat { inset: 62px 0 0; }
+  .pc-hub-direct-composer input, .pc-hub-composer textarea { font-size: 16px; min-height: 46px; }
+}
+
 @supports (padding: env(safe-area-inset-bottom)) {
-  .pc-composer, .pc-hub-direct-composer, .pc-hub-composer { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .pc-composer, .pc-hub-direct-composer, .pc-hub-composer { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 }
