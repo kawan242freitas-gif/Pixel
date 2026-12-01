@@ -593,3 +593,78 @@ html[data-desktop] .pc-topline strong { overflow:hidden; white-space:nowrap; tex
 html[data-desktop] body:not(:has(.pc-topline))::before { content:""; position:fixed; inset:0 0 auto; height:32px; -webkit-app-region:drag; }
 .pc-import-preview{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 10px;padding:10px 12px;border:1px solid #ffffff1c;border-radius:10px;background:rgba(255,255,255,.05);font-size:12px}.pc-import-preview b{color:#f4eff7}.pc-import-preview span{color:#a99caf}.pc-import-error{margin:0 0 10px;color:#ff8b93;font-size:12px}
 .pc-member-role-add{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border:1px dashed rgba(128,128,128,.55);border-radius:7px;background:transparent;color:inherit;font-size:10px;font-weight:700;line-height:1.2;cursor:pointer}.pc-member-role-add:hover{background:rgba(128,128,128,.16)}.pc-member-role-add.is-compact{padding:3px 7px;font-size:14px}.pc-member-role-remove{display:grid;place-items:center;width:14px;height:14px;margin-left:2px;padding:0;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer;opacity:.8}.pc-member-role-remove:hover{background:rgba(255,90,90,.22);color:#ff8b93;opacity:1}.pc-member-role-remove svg{width:12px;height:12px}.pc-member-role-menu{display:grid;gap:6px;margin-top:8px;padding:8px;border:1px solid rgba(128,128,128,.3);border-radius:9px;background:rgba(128,128,128,.1)}.pc-member-role-menu .pc-glass-input{height:32px}.pc-member-role-options{display:grid;gap:2px;max-height:180px;overflow-y:auto}.pc-member-role-option{display:flex;align-items:center;gap:8px;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:inherit;font-size:12px;text-align:left;cursor:pointer}.pc-member-role-option:hover{background:rgba(128,128,128,.2)}.pc-member-role-option i{width:9px;height:9px;flex:none;border-radius:50%;background:#99aab5}.pc-member-role-empty{margin:2px 4px;color:#929292;font-size:11px}
+
+/* Channel permissions editor (Discord-style) */
+.pc-channel-edit-modal { width: min(980px, calc(100vw - 32px)); max-height: min(86vh, 860px); padding: 0; overflow: hidden; }
+.pc-channel-edit-modal .pc-modal-head { padding: 20px 24px 14px; border-bottom: 1px solid var(--line); }
+.pc-channel-edit-modal .pc-modal-head h2 { margin: 0; font-size: 20px; }
+.pc-channel-edit-sub { margin: 4px 0 0; color: var(--text-3); font-size: 12px; }
+.pc-channel-edit-layout { display: grid; grid-template-columns: 210px minmax(0,1fr); min-height: 520px; max-height: calc(min(86vh, 860px) - 150px); }
+.pc-channel-edit-nav { padding: 14px 10px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 92%, #000 8%); display: flex; flex-direction: column; gap: 4px; }
+.pc-channel-edit-nav button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.pc-channel-edit-nav button:hover, .pc-channel-edit-nav button.active { background: var(--raise); color: var(--text); }
+.pc-channel-edit-body { min-width: 0; overflow: auto; padding: 20px 24px; }
+.pc-channel-edit-overview label { display: grid; gap: 8px; font-size: 12px; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: .02em; }
+.pc-channel-edit-overview input { width: 100%; padding: 10px 12px; border-radius: 4px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 14px; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.pc-channel-edit-hint { margin: 14px 0 0; color: var(--text-3); font-size: 13px; }
+.pc-channel-edit-modal > footer { padding: 14px 24px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 10px; background: color-mix(in srgb, var(--panel) 92%, #000 8%); }
+.pc-channel-edit-modal > footer button { min-height: 38px; padding: 0 16px; border-radius: 4px; border: 0; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pc-channel-edit-modal > footer button:not(.primary-button) { background: transparent; color: var(--text); }
+.pc-channel-edit-modal > footer button:not(.primary-button):hover { text-decoration: underline; }
+
+.pc-channel-perms { display: grid; grid-template-columns: 220px minmax(0,1fr); gap: 20px; min-height: 420px; }
+.pc-channel-perms-roles { min-width: 0; border-right: 1px solid var(--line); padding-right: 16px; }
+.pc-channel-perms-roles-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12px; font-weight: 700; color: var(--text-2); text-transform: uppercase; }
+.pc-channel-perms-add { width: 24px; height: 24px; display: grid; place-items: center; border: 0; background: transparent; color: var(--text-2); cursor: pointer; border-radius: 4px; }
+.pc-channel-perms-add:hover { color: var(--text); background: var(--raise); }
+.pc-channel-perms-role-list { display: flex; flex-direction: column; gap: 2px; }
+.pc-channel-perms-target { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+.pc-channel-perms-target:hover, .pc-channel-perms-target.active { background: var(--raise); color: var(--text); }
+.pc-channel-perms-target-name { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-channel-perms-target-name i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.pc-channel-perms-target-remove { opacity: .6; display: grid; place-items: center; }
+.pc-channel-perms-target:hover .pc-channel-perms-target-remove, .pc-channel-perms-target.active .pc-channel-perms-target-remove { opacity: 1; }
+.pc-channel-perms-picker { margin-bottom: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.pc-channel-perms-search { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; background: var(--panel); border: 1px solid var(--line); color: var(--text-3); }
+.pc-channel-perms-search input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
+.pc-channel-perms-picker-list { max-height: 220px; overflow: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
+.pc-channel-perms-picker-group { padding: 8px 6px 4px; font-size: 11px; font-weight: 700; color: var(--text-3); }
+.pc-channel-perms-picker-list button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px; border: 0; border-radius: 4px; background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.pc-channel-perms-picker-list button:hover { background: var(--raise); }
+.pc-channel-perms-picker-list button i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.pc-channel-perms-picker-avatar { width: 20px; height: 20px; border-radius: 50%; background: var(--raise); display: grid; place-items: center; font-size: 10px; font-weight: 700; overflow: hidden; flex: none; }
+.pc-channel-perms-picker-avatar.small { width: 14px; height: 14px; font-size: 8px; }
+.pc-channel-perms-picker-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pc-channel-perms-picker-empty { padding: 10px 6px; color: var(--text-3); font-size: 13px; }
+
+.pc-channel-perms-editor { min-width: 0; display: flex; flex-direction: column; }
+.pc-channel-perms-editor-head { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.pc-channel-perms-editor-head h3 { margin: 0; font-size: 16px; color: var(--text); }
+.pc-channel-perms-editor-head p { margin: 4px 0 0; font-size: 13px; color: var(--text-3); }
+.pc-channel-perms-scroll { overflow: auto; padding-right: 4px; }
+.pc-channel-perms-group { margin-bottom: 18px; }
+.pc-channel-perms-group h4 { margin: 0 0 8px; font-size: 12px; font-weight: 700; color: var(--text-2); text-transform: uppercase; }
+.pc-channel-perm-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+.pc-channel-perm-label { font-size: 14px; color: var(--text); }
+.pc-channel-perm-tri { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.pc-channel-perm-tri button { width: 34px; height: 32px; display: grid; place-items: center; border: 1px solid var(--line); background: transparent; color: var(--text-3); cursor: pointer; }
+.pc-channel-perm-tri button:first-child { border-radius: 4px 0 0 4px; }
+.pc-channel-perm-tri button:last-child { border-radius: 0 4px 4px 0; }
+.pc-channel-perm-tri button:not(:first-child) { margin-left: -1px; }
+.pc-channel-perm-tri button.deny.active { background: #ed4245; border-color: #ed4245; color: #fff; z-index: 1; }
+.pc-channel-perm-tri button.inherit.active { background: #4f545c; border-color: #4f545c; color: #fff; z-index: 1; }
+.pc-channel-perm-tri button.allow.active { background: #3ba55d; border-color: #3ba55d; color: #fff; z-index: 1; }
+.pc-channel-perm-tri button:hover:not(.active) { background: var(--raise); color: var(--text); }
+
+@media (max-width: 820px) {
+  .pc-channel-edit-modal { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .pc-channel-edit-layout { grid-template-columns: 1fr; max-height: calc(100dvh - 170px); }
+  .pc-channel-edit-nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; padding: 10px 12px; }
+  .pc-channel-edit-nav button { width: auto; white-space: nowrap; }
+  .pc-channel-edit-body { padding: 14px; }
+  .pc-channel-perms { grid-template-columns: 1fr; gap: 14px; }
+  .pc-channel-perms-roles { border-right: 0; border-bottom: 1px solid var(--line); padding-right: 0; padding-bottom: 14px; }
+  .pc-channel-perm-row { gap: 10px; }
+  .pc-channel-perm-label { font-size: 13px; }
+  .pc-channel-perm-tri button { width: 38px; height: 36px; }
+}

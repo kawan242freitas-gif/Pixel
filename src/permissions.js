@@ -96,74 +96,168 @@ export function toBitInt(value) {
   try { return BigInt(value ?? 0) } catch { return 0n }
 }
 
+export function permissionBit(key) {
+  return DISCORD_PERMISSION_BITS[key] || 0n
+}
+
+export function overwriteState(allow, deny, key) {
+  const bit = permissionBit(key)
+  const a = toBitInt(allow)
+  const d = toBitInt(deny)
+  if ((a & bit) !== 0n) return 'allow'
+  if ((d & bit) !== 0n) return 'deny'
+  return 'inherit'
+}
+
+export function setOverwriteState(allow, deny, key, state) {
+  const bit = permissionBit(key)
+  let a = toBitInt(allow)
+  let d = toBitInt(deny)
+  a &= ~bit
+  d &= ~bit
+  if (state === 'allow') a |= bit
+  if (state === 'deny') d |= bit
+  return { allow: a.toString(), deny: d.toString() }
+}
+
 // Converte um par allow/deny de overwrites do Discord em um mapa de permissões.
+// inherit não é representado aqui; use overwriteState para UI tri-state.
 export function permissionsFromMasks(allow, deny) {
   const maskAllow = toBitInt(allow)
   const maskDeny = toBitInt(deny)
   const result = {}
   for (const [key, bit] of Object.entries(DISCORD_PERMISSION_BITS)) {
-    result[key] = (maskAllow & bit) !== 0n && (maskDeny & bit) === 0n
+    if ((maskAllow & bit) !== 0n) result[key] = true
+    else if ((maskDeny & bit) !== 0n) result[key] = false
   }
   for (const key of EXTRA_PERMISSIONS) if (!(key in result)) result[key] = false
   return result
 }
 
-// Máscara com todos os bits de permissão habilitados.
 export const ALL_PERMISSION_BITS = Object.values(DISCORD_PERMISSION_BITS).reduce((acc, bit) => acc | bit, 0n)
 
-// Overwrite padrão de um canal: @everyone com todas as permissões liberadas.
-export function everyoneChannelOverwrite() {
-  return { id: '0', type: 0, allow: ALL_PERMISSION_BITS, deny: 0n }
+function applyOverwrite(effective, entry) {
+  const allow = toBitInt(entry?.allow)
+  const deny = toBitInt(entry?.deny)
+  for (const [key, bit] of Object.entries(DISCORD_PERMISSION_BITS)) {
+    if ((allow & bit) !== 0n) effective[key] = true
+    else if ((deny & bit) !== 0n) effective[key] = false
+  }
 }
 
-// Resolve as permissões efetivas de um membro em um canal, considerando os
-// overwrites de @everyone e dos cargos atribuídos (do mais específico para o base).
-export function resolveChannelPermissions({ overwrites, assignedRoleIds, serverRoles, basePermissions, isOwner }) {
+// Resolve permissões efetivas no canal. Overwrites: @everyone, depois cargos (allow vence deny entre cargos), depois membro.
+export function resolveChannelPermissions({ overwrites, assignedRoleIds, serverRoles, basePermissions, isOwner, memberId }) {
   if (isOwner) return { owner: true, administrator: true }
-  const entries = new Map()
-  for (const entry of Array.isArray(overwrites) ? overwrites : []) entries.set(String(entry?.id ?? '0'), entry)
-  const base = { ...(basePermissions || {}) }
-  const resolveTarget = (targetId) => {
-    const entry = entries.get(String(targetId))
-    if (!entry) return { ...base }
-    const permissions = permissionsFromMasks(entry.allow, entry.deny)
-    return { ...base, ...permissions }
-  }
-  const effective = resolveTarget('0')
+  const entries = Array.isArray(overwrites) ? overwrites : []
+  const byId = new Map(entries.map((entry) => [String(entry?.id ?? ''), entry]))
+  const effective = { ...(basePermissions || {}) }
+
+  const everyone = byId.get('0')
+  if (everyone) applyOverwrite(effective, everyone)
+
   const assigned = assignedRoleIds instanceof Set ? assignedRoleIds : new Set(assignedRoleIds || [])
-  const roles = Array.isArray(serverRoles) ? serverRoles : []
-  const userRoles = roles
+  const roles = (Array.isArray(serverRoles) ? serverRoles : [])
     .filter((role) => !role.is_everyone && assigned.has(String(role.id)))
-    .sort((a, b) => (Number(b.position) || 0) - (Number(a.position) || 0))
-  for (const role of userRoles) {
-    const entry = entries.get(String(role.id))
+    .sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0))
+  let roleAllow = 0n
+  let roleDeny = 0n
+  for (const role of roles) {
+    const entry = byId.get(String(role.id))
     if (!entry) continue
-    const permissions = permissionsFromMasks(entry.allow, entry.deny)
-    for (const [key, value] of Object.entries(permissions)) effective[key] = value
+    roleAllow |= toBitInt(entry.allow)
+    roleDeny |= toBitInt(entry.deny)
   }
+  if (roleAllow || roleDeny) applyOverwrite(effective, { allow: roleAllow, deny: roleDeny })
+
+  const member = memberId ? byId.get(String(memberId)) : null
+  if (member) applyOverwrite(effective, member)
   return effective
 }
 
-// Catálogo de permissões de canal exibido no editor de permissões.
-export const CHANNEL_PERMISSION_CATALOG = [
-  { key: 'view_channels', label: 'Visualizar canal', description: 'Permite ver o canal e seus membros.' },
-  { key: 'send_messages', label: 'Enviar mensagens', description: 'Permite escrever no canal.' },
-  { key: 'send_messages_in_threads', label: 'Enviar mensagens em threads', description: 'Permite escrever dentro de threads.' },
-  { key: 'create_public_threads', label: 'Criar threads públicas', description: 'Permite criar threads públicas.' },
-  { key: 'create_private_threads', label: 'Criar threads privadas', description: 'Permite criar threads privadas.' },
-  { key: 'attach_files', label: 'Anexar arquivos', description: 'Permite enviar fotos e documentos.' },
-  { key: 'add_reactions', label: 'Adicionar reações', description: 'Permite reagir às mensagens.' },
-  { key: 'embed_links', label: 'Incorporar links', description: 'Permite fixar/enviar mensagens com links.' },
-  { key: 'use_external_emojis', label: 'Usar emojis externos', description: 'Permite usar emojis de outros servidores.' },
-  { key: 'use_external_stickers', label: 'Usar figurinhas externas', description: 'Permite usar figurinhas de outros servidores.' },
-  { key: 'use_soundboard', label: 'Usar som do batalhão', description: 'Permite tocar sons do batalhão.' },
-  { key: 'use_voice_detection', label: 'Detectar voz', description: 'Permite usar detecção de fala.' },
-  { key: 'connect', label: 'Conectar a chamada', description: 'Permite entrar em canais de voz.' },
-  { key: 'speak', label: 'Falar', description: 'Permite transmitir o próprio microfone.' },
-  { key: 'video', label: 'Usar vídeo', description: 'Permite usar câmera/compartilhar vídeo.' },
-  { key: 'mention_everyone', label: 'Mencionar @everyone', description: 'Permite mencionar todos os membros.' },
-  { key: 'manage_messages', label: 'Gerenciar mensagens', description: 'Permite apagar/editar mensagens alheias.' },
-  { key: 'moderate_members', label: 'Moderar membros', description: 'Permite moderar membros do canal.' },
-  { key: 'manage_channels', label: 'Gerenciar canais', description: 'Permite criar/editar canais.' },
-  { key: 'manage_roles', label: 'Gerenciar cargos', description: 'Permite administrar cargos.' },
-].map((item) => ({ ...item, bit: DISCORD_PERMISSION_BITS[item.key] }))
+export function upsertOverwrite(overwrites, id, type, patch) {
+  const list = Array.isArray(overwrites) ? overwrites.map((e) => ({ ...e })) : []
+  const key = String(id)
+  let entry = list.find((e) => String(e?.id) === key)
+  if (!entry) {
+    entry = { id: key, type: Number(type) === 1 ? 1 : 0, allow: '0', deny: '0' }
+    list.push(entry)
+  }
+  if (patch && typeof patch === 'object') Object.assign(entry, patch)
+  entry.allow = toBitInt(entry.allow).toString()
+  entry.deny = toBitInt(entry.deny).toString()
+  return list
+}
+
+export function removeOverwrite(overwrites, id) {
+  const key = String(id)
+  return (Array.isArray(overwrites) ? overwrites : []).filter((e) => String(e?.id) !== key)
+}
+
+// Catálogo estilo Discord, agrupado.
+export const CHANNEL_PERMISSION_GROUPS = [
+  {
+    title: 'Permissões gerais do canal',
+    items: [
+      { key: 'view_channels', label: 'Ver canal' },
+      { key: 'manage_channels', label: 'Gerenciar canal' },
+      { key: 'manage_roles', label: 'Gerenciar permissões' },
+      { key: 'create_instant_invite', label: 'Criar convite' },
+    ],
+  },
+  {
+    title: 'Permissões de membro',
+    items: [
+      { key: 'kick_members', label: 'Expulsar membros' },
+      { key: 'ban_members', label: 'Banir membros' },
+      { key: 'moderate_members', label: 'Moderar membros' },
+    ],
+  },
+  {
+    title: 'Permissões de mensagens de texto',
+    items: [
+      { key: 'send_messages', label: 'Enviar mensagens' },
+      { key: 'send_messages_in_threads', label: 'Enviar mensagens em tópicos' },
+      { key: 'create_public_threads', label: 'Criar tópicos públicos' },
+      { key: 'create_private_threads', label: 'Criar tópicos privados' },
+      { key: 'embed_links', label: 'Inserir links' },
+      { key: 'attach_files', label: 'Anexar arquivos' },
+      { key: 'add_reactions', label: 'Adicionar reações' },
+      { key: 'use_external_emojis', label: 'Usar emojis externos' },
+      { key: 'use_external_stickers', label: 'Usar figurinhas externas' },
+      { key: 'mention_everyone', label: 'Mencionar @everyone, @here e todos os cargos' },
+      { key: 'manage_messages', label: 'Gerenciar mensagens' },
+      { key: 'read_message_history', label: 'Ver histórico de mensagens' },
+      { key: 'send_tts_messages', label: 'Enviar mensagens de texto para fala' },
+      { key: 'send_voice_messages', label: 'Enviar mensagens de voz' },
+    ],
+  },
+  {
+    title: 'Permissões de voz',
+    items: [
+      { key: 'connect', label: 'Conectar' },
+      { key: 'speak', label: 'Falar' },
+      { key: 'video', label: 'Vídeo' },
+      { key: 'use_voice_detection', label: 'Usar detecção de voz' },
+      { key: 'priority_speaker', label: 'Voz prioritária' },
+      { key: 'mute_members', label: 'Silenciar membros' },
+      { key: 'deafen_members', label: 'Ensurdecer membros' },
+      { key: 'move_members', label: 'Mover membros' },
+      { key: 'use_soundboard', label: 'Usar soundboard' },
+      { key: 'use_external_sounds', label: 'Usar sons externos' },
+    ],
+  },
+  {
+    title: 'Permissões avançadas',
+    items: [
+      { key: 'administrator', label: 'Administrador' },
+    ],
+  },
+].map((group) => ({
+  ...group,
+  items: group.items
+    .filter((item) => DISCORD_PERMISSION_BITS[item.key] || item.key === 'read_message_history')
+    .map((item) => ({ ...item, key: item.key === 'read_message_history' ? 'view_message_history' : item.key, bit: DISCORD_PERMISSION_BITS[item.key === 'read_message_history' ? 'view_message_history' : item.key] || 0n })),
+}))
+
+// Catálogo plano legado (usado por importações existentes).
+export const CHANNEL_PERMISSION_CATALOG = CHANNEL_PERMISSION_GROUPS.flatMap((g) => g.items).filter((item, index, arr) => arr.findIndex((x) => x.key === item.key) === index)

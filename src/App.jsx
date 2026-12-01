@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  AtSign, Bell, BellOff, Bookmark, CalendarDays, Camera, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
-  Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, MoreHorizontal, ArrowLeftRight,
-  MessagesSquare, MonitorUp, Pencil, Play, Plus, Reply, Search, Send, Settings, Smile, SmilePlus, Sparkles, Square, Sticker, Trash2, Users, Volume2,
+  AtSign, Bell, BellOff, Bookmark, CalendarDays, Camera, Check, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
+  Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, Minus, MoreHorizontal, ArrowLeftRight,
+  MessagesSquare, MonitorUp, Pencil, Play, Plus, Reply, Search, Send, Settings, Shield, Smile, SmilePlus, Sparkles, Square, Sticker, Trash2, UserPlus, Users, Volume2,
   Clock3, Forward, Link2, Pin,
   Video, X, Popcorn,
 } from 'lucide-react'
@@ -27,7 +27,7 @@ import { useAvatarImage } from './avatarImage.js'
 import CinemaChannel from './CinemaChannel.jsx'
 import { hasVideo, selectCallStage, sortCallParticipants } from './callStage.js'
 import { groupMessageReactions, quickReactionEmojis, readRecentEmojis, rememberEmoji } from './messageReactions.js'
-import { CHANNEL_PERMISSION_CATALOG, DISCORD_PERMISSION_BITS, EVERYONE_PERMISSIONS, OWNER_PERMISSIONS, hasPermission, isServerOwner, mergeRolePermissions, resolveChannelPermissions } from './permissions.js'
+import { CHANNEL_PERMISSION_GROUPS, EVERYONE_PERMISSIONS, OWNER_PERMISSIONS, hasPermission, isServerOwner, mergeRolePermissions, overwriteState, removeOverwrite, resolveChannelPermissions, setOverwriteState, upsertOverwrite } from './permissions.js'
 import { applyDiscordTemplate, fetchDiscordTemplate, templateCode } from './discordTemplate.js'
 
 import HomeHub from './HomeHub.jsx'
@@ -602,6 +602,7 @@ export default function App() {
     serverRoles,
     basePermissions: myPerms,
     isOwner: ownerBypass,
+    memberId: user?.id,
   }), [channel?.permission_overwrites, memberRolesMap, serverRoles, myPerms, ownerBypass, user?.id])
   const can = (key) => hasPermission(channel ? effectivePerms : myPerms, key)
   const canManage = can('manage_guild')
@@ -1802,14 +1803,19 @@ export default function App() {
       notify('Nome atualizado')
       return true
     }} />}
-    {dialog && dialog.kind !== 'settings' && <Dialog dialog={dialog} onClose={() => setDialog(null)} onNotice={notify} onSubmit={async (value, extra) => {
+    {dialog && dialog.kind !== 'settings' && <Dialog dialog={dialog} serverRoles={serverRoles} members={visibleMembers} onClose={() => setDialog(null)} onNotice={notify} onSubmit={async (value, extra) => {
       if (dialog.kind === 'server') return createServer(value, extra.icon, extra.color, extra.template)
       if (dialog.kind === 'join') return joinServer(value)
       if (dialog.kind === 'channel') return createChannel(value, extra.type === 'cinema' ? 'voice' : extra.type, dialog.categoryId)
       if (dialog.kind === 'category') return createCategory(value)
       if (dialog.kind === 'edit-channel') {
         if (!requireBackend()) return
-        const { error } = await supabase.from('channels').update({ name: value }).eq('id', dialog.channel.id)
+        const nextOverwrites = Array.isArray(extra.overwrites) ? extra.overwrites : (dialog.channel.permission_overwrites || [])
+        const everyone = nextOverwrites.find((e) => String(e?.id) === '0')
+        const viewBit = 1024n
+        const deny = BigInt(everyone?.deny ?? 0)
+        const isPrivate = (deny & viewBit) === viewBit
+        const { error } = await supabase.from('channels').update({ name: value, permission_overwrites: nextOverwrites, is_private: isPrivate }).eq('id', dialog.channel.id)
         if (error) return notify(error.message)
         await loadServer(serverId); setDialog(null)
       }
@@ -1842,14 +1848,26 @@ function RecadoDialog({ profile, now, onClose, onSave }) {
   </div>
 }
 
-function Dialog({ dialog, onClose, onSubmit, onNotice }) {
+function Dialog({ dialog, onClose, onSubmit, onNotice, serverRoles = [], members = [] }) {
   const [value, setValue] = useState(dialog.value || '')
   const [type, setType] = useState(dialog.type || 'text')
   const [icon, setIcon] = useState(null)
   const [iconPreview, setIconPreview] = useState('')
   const [color, setColor] = useState(defaultServerColor)
   const [overwrites, setOverwrites] = useState([])
-  useEffect(() => { setOverwrites(Array.isArray(dialog.channel?.permission_overwrites) ? dialog.channel.permission_overwrites : []) }, [dialog])
+  const [editTab, setEditTab] = useState('overview')
+  const [selectedOverwriteId, setSelectedOverwriteId] = useState('0')
+  const [addTargetOpen, setAddTargetOpen] = useState(false)
+  const [targetQuery, setTargetQuery] = useState('')
+  useEffect(() => {
+    const next = Array.isArray(dialog.channel?.permission_overwrites) ? dialog.channel.permission_overwrites.map((e) => ({ ...e, allow: String(e.allow ?? '0'), deny: String(e.deny ?? '0') })) : []
+    if (!next.some((e) => String(e.id) === '0')) next.unshift({ id: '0', type: 0, allow: '0', deny: '0' })
+    setOverwrites(next)
+    setSelectedOverwriteId('0')
+    setEditTab('overview')
+    setAddTargetOpen(false)
+    setTargetQuery('')
+  }, [dialog])
   const [importOpen, setImportOpen] = useState(false)
   const [importLink, setImportLink] = useState('')
   const [importTemplate, setImportTemplate] = useState(null)
@@ -1876,7 +1894,8 @@ function Dialog({ dialog, onClose, onSubmit, onNotice }) {
     if (nextType === 'cinema') setValue('Modo Cinema')
     else if (value === 'Modo Cinema') setValue('')
   }
-  const submit = (event) => { event.preventDefault(); if (value.trim()) onSubmit(type === 'cinema' ? 'Modo Cinema' : value.trim(), { type, icon, color }) }
+  const submit = (event) => { event.preventDefault(); if (value.trim()) onSubmit(type === 'cinema' ? 'Modo Cinema' : value.trim(), { type, icon, color, overwrites }) }
+
   if (dialog.kind === 'server' && importOpen) return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal pc-server-create-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={async (event) => {
     event.preventDefault()
     setImportError('')
@@ -1899,6 +1918,7 @@ function Dialog({ dialog, onClose, onSubmit, onNotice }) {
     <small className="pc-server-create-note">Os cargos, as permissões e os canais do modelo serão replicados no novo servidor.</small>
     <footer><button type="button" className="pc-server-create-back" onClick={() => setImportOpen(false)}>Cancelar</button><button className="primary-button" type="submit" disabled={importBusy}>{importBusy ? 'Importando...' : 'Criar'}</button></footer>
   </form></div>
+
   if (dialog.kind === 'server') return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal pc-server-create-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
     <div className="pc-modal-head"><h2>Personalize o seu servidor</h2><button type="button" onClick={onClose} aria-label="Fechar"><X size={21} /></button></div>
     <p>Deixe seu novo servidor com a sua cara dando um nome e um ícone a ele. Se quiser, é possível mudar depois.</p>
@@ -1908,5 +1928,107 @@ function Dialog({ dialog, onClose, onSubmit, onNotice }) {
     <small className="pc-server-create-note">Ao criar um servidor, você concorda com as <span>diretrizes da comunidade</span> do Vision X.</small>
     <footer><button type="button" className="pc-server-create-back" onClick={() => setImportOpen(true)}>Importar Modelo</button><button className="primary-button" type="submit">Criar</button></footer>
   </form></div>
+
+  if (dialog.kind === 'edit-channel') {
+    const channelType = dialog.channel?.type === 'voice' ? 'Voz' : 'Texto'
+    const roleOptions = (Array.isArray(serverRoles) ? serverRoles : []).filter((r) => !r.is_everyone)
+    const memberOptions = (Array.isArray(members) ? members : []).map((m) => ({ id: String(m.user_id || m.id), name: displayName(m.profiles || m), username: m.profiles?.username || m.username || '', avatar: m.profiles?.avatar_url || m.avatar_url || null }))
+    const targetIds = new Set(overwrites.map((e) => String(e.id)))
+    const everyoneRole = { id: '0', name: '@everyone', color: '#99aab5', is_everyone: true }
+    const targets = [
+      everyoneRole,
+      ...roleOptions.filter((r) => targetIds.has(String(r.id))),
+      ...memberOptions.filter((m) => targetIds.has(String(m.id))).map((m) => ({ ...m, isMember: true })),
+    ]
+    const selected = overwrites.find((e) => String(e.id) === String(selectedOverwriteId)) || overwrites.find((e) => String(e.id) === '0') || { id: '0', type: 0, allow: '0', deny: '0' }
+    const selectedRole = String(selected.id) === '0' ? everyoneRole : roleOptions.find((r) => String(r.id) === String(selected.id))
+    const selectedMember = memberOptions.find((m) => String(m.id) === String(selected.id))
+    const selectedName = selectedRole?.name || selectedMember?.name || '@everyone'
+    const q = targetQuery.trim().toLowerCase()
+    const addRoles = roleOptions.filter((r) => !targetIds.has(String(r.id)) && (!q || String(r.name || '').toLowerCase().includes(q)))
+    const addMembers = memberOptions.filter((m) => !targetIds.has(String(m.id)) && (!q || m.name.toLowerCase().includes(q) || m.username.toLowerCase().includes(q)))
+    const setPerm = (key, state) => {
+      setOverwrites((current) => {
+        const id = String(selected.id)
+        const type = Number(selected.type) === 1 ? 1 : 0
+        const base = current.find((e) => String(e.id) === id) || { id, type, allow: '0', deny: '0' }
+        const next = setOverwriteState(base.allow, base.deny, key, state)
+        return upsertOverwrite(current, id, type, next)
+      })
+    }
+    const addTarget = (id, targetType) => {
+      setOverwrites((current) => upsertOverwrite(current, id, targetType, {}))
+      setSelectedOverwriteId(String(id))
+      setAddTargetOpen(false)
+      setTargetQuery('')
+    }
+    const removeTarget = (id) => {
+      if (String(id) === '0') return
+      setOverwrites((current) => removeOverwrite(current, id))
+      setSelectedOverwriteId('0')
+    }
+
+    return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal pc-channel-edit-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
+      <div className="pc-modal-head"><div><h2>Editar canal</h2><p className="pc-channel-edit-sub">{channelType} · #{dialog.channel?.name || value}</p></div><button type="button" onClick={onClose} aria-label="Fechar"><X size={20} /></button></div>
+      <div className="pc-channel-edit-layout">
+        <aside className="pc-channel-edit-nav">
+          <button type="button" className={editTab === 'overview' ? 'active' : ''} onClick={() => setEditTab('overview')}><Hash size={16} /> Visão geral</button>
+          <button type="button" className={editTab === 'permissions' ? 'active' : ''} onClick={() => setEditTab('permissions')}><Shield size={16} /> Permissões</button>
+        </aside>
+        <div className="pc-channel-edit-body">
+          {editTab === 'overview' && <div className="pc-channel-edit-overview">
+            <label>Nome do canal<input autoFocus required maxLength={80} readOnly={isCinemaChannel(dialog.channel)} value={value} onChange={(event) => setValue(event.target.value)} /></label>
+            <p className="pc-channel-edit-hint">Use as Permissões para controlar quem pode ver e interagir neste canal.</p>
+          </div>}
+          {editTab === 'permissions' && <div className="pc-channel-perms">
+            <div className="pc-channel-perms-roles">
+              <div className="pc-channel-perms-roles-head"><span>Cargos/Membros</span><button type="button" className="pc-channel-perms-add" title="Adicionar" aria-label="Adicionar cargo ou membro" onClick={() => setAddTargetOpen((v) => !v)}><Plus size={16} /></button></div>
+              {addTargetOpen && <div className="pc-channel-perms-picker">
+                <label className="pc-channel-perms-search"><Search size={14} /><input autoFocus value={targetQuery} onChange={(event) => setTargetQuery(event.target.value)} placeholder="Buscar cargos ou membros" /></label>
+                <div className="pc-channel-perms-picker-list">
+                  {addRoles.length > 0 && <div className="pc-channel-perms-picker-group">CARGOS</div>}
+                  {addRoles.map((role) => <button key={role.id} type="button" onClick={() => addTarget(role.id, 0)}><i style={{ background: role.color || '#99aab5' }} />{role.name}</button>)}
+                  {addMembers.length > 0 && <div className="pc-channel-perms-picker-group">MEMBROS</div>}
+                  {addMembers.map((member) => <button key={member.id} type="button" onClick={() => addTarget(member.id, 1)}><span className="pc-channel-perms-picker-avatar">{member.avatar ? <img src={member.avatar} alt="" /> : member.name.slice(0, 1)}</span>{member.name}</button>)}
+                  {!addRoles.length && !addMembers.length && <div className="pc-channel-perms-picker-empty">Nada encontrado.</div>}
+                </div>
+              </div>}
+              <div className="pc-channel-perms-role-list">
+                {targets.map((target) => {
+                  const id = String(target.id)
+                  const active = String(selected.id) === id
+                  return <button key={id} type="button" className={`pc-channel-perms-target ${active ? 'active' : ''}`} onClick={() => setSelectedOverwriteId(id)}>
+                    <span className="pc-channel-perms-target-name">{id === '0' ? <Users size={14} /> : target.isMember ? <span className="pc-channel-perms-picker-avatar small">{target.avatar ? <img src={target.avatar} alt="" /> : target.name.slice(0, 1)}</span> : <i style={{ background: target.color || '#99aab5' }} />}{target.name}</span>
+                    {id !== '0' && <span className="pc-channel-perms-target-remove" role="button" tabIndex={0} aria-label={`Remover ${target.name}`} onClick={(event) => { event.stopPropagation(); removeTarget(id) }} onKeyDown={(event) => { if (event.key === 'Enter') { event.stopPropagation(); removeTarget(id) } }}><X size={14} /></span>}
+                  </button>
+                })}
+              </div>
+            </div>
+            <div className="pc-channel-perms-editor">
+              <div className="pc-channel-perms-editor-head"><h3>Permissões avançadas</h3><p>{selectedName}</p></div>
+              <div className="pc-channel-perms-scroll">
+                {CHANNEL_PERMISSION_GROUPS.map((group) => <section key={group.title} className="pc-channel-perms-group">
+                  <h4>{group.title}</h4>
+                  {group.items.map((item) => {
+                    const state = overwriteState(selected.allow, selected.deny, item.key)
+                    return <div key={item.key} className="pc-channel-perm-row">
+                      <span className="pc-channel-perm-label">{item.label}</span>
+                      <div className="pc-channel-perm-tri" role="radiogroup" aria-label={item.label}>
+                        <button type="button" className={`deny ${state === 'deny' ? 'active' : ''}`} aria-label="Negar" aria-pressed={state === 'deny'} onClick={() => setPerm(item.key, 'deny')}><X size={14} /></button>
+                        <button type="button" className={`inherit ${state === 'inherit' ? 'active' : ''}`} aria-label="Herdar" aria-pressed={state === 'inherit'} onClick={() => setPerm(item.key, 'inherit')}><Minus size={14} /></button>
+                        <button type="button" className={`allow ${state === 'allow' ? 'active' : ''}`} aria-label="Permitir" aria-pressed={state === 'allow'} onClick={() => setPerm(item.key, 'allow')}><Check size={14} /></button>
+                      </div>
+                    </div>
+                  })}
+                </section>)}
+              </div>
+            </div>
+          </div>}
+        </div>
+      </div>
+      <footer><button type="button" onClick={onClose}>Cancelar</button><button className="primary-button" type="submit">Salvar alterações</button></footer>
+    </form></div>
+  }
+
   return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}><div className="pc-modal-head"><h2>{title}</h2><button type="button" onClick={onClose}><X size={19} /></button></div><p>{dialog.kind === 'join' ? 'Cole o código ou link de convite.' : 'Escolha um nome para continuar.'}</p><label>{dialog.kind === 'join' ? 'Convite' : 'Nome'}<input autoFocus required maxLength={80} readOnly={dialog.kind === 'channel' && type === 'cinema'} value={value} onChange={(event) => setValue(event.target.value)} /></label>{dialog.kind === 'channel' && <div className="pc-type-row"><button type="button" className={type === 'text' ? 'active' : ''} onClick={() => chooseChannelType('text')}><Hash size={17} /> Texto</button><button type="button" className={type === 'voice' ? 'active' : ''} onClick={() => chooseChannelType('voice')}><Volume2 size={17} /> Voz</button><button type="button" className={`pc-cinema-type ${type === 'cinema' ? 'active' : ''}`} onClick={() => chooseChannelType('cinema')}><Popcorn size={17} /> Modo Cinema</button></div>}<footer><button type="button" onClick={onClose}>Cancelar</button><button className="primary-button" type="submit">Salvar</button></footer></form></div>
 }

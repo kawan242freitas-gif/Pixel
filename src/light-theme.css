@@ -54,3 +54,9 @@
 :is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-add-friend-send, .primary-button, .pc-hub-publish, .pc-btn-primary, .ss-btn.primary) { background: var(--accent); color: var(--accent-ink); }
 :is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-member-preview-banner, .pc-profile-banner, .ss-preview-banner) { background-color: var(--panel-2); }
 :is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-message p, .pc-message small, .pc-hub-direct-text, .pc-hub-comment) { color: var(--text); }
+
+/* Channel permissions editor */
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-channel-edit-modal, .pc-channel-edit-nav, .pc-channel-perms-roles, .pc-channel-perms-editor, .pc-channel-perms-picker, .pc-channel-perms-search, .pc-channel-edit-modal > footer) { background: var(--panel); color: var(--text); border-color: var(--line); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-channel-edit-nav button:hover, .pc-channel-edit-nav button.active, .pc-channel-perms-target:hover, .pc-channel-perms-target.active, .pc-channel-perms-picker-list button:hover, .pc-channel-perm-tri button:hover:not(.active)) { background: var(--raise); color: var(--text); }
+:is([data-theme="mono-white"], [data-theme="dia"]) :is(.pc-channel-edit-overview input, .pc-channel-perms-search input) { background: var(--panel-2); color: var(--text); border-color: var(--line); }
+:is([data-theme="mono-white"], [data-theme="dia"]) .pc-channel-perms-search { background: var(--panel-2); }
