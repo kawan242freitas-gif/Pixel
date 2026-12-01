@@ -81,6 +81,14 @@ export async function fetchDiscordTemplate(input) {
   return data
 }
 
+// Canais padrão que modelos de importação não devem criar: são aplicados apenas
+// a servidores criados pelo usuário, não a modelos importados.
+const IGNORED_TEMPLATE_CHANNELS = new Set(['geral', 'aviso', 'sala de estar'])
+
+function isIgnoredTemplateChannel(name) {
+  return IGNORED_TEMPLATE_CHANNELS.has(String(name || '').trim().toLowerCase())
+}
+
 // Replica cargos, permissões, categorias e canais do modelo dentro de um servidor já criado.
 export async function applyDiscordTemplate(guild, serverId) {
   if (!guild || !serverId || !supabase) return { roles: 0, categories: 0, channels: 0 }
@@ -116,6 +124,7 @@ export async function applyDiscordTemplate(guild, serverId) {
   let channels = 0
   for (const channel of discordChannels) {
     if (Number(channel?.type) === 4) continue
+    if (isIgnoredTemplateChannel(channel?.name)) continue
     const overwrites = Array.isArray(channel?.permission_overwrites) ? channel.permission_overwrites : []
     const everyoneDeniesView = overwrites.some((entry) => String(entry?.id) === '0'
       && Number(entry?.type) === 0 && (asBigInt(entry?.deny) & 1024n) !== 0n)
