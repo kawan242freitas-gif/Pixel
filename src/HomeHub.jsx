@@ -25,16 +25,17 @@ function Avatar({ person, size = 40, showPresence = false }) {
   const imageUrl = useAvatarImage(person?.avatar_url)
   return <span className="pc-hub-avatar" style={{ width: size, height: size }}>{imageUrl ? <img src={imageUrl} alt="" /> : initials(person)}{showPresence && person?.status && <i className={`pc-hub-presence ${person.status}`} />}</span>
 }
-function seedPosts(profile, people) {
-  const other = people.find((person) => person !== profile) || profile
-  return [
-    { id: 'polcord-welcome', author: profile, text: 'Bem-vindo à Home do Vision X! Compartilhe novidades, imagens e momentos com a comunidade.', time: 'Agora', likes: 18, liked: false, saved: false, comments: [], media: 'aurora' },
-    { id: 'polcord-community', author: other, text: 'Um espaço para descobrir pessoas, acompanhar amigos e continuar suas conversas.', time: 'Hoje', likes: 9, liked: false, saved: false, comments: [], media: 'waves' },
-  ]
+const TEST_POST_IDS = new Set(['polcord-welcome', 'polcord-community'])
+function seedPosts() {
+  return []
 }
-function readPosts(profile, people) {
-  try { return JSON.parse(localStorage.getItem(storageKey(profile?.id)) || 'null') || seedPosts(profile, people) }
-  catch { return seedPosts(profile, people) }
+function readPosts(profile) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(storageKey(profile?.id)) || 'null')
+    const posts = Array.isArray(stored) ? stored.filter((post) => !TEST_POST_IDS.has(post?.id)) : seedPosts(profile)
+    return posts
+  }
+  catch { return seedPosts(profile) }
 }
 
 export default function HomeHub({ profile, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), sentRequests = new Set(), incomingRequests = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onUnreadChange, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
