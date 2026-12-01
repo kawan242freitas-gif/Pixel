@@ -27,7 +27,7 @@ import { useAvatarImage } from './avatarImage.js'
 import CinemaChannel from './CinemaChannel.jsx'
 import { hasVideo, selectCallStage, sortCallParticipants } from './callStage.js'
 import { groupMessageReactions, quickReactionEmojis, readRecentEmojis, rememberEmoji } from './messageReactions.js'
-import { EVERYONE_PERMISSIONS, OWNER_PERMISSIONS, hasPermission, isServerOwner, mergeRolePermissions } from './permissions.js'
+import { CHANNEL_PERMISSION_CATALOG, DISCORD_PERMISSION_BITS, EVERYONE_PERMISSIONS, OWNER_PERMISSIONS, hasPermission, isServerOwner, mergeRolePermissions, resolveChannelPermissions } from './permissions.js'
 import { applyDiscordTemplate, fetchDiscordTemplate, templateCode } from './discordTemplate.js'
 
 import HomeHub from './HomeHub.jsx'
@@ -596,7 +596,14 @@ export default function App() {
   const isServerLeader = ownerBypass || myRole === 'admin' || !hasSupabase
   // Dono ignora cargos por completo: a regra vale antes de qualquer verificação de permissão.
   const myPerms = ownerBypass ? OWNER_PERMISSIONS : isServerLeader ? { administrator: true } : myRolePerms
-  const can = (key) => hasPermission(myPerms, key)
+  const effectivePerms = useMemo(() => resolveChannelPermissions({
+    overwrites: channel?.permission_overwrites,
+    assignedRoleIds: new Set((memberRolesMap[user?.id] || []).map((item) => item.id)),
+    serverRoles,
+    basePermissions: myPerms,
+    isOwner: ownerBypass,
+  }), [channel?.permission_overwrites, memberRolesMap, serverRoles, myPerms, ownerBypass, user?.id])
+  const can = (key) => hasPermission(channel ? effectivePerms : myPerms, key)
   const canManage = can('manage_guild')
   const canManageRoles = can('manage_roles')
   const roleEditor = { isLeader: isServerLeader, isOwner: ownerBypass, position: myRolePosition, permissions: myPerms }
@@ -1841,6 +1848,8 @@ function Dialog({ dialog, onClose, onSubmit, onNotice }) {
   const [icon, setIcon] = useState(null)
   const [iconPreview, setIconPreview] = useState('')
   const [color, setColor] = useState(defaultServerColor)
+  const [overwrites, setOverwrites] = useState([])
+  useEffect(() => { setOverwrites(Array.isArray(dialog.channel?.permission_overwrites) ? dialog.channel.permission_overwrites : []) }, [dialog])
   const [importOpen, setImportOpen] = useState(false)
   const [importLink, setImportLink] = useState('')
   const [importTemplate, setImportTemplate] = useState(null)
