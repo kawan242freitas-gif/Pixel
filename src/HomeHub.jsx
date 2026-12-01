@@ -124,7 +124,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   useEffect(() => { onUnreadChange?.({ people: unreadPeopleCount, messages: unreadDirectCount }) }, [unreadPeopleCount, unreadDirectCount, onUnreadChange])
   const selectedMember = selectedPerson ? members.find((item) => item.user_id === selectedPerson.id) || { user_id: selectedPerson.id, role: 'member', profiles: selectedPerson } : null
   const storyPeople = useMemo(() => people.filter((person) => storyId(person) && storyId(person) !== storyId(profile)), [people, profile])
-  const currentStory = storyPerson ? storyInteractions[storyId(storyPerson)] || { liked: false, comments: [] } : { liked: false, comments: [] }
+  const currentStory = storyPerson ? storyInteractions[storyId(storyPerson)] || { liked: false, comments: [], media: '', caption: '' } : { liked: false, comments: [], media: '', caption: '' }
   const visiblePosts = posts.filter((post) => {
     if (section === 'saved' && !post.saved) return false
     return true
@@ -479,26 +479,29 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
 const STORY_DURATION_MS = 30000
 
 function StoryViewer({ person, people, interaction, comment, onCommentChange, onComment, onLike, onMove, onFinish, onClose }) {
-  const image = person?.banner_url || person?.avatar_url || ''
-  const caption = person?.custom_status || person?.bio || ''
+  const image = interaction.media || person?.avatar_url || ''
+  const caption = interaction.caption || person?.custom_status || person?.bio || ''
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
+  const pausedRef = useRef(false)
+  const storyKey = person?.id || person?.username || ''
   const moveRef = useRef(onMove)
   moveRef.current = onMove
   const finishRef = useRef(onFinish)
   finishRef.current = onFinish
 
+  useEffect(() => { pausedRef.current = paused }, [paused])
   useEffect(() => {
     setProgress(0)
-    if (paused) return undefined
     const started = Date.now()
     const timer = window.setInterval(() => {
+      if (pausedRef.current) return
       const next = Math.min(100, (Date.now() - started) / (STORY_DURATION_MS / 100))
       setProgress(next)
       if (next >= 100) { window.clearInterval(timer); finishRef.current?.() }
     }, 100)
-    return () => window.clearInterval(timer)
-  }, [person?.id, paused])
+    return () => { window.clearInterval(timer) }
+  }, [storyKey])
 
   return <div className="wa-story-backdrop" role="dialog" aria-modal="true" aria-label={`Status de ${nameOf(person)}`} style={image ? { '--story-bg': `url("${image.replaceAll('"', '%22')}")` } : undefined}>
     <section className="wa-story" onPointerDown={() => setPaused(true)} onPointerUp={() => setPaused(false)} onPointerLeave={() => setPaused(false)}>
