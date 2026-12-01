@@ -56,6 +56,17 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const [attachment, setAttachment] = useState(null)
   const [posts, setPosts] = useState(() => readPosts(profile, people))
   const [storyPerson, setStoryPerson] = useState(null)
+  // No app desktop, os controles nativos da janela não aparecem durante os stories.
+  useEffect(() => {
+    const desktop = window.polcordDesktop
+    if (!desktop?.titleBar) return undefined
+    if (desktop.setWindowButtons) desktop.setWindowButtons(!storyPerson)
+    else desktop.setTitleBarColors?.('#000000', storyPerson ? '#000000' : '#eeeeee')
+    return () => {
+      if (desktop.setWindowButtons) desktop.setWindowButtons(true)
+      else desktop.setTitleBarColors?.('#000000', '#eeeeee')
+    }
+  }, [storyPerson])
   const [storyComment, setStoryComment] = useState('')
   const [storyInteractions, setStoryInteractions] = useState(() => readStoryInteractions(profile?.id))
   const [friendQuery, setFriendQuery] = useState('')
@@ -222,6 +233,31 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
       return { ...current, [id]: { ...record, comments: [...(Array.isArray(record.comments) ? record.comments : []), comment].slice(-100) } }
     })
     setStoryComment('')
+  }
+  async function replyStory(event) {
+    event?.preventDefault()
+    const text = storyComment.trim(), person = storyPerson
+    if (!text || !person?.id || !profile?.id || sendingDirect) return
+    const story_reply = {
+      owner_id: storyId(person),
+      name: nameOf(person),
+      image: person.banner_url || person.avatar_url || '',
+    }
+    addStoryComment({ preventDefault() {} })
+    setStoryComment('')
+    setStoryPerson(null)
+    setSelectedPerson(person)
+    setSendingDirect(true)
+    if (!hasSupabase) {
+      setDirectMessages((current) => [...current, { id: crypto.randomUUID(), sender_id: profile.id, recipient_id: person.id, content: text, story_reply, created_at: new Date().toISOString() }])
+      setSendingDirect(false)
+      return
+    }
+    const { data, error } = await supabase.from('direct_messages')
+      .insert({ sender_id: profile.id, recipient_id: person.id, content: text, story_reply }).select().single()
+    if (error) onNotice('Não foi possível enviar a resposta ao status.')
+    else setDirectMessages((current) => current.some((item) => item.id === data.id) ? current : [...current, data])
+    setSendingDirect(false)
   }
   async function share(post) {
     const text = `${nameOf(post.author)} no Vision X: ${post.text}`
@@ -416,7 +452,10 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
               <Avatar person={sender} size={34} />
               <div className="pc-hub-direct-content">
                 <div className="pc-hub-direct-meta">{!grouped && <b>{nameOf(sender)}</b>}<time dateTime={item.created_at}>{new Date(item.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time></div>
-                <p className="pc-hub-direct-text">{item.content}</p>
+                {item.story_reply && typeof item.story_reply === 'object' ? <div className={`pc-hub-story-reply-card ${own ? 'own' : ''}`}>
+                  <div className="pc-hub-story-reply-head"><span><b>{own ? 'Você' : item.story_reply.name || 'Status'}</b> • Status</span><i style={item.story_reply.image ? { backgroundImage: `url("${String(item.story_reply.image).replaceAll('"', '%22')}")` } : undefined} /></div>
+                  <p>{item.content}</p>
+                </div> : <p className="pc-hub-direct-text">{item.content}</p>}
               </div>
             </article>
           })}
@@ -433,7 +472,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
           : visiblePosts.length ? visiblePosts.map((post) => <Post key={post.id} post={post} onLike={() => updatePost(post.id, (item) => ({ liked: !item.liked, likes: item.likes + (item.liked ? -1 : 1) }))} onSave={() => updatePost(post.id, (item) => ({ saved: !item.saved }))} onShare={() => share(post)} onComment={(value) => addComment(post.id, value)} onVote={(optionIndex) => updatePost(post.id, (item) => ({ attachment: { ...item.attachment, options: item.attachment.options.map((option, index) => index === optionIndex ? { ...option, votes: option.votes + 1 } : option) } }))} />) : <div className="pc-hub-empty"><Bookmark /><h3>Nada por aqui ainda</h3><p>Publique algo ou escolha outra seção.</p></div>}
       </main>}
     </div>
-    {storyPerson && <StoryViewer person={storyPerson} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={addStoryComment} onLike={toggleStoryLike} onMove={moveStory} onFinish={finishStory} onClose={() => setStoryPerson(null)} />}
+    {storyPerson && <StoryViewer person={storyPerson} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={replyStory} onLike={toggleStoryLike} onMove={moveStory} onFinish={finishStory} onClose={() => setStoryPerson(null)} />}
   </section>
 }
 

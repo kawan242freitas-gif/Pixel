@@ -1,4 +1,6 @@
-const hasVideo = (stream) => stream?.getVideoTracks().some((track) => track.readyState !== 'ended')
+// Uma faixa sem frames (muted) mostra o último quadro congelado no <video>.
+// Isso acontece quando o outro usuário para de compartilhar sem ligar a câmera.
+export const hasVideo = (stream) => stream?.getVideoTracks().some((track) => track.readyState !== 'ended' && !track.muted)
 
 export function sortCallParticipants(participants = []) {
   return [...participants].sort((first, second) =>

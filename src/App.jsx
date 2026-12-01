@@ -25,7 +25,7 @@ import { profileWithPresence, useOnlinePresence } from './profilePresence'
 import { useGamerVoiceCommand } from './voiceCommands.js'
 import { useAvatarImage } from './avatarImage.js'
 import CinemaChannel from './CinemaChannel.jsx'
-import { selectCallStage, sortCallParticipants } from './callStage.js'
+import { hasVideo, selectCallStage, sortCallParticipants } from './callStage.js'
 import { groupMessageReactions, quickReactionEmojis, readRecentEmojis, rememberEmoji } from './messageReactions.js'
 import { EVERYONE_PERMISSIONS, OWNER_PERMISSIONS, hasPermission, isServerOwner, mergeRolePermissions } from './permissions.js'
 import { applyDiscordTemplate, fetchDiscordTemplate, templateCode } from './discordTemplate.js'
@@ -336,6 +336,9 @@ export default function App() {
   const [incomingRequests, setIncomingRequests] = useState(() => new Set())
   const [pendingRequests, setPendingRequests] = useState([])
   const [memberRolesMap, setMemberRolesMap] = useState({})
+  const [serverRoles, setServerRoles] = useState([])
+  const [roleMenuFor, setRoleMenuFor] = useState(null)
+  const [roleSearch, setRoleSearch] = useState('')
   const [pendingProfiles, setPendingProfiles] = useState({})
   useEffect(() => {
     if (!profileOpen && !statusMenuOpen && !accountMenuOpen && !serverMenu && !context && !callModerationMenu && !attachmentMenuOpen && !soundboardOpen && !memberPreview && !accountOptionsId) return undefined
@@ -524,6 +527,14 @@ export default function App() {
     const isSelf = member.user_id === user?.id
     const isFriend = friendIds.has(member.user_id)
     const isBlocked = blockedIds.has(member.user_id)
+    const assignedRoles = memberRolesMap[member.user_id] || []
+    const memberRoleList = [
+      ...(member.role === 'owner' ? [{ id: 'owner', name: 'Dono', color: '#ffd439', fixed: true }] : member.role === 'admin' ? [{ id: 'admin', name: 'Administrador', color: '#5865f2', fixed: true }] : []),
+      ...assignedRoles,
+    ]
+    const assignedIds = new Set(assignedRoles.map((role) => role.id))
+    const availableRoles = serverRoles.filter((role) => !role.is_everyone && !assignedIds.has(role.id)
+      && String(role.name || '').toLocaleLowerCase('pt-BR').includes(roleSearch.toLocaleLowerCase('pt-BR')))
     const music = /^[A-Za-z0-9_-]{11}$/.test(person.music_video_id || '') ? {
       videoId: person.music_video_id, title: person.music_title, channel: person.music_channel,
       clipSeconds: person.music_clip_seconds, startSeconds: person.music_start_seconds, durationSeconds: person.music_duration_seconds,
@@ -539,10 +550,10 @@ export default function App() {
           {!isSelf && <button type="button" className={isBlocked ? 'is-blocked' : ''} onClick={() => void toggleBlock(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></svg><span>{isBlocked ? 'Desbloquear' : 'Bloquear'}</span></button>}
         </div>
         {music && <div className="pc-member-preview-detail pc-profile-music"><span>MÚSICA</span><ProfileMusicPlayer key={`${member.user_id}:${music.videoId}`} music={music} ownerName={displayName(person)} /></div>}
-        {!embedded && <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><div className="pc-member-preview-roles">{[
-          ...(member.role === 'owner' ? [{ id: 'owner', name: 'Dono', color: '#ffd439' }] : member.role === 'admin' ? [{ id: 'admin', name: 'Administrador', color: '#5865f2' }] : []),
-          ...(memberRolesMap[member.user_id] || []),
-        ].map((role) => <span className="pc-member-preview-role" key={role.id}><i style={{ background: role.color || '#99aab5' }} />{role.name}</span>)}{!(memberRolesMap[member.user_id] || []).length && member.role !== 'owner' && member.role !== 'admin' && <span className="pc-member-preview-role">Membro</span>}</div></div>}
+        {!embedded && <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><div className="pc-member-preview-roles">{memberRoleList.map((role) => <span className="pc-member-preview-role" key={role.id}><i style={{ background: role.color || '#99aab5' }} />{role.name}{canManageRoles && !role.fixed && <button type="button" className="pc-member-role-remove" title={`Remover ${role.name}`} aria-label={`Remover ${role.name}`} onClick={() => void changeMemberRole(member.user_id, role.id, true)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>}</span>)}
+          {canManageRoles && <button type="button" className={`pc-member-role-add ${memberRoleList.length ? 'is-compact' : ''}`} aria-label="Adicionar cargo" onClick={() => { setRoleMenuFor((current) => current === member.user_id ? null : member.user_id); setRoleSearch('') }}>{memberRoleList.length ? '+' : '+ Adicionar cargo'}</button>}
+          {!memberRoleList.length && !canManageRoles && <span className="pc-member-preview-role">Membro</span>}
+        </div>{roleMenuFor === member.user_id && <div className="pc-member-role-menu"><SearchBar icon={<Search size={14} />} placeholder="Cargo" value={roleSearch} onValueChange={setRoleSearch} />{availableRoles.length ? <div className="pc-member-role-options">{availableRoles.map((role) => <button type="button" key={role.id} className="pc-member-role-option" onClick={() => void changeMemberRole(member.user_id, role.id, false)}><i style={{ background: role.color || '#99aab5' }} />{role.name}</button>)}</div> : <p className="pc-member-role-empty">Nenhum cargo disponível.</p>}</div>}</div>}
         {person.created_at && <div className="pc-member-preview-detail"><span>MEMBRO DESDE</span><strong>{new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(person.created_at))}</strong></div>}
       </div>
     </section>
@@ -610,26 +621,37 @@ export default function App() {
   }, [user?.id, serverId, hasSupabase])
 
   // Cargos de todos os membros do servidor, para as pílulas do cartão de perfil.
-  useEffect(() => {
-    if (!supabase || !serverId) { setMemberRolesMap({}); return undefined }
-    let active = true
-    void Promise.all([
+  const refreshMemberRoles = useCallback(async () => {
+    if (!supabase || !serverId) { setMemberRolesMap({}); setServerRoles([]); return }
+    const [rolesResult, assignmentsResult] = await Promise.all([
       supabase.from('roles').select('id,name,color,position,is_everyone').eq('server_id', serverId),
       supabase.from('member_roles').select('role_id,user_id').eq('server_id', serverId),
-    ]).then(([rolesResult, assignmentsResult]) => {
-      if (!active) return
-      const byId = Object.fromEntries((rolesResult.data || []).map((role) => [role.id, role]))
-      const map = {}
-      for (const row of assignmentsResult.data || []) {
-        const role = byId[row.role_id]
-        if (!role || role.is_everyone) continue
-        ;(map[row.user_id] ||= []).push(role)
-      }
-      for (const list of Object.values(map)) list.sort((a, b) => (b.position || 0) - (a.position || 0))
-      setMemberRolesMap(map)
-    })
-    return () => { active = false }
+    ])
+    const roles = rolesResult.data || []
+    const byId = Object.fromEntries(roles.map((role) => [role.id, role]))
+    const map = {}
+    for (const row of assignmentsResult.data || []) {
+      const role = byId[row.role_id]
+      if (!role || role.is_everyone) continue
+      ;(map[row.user_id] ||= []).push(role)
+    }
+    for (const list of Object.values(map)) list.sort((a, b) => (b.position || 0) - (a.position || 0))
+    setServerRoles(roles)
+    setMemberRolesMap(map)
   }, [serverId])
+  useEffect(() => { void refreshMemberRoles() }, [refreshMemberRoles])
+  async function changeMemberRole(userId, roleId, remove) {
+    if (!canManageRoles || !serverId || !userId || !roleId) return
+    const query = supabase.from('member_roles')
+    const { error } = remove
+      ? await query.delete().eq('server_id', serverId).eq('user_id', userId).eq('role_id', roleId)
+      : await query.insert({ server_id: serverId, user_id: userId, role_id: roleId })
+    if (error) return notify(error.message)
+    notify(remove ? 'Cargo removido' : 'Cargo adicionado')
+    setRoleMenuFor(null)
+    setRoleSearch('')
+    await refreshMemberRoles()
+  }
   const previewMember = visibleMembers.find((item) => item.user_id === memberPreview?.userId)
   function previewPosition(anchor, side) {
     if (!anchor?.isConnected) return null
@@ -1627,7 +1649,7 @@ export default function App() {
               <span className="pc-call-name">{displayName(visibleMembers.find((item) => item.user_id === peer.id)?.profiles)}</span>
               {peer.deafened && !call.remoteServerMuted[peer.id] && <div className="pc-call-muted" title="Áudio desativado" aria-label="Áudio desativado"><HeadphoneOff size={15} /></div>}{!peer.deafened && (call.remoteMuted[peer.id] || call.remoteServerMuted[peer.id]) && <div className={`pc-call-muted ${call.remoteServerMuted[peer.id] ? 'moderated' : ''}`} title={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}
               <audio ref={(el) => { if (!el) return; if (peer.stream && el.srcObject !== peer.stream) el.srcObject = peer.stream; const sink = readSettings().speakerId || ''; if (el.setSinkId && el.dataset.sinkId !== sink) { el.dataset.sinkId = sink; void el.setSinkId(sink).catch(() => {}) } }} autoPlay muted={call.deafened} data-settings-version={settingsVersion} />
-              {!callStage && !!peer.stream?.getVideoTracks().length && <video ref={(el) => { if (el && el.srcObject !== peer.stream) el.srcObject = peer.stream }} autoPlay muted playsInline />}
+              {!callStage && hasVideo(peer.stream) && <video ref={(el) => { if (el && el.srcObject !== peer.stream) el.srcObject = peer.stream }} autoPlay muted playsInline />}
             </div>)}</div></> : <div className="pc-voice-empty"><Volume2 size={30} /><h2>{call.connecting ? 'Conectando à chamada...' : 'Entre na chamada de voz'}</h2><p>{channel.name}</p><button className="primary-button" disabled={call.connecting || !can('connect')} onClick={() => void call.join(channel.id)}>{call.connecting ? 'Aguarde...' : can('connect') ? 'Entrar na chamada' : 'Você não pode entrar nesta chamada'}</button></div>}
           </div>
           {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><CallControls call={call} onChange={onCallTabChange} onNotice={notify} /><button className="pc-call-hangup" onClick={() => void call.leave()} title="Encerrar chamada" aria-label="Encerrar chamada"><span className="pc-hangup-icon" aria-hidden="true" /></button></div>}

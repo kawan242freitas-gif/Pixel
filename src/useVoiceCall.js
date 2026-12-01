@@ -220,8 +220,14 @@ export function useVoiceCall(supabase, user, onError) {
     const video = pc.addTransceiver(videoTrack || 'video', { direction: 'sendrecv', streams: videoSource ? [videoSource] : [] })
     pc.onicecandidate = (event) => { if (event.candidate) send('ice', id, event.candidate.toJSON()) }
     pc.ontrack = (event) => {
-      stream.addTrack(event.track)
-      if (event.track.kind === 'audio') startMeter(id, stream)
+      const track = event.track
+      stream.addTrack(track)
+      // Quando o outro lado troca a faixa (tela -> nada/câmera), o receptor
+      // precisa recalcular o palco: a faixa antiga fica muted com o último quadro.
+      track.onmute = () => publishRemote()
+      track.onunmute = () => publishRemote()
+      track.onended = () => { stream.removeTrack(track); publishRemote() }
+      if (track.kind === 'audio') startMeter(id, stream)
       publishRemote()
     }
     pc.onconnectionstatechange = () => {
