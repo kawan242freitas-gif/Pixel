@@ -45,7 +45,7 @@
   .pc-voice-chat { position: fixed; z-index: 55; inset: 0 0 0 62px; width: auto; }
   .pc-modal-backdrop { padding: 8px; }
   .pc-modal { width: 100%; max-height: calc(100dvh - 16px); border-radius: 14px; }
-  .pc-member-preview { position: fixed !important; left: 8px !important; right: 8px; top: auto !important; bottom: 8px !important; width: auto !important; max-height: 74dvh; z-index: 80; }
+  .pc-member-preview { position: fixed !important; left: 8px !important; right: 8px; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom)) !important; width: auto !important; max-height: 74dvh; z-index: 80; }
   .ss-backdrop { padding: 0; }
   .ss-modal { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .ss-nav { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 8px 10px; border-right: 0; border-bottom: 1px solid #ffffff14; overflow-x: auto; }
