@@ -28,6 +28,7 @@ import CinemaChannel from './CinemaChannel.jsx'
 import { selectCallStage, sortCallParticipants } from './callStage.js'
 import { groupMessageReactions, quickReactionEmojis, readRecentEmojis, rememberEmoji } from './messageReactions.js'
 import { EVERYONE_PERMISSIONS, OWNER_PERMISSIONS, hasPermission, isServerOwner, mergeRolePermissions } from './permissions.js'
+import { applyDiscordTemplate, fetchDiscordTemplate, templateCode } from './discordTemplate.js'
 
 import HomeHub from './HomeHub.jsx'
 
@@ -105,7 +106,7 @@ function formatTime(value) {
 function displayName(profile) { return profile?.display_name || profile?.username || 'Usuário' }
 function tagStyle(info) {
   if (!info?.tag_color || !/^#[0-9a-f]{6}$/i.test(info.tag_color)) return undefined
-  return { background: `${info.tag_color}2b`, color: info.tag_color, boxShadow: `inset 0 0 0 1px ${info.tag_color}55` }
+  return { background: `${info.tag_color}2b`, color: '#fff', boxShadow: `inset 0 0 0 1px ${info.tag_color}55` }
 }
 function activeRecado(profile, now = Date.now()) {
   return profile?.custom_status && (!profile.custom_status_expires_at || new Date(profile.custom_status_expires_at).getTime() > now)
@@ -1242,8 +1243,9 @@ export default function App() {
     }
     setSelectedAttachment({ kind, file })
   }
-  async function createServer(name, icon, color) {
+  async function createServer(name, icon, color, template) {
     if (!requireBackend()) return
+    const serverName = String(name || template?.name || 'Novo servidor').trim().slice(0, 80) || 'Novo servidor'
     let iconPath = null, iconUrl = null
     if (icon) {
       if (!['image/png', 'image/jpeg', 'image/gif'].includes(icon.type) || icon.size < 1 || icon.size > 10 * 1024 * 1024) return notify('Use JPEG, PNG ou GIF de até 10 MB.')
@@ -1254,15 +1256,20 @@ export default function App() {
       iconUrl = supabase.storage.from('avatars').getPublicUrl(iconPath).data.publicUrl
     }
     const iconColor = validServerColor(color)
-    let result = await supabase.from('servers').insert({ name, owner_id: user.id, icon_url: iconUrl, icon_color: iconColor }).select().single()
+    let result = await supabase.from('servers').insert({ name: serverName, owner_id: user.id, icon_url: iconUrl, icon_color: iconColor }).select().single()
     if (result.error && (result.error.code === 'PGRST204' || /icon_color/i.test(result.error.message))) {
-      result = await supabase.from('servers').insert({ name, owner_id: user.id, icon_url: iconUrl }).select().single()
+      result = await supabase.from('servers').insert({ name: serverName, owner_id: user.id, icon_url: iconUrl }).select().single()
     }
     const { data, error } = result
     if (error && iconPath) await supabase.storage.from('avatars').remove([iconPath])
     if (error) return notify(error.message)
     rememberServerColor(data.id, iconColor)
+    if (template?.guild) {
+      const imported = await applyDiscordTemplate(template.guild, data.id)
+      notify(`Modelo importado: ${imported.roles} cargos, ${imported.categories} categorias e ${imported.channels} canais.`)
+    }
     await loadServers()
+    await loadServer(data.id)
     setServerId(data.id)
     setHomeOpen(false)
     setDialog(null)
@@ -1734,7 +1741,7 @@ export default function App() {
       return true
     }} />}
     {dialog && dialog.kind !== 'settings' && <Dialog dialog={dialog} onClose={() => setDialog(null)} onNotice={notify} onSubmit={async (value, extra) => {
-      if (dialog.kind === 'server') return createServer(value, extra.icon, extra.color)
+      if (dialog.kind === 'server') return createServer(value, extra.icon, extra.color, extra.template)
       if (dialog.kind === 'join') return joinServer(value)
       if (dialog.kind === 'channel') return createChannel(value, extra.type === 'cinema' ? 'voice' : extra.type, dialog.categoryId)
       if (dialog.kind === 'category') return createCategory(value)
@@ -1779,7 +1786,20 @@ function Dialog({ dialog, onClose, onSubmit, onNotice }) {
   const [icon, setIcon] = useState(null)
   const [iconPreview, setIconPreview] = useState('')
   const [color, setColor] = useState(defaultServerColor)
+  const [importOpen, setImportOpen] = useState(false)
+  const [importLink, setImportLink] = useState('')
+  const [importTemplate, setImportTemplate] = useState(null)
+  const [importBusy, setImportBusy] = useState(false)
+  const [importError, setImportError] = useState('')
   useEffect(() => () => { if (iconPreview) URL.revokeObjectURL(iconPreview) }, [iconPreview])
+  async function loadImportPreview(link) {
+    setImportError(''); setImportTemplate(null)
+    if (!templateCode(link)) return
+    setImportBusy(true)
+    try { setImportTemplate(await fetchDiscordTemplate(link)) }
+    catch (error) { setImportError(error.message || 'Não foi possível carregar o modelo.') }
+    finally { setImportBusy(false) }
+  }
   const title = { server: 'Criar servidor', join: 'Entrar em um servidor', channel: 'Criar canal', category: 'Criar categoria', 'edit-channel': 'Editar canal' }[dialog.kind]
   function chooseIcon(file) {
     if (!file) return
@@ -1793,6 +1813,28 @@ function Dialog({ dialog, onClose, onSubmit, onNotice }) {
     else if (value === 'Modo Cinema') setValue('')
   }
   const submit = (event) => { event.preventDefault(); if (value.trim()) onSubmit(type === 'cinema' ? 'Modo Cinema' : value.trim(), { type, icon, color }) }
+  if (dialog.kind === 'server' && importOpen) return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal pc-server-create-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={async (event) => {
+    event.preventDefault()
+    setImportError('')
+    setImportBusy(true)
+    try {
+      const template = importTemplate && templateCode(importLink) === importTemplate.code
+        ? importTemplate
+        : await fetchDiscordTemplate(importLink)
+      await onSubmit(importTemplate?.name || value || 'Servidor importado', { icon, color, template })
+    } catch (error) {
+      setImportError(error.message || 'Não foi possível importar o modelo.')
+    } finally { setImportBusy(false) }
+  }}>
+    <div className="pc-modal-head"><h2>Importar modelo</h2><button type="button" onClick={onClose} aria-label="Fechar"><X size={21} /></button></div>
+    <p>Cole o link de um modelo do Discord para criar o servidor com os mesmos cargos, permissões e canais.</p>
+    <label className="pc-server-name-label"><span>Link do modelo <b>*</b></span><input autoFocus required value={importLink} onChange={(event) => { setImportLink(event.target.value); setImportTemplate(null); setImportError('') }} onBlur={() => { if (importLink.trim()) void loadImportPreview(importLink) }} placeholder="https://discord.new/MeVcaUgjmEWM" /></label>
+    <label className="pc-server-name-label"><span>Nome do servidor <small>(opcional)</small></span><input maxLength={80} value={value} onChange={(event) => setValue(event.target.value)} placeholder={importTemplate?.name || 'Nome do servidor'} /></label>
+    {importTemplate && <div className="pc-import-preview"><b>{importTemplate.name}</b><span>{importTemplate.guild?.roles?.length || 0} cargos · {importTemplate.guild?.channels?.length || 0} canais</span></div>}
+    {importError && <p className="pc-import-error">{importError}</p>}
+    <small className="pc-server-create-note">Os cargos, as permissões e os canais do modelo serão replicados no novo servidor.</small>
+    <footer><button type="button" className="pc-server-create-back" onClick={() => setImportOpen(false)}>Cancelar</button><button className="primary-button" type="submit" disabled={importBusy}>{importBusy ? 'Importando...' : 'Criar'}</button></footer>
+  </form></div>
   if (dialog.kind === 'server') return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal pc-server-create-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
     <div className="pc-modal-head"><h2>Personalize o seu servidor</h2><button type="button" onClick={onClose} aria-label="Fechar"><X size={21} /></button></div>
     <p>Deixe seu novo servidor com a sua cara dando um nome e um ícone a ele. Se quiser, é possível mudar depois.</p>
@@ -1800,7 +1842,7 @@ function Dialog({ dialog, onClose, onSubmit, onNotice }) {
     <fieldset className="pc-server-color-field"><legend>Cor do servidor</legend><div className="pc-glass-swatch-group" role="radiogroup" aria-label="Cor do servidor">{serverColors.map((item) => <button key={item} type="button" role="radio" aria-checked={color === item} aria-label={`Selecionar cor ${item}`} title={item} className="pc-glass-swatch" style={{ '--swatch-color': item }} onClick={() => setColor(item)}><span /></button>)}</div></fieldset>
     <label className="pc-server-name-label"><span>Nome do servidor <b>*</b></span><input autoFocus required minLength={2} maxLength={80} value={value} onChange={(event) => setValue(event.target.value)} /></label>
     <small className="pc-server-create-note">Ao criar um servidor, você concorda com as <span>diretrizes da comunidade</span> do Vision X.</small>
-    <footer><button type="button" className="pc-server-create-back" onClick={onClose}>Voltar</button><button className="primary-button" type="submit">Criar</button></footer>
+    <footer><button type="button" className="pc-server-create-back" onClick={() => setImportOpen(true)}>Importar Modelo</button><button className="primary-button" type="submit">Criar</button></footer>
   </form></div>
   return <div className="pc-modal-backdrop" onMouseDown={onClose}><form className="pc-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}><div className="pc-modal-head"><h2>{title}</h2><button type="button" onClick={onClose}><X size={19} /></button></div><p>{dialog.kind === 'join' ? 'Cole o código ou link de convite.' : 'Escolha um nome para continuar.'}</p><label>{dialog.kind === 'join' ? 'Convite' : 'Nome'}<input autoFocus required maxLength={80} readOnly={dialog.kind === 'channel' && type === 'cinema'} value={value} onChange={(event) => setValue(event.target.value)} /></label>{dialog.kind === 'channel' && <div className="pc-type-row"><button type="button" className={type === 'text' ? 'active' : ''} onClick={() => chooseChannelType('text')}><Hash size={17} /> Texto</button><button type="button" className={type === 'voice' ? 'active' : ''} onClick={() => chooseChannelType('voice')}><Volume2 size={17} /> Voz</button><button type="button" className={`pc-cinema-type ${type === 'cinema' ? 'active' : ''}`} onClick={() => chooseChannelType('cinema')}><Popcorn size={17} /> Modo Cinema</button></div>}<footer><button type="button" onClick={onClose}>Cancelar</button><button className="primary-button" type="submit">Salvar</button></footer></form></div>
 }

@@ -321,21 +321,25 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
 
     if (pendingOpen) return <main className="pc-hub-friends">
       <div className="pc-friends-head"><button type="button" className="pc-friends-back" onClick={() => setPendingOpen(false)}><ChevronLeft size={16} /> Amigos</button></div>
-      <div className="pc-pending-list"><h3>Recebidos — {pendingRequests.length}</h3>
-        {pendingRequests.map((request) => <div className="pc-pending-row" key={request.id}>
-          <Avatar person={request.profile || {}} size={38} />
-          <span className="pc-pending-copy"><b>{nameOf(request.profile || {})}</b>{request.message && <small>“{request.message}”</small>}</span>
-          <button type="button" className="ok" title="Aceitar pedido" aria-label="Aceitar pedido" onClick={() => void onRespondFriendRequest?.(request.requester_id, true)}><Check size={18} /></button>
-          <button type="button" title="Recusar pedido" aria-label="Recusar pedido" onClick={() => void onRespondFriendRequest?.(request.requester_id, false)}><X size={18} /></button>
-        </div>)}
-        {!pendingRequests.length && <p className="pc-hub-empty">Nenhum pedido recebido.</p>}
-        <h3>Enviados — {outgoingRequests.length}</h3>
-        {outgoingRequests.map((request) => <div className="pc-pending-row" key={`out-${request.id}`}>
-          <Avatar person={request.profile || {}} size={38} />
-          <span className="pc-pending-copy"><b>{nameOf(request.profile || { username: 'Usuário' })}</b><small>Pedido enviado</small></span>
-          <button type="button" className="cancel" title="Cancelar pedido" aria-label="Cancelar pedido" onClick={() => void onCancelFriendRequest?.(request.id)}><X size={18} /></button>
-        </div>)}
-        {!outgoingRequests.length && <p className="pc-hub-empty">Nenhum pedido enviado.</p>}
+      <div className="pc-pending-list">
+        {pendingRequests.length > 0 && <>
+          <h3>Recebidos — {pendingRequests.length}</h3>
+          {pendingRequests.map((request) => <div className="pc-pending-row" key={request.id}>
+            <Avatar person={request.profile || {}} size={38} />
+            <span className="pc-pending-copy"><b>{nameOf(request.profile || {})}</b>{request.message && <small>“{request.message}”</small>}</span>
+            <button type="button" className="ok" title="Aceitar pedido" aria-label="Aceitar pedido" onClick={() => void onRespondFriendRequest?.(request.requester_id, true)}><Check size={18} /></button>
+            <button type="button" title="Recusar pedido" aria-label="Recusar pedido" onClick={() => void onRespondFriendRequest?.(request.requester_id, false)}><X size={18} /></button>
+          </div>)}
+        </>}
+        {outgoingRequests.length > 0 && <>
+          <h3>Enviados — {outgoingRequests.length}</h3>
+          {outgoingRequests.map((request) => <div className="pc-pending-row" key={`out-${request.id}`}>
+            <Avatar person={request.profile || {}} size={38} />
+            <span className="pc-pending-copy"><b>{nameOf(request.profile || { username: 'Usuário' })}</b><small>Pedido enviado</small></span>
+            <button type="button" className="cancel" title="Cancelar pedido" aria-label="Cancelar pedido" onClick={() => void onCancelFriendRequest?.(request.id)}><X size={18} /></button>
+          </div>)}
+        </>}
+        {!pendingRequests.length && !outgoingRequests.length && <p className="pc-hub-empty">Nenhum pedido pendente.</p>}
       </div>
     </main>
 

@@ -124,6 +124,7 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
   const [devicesLoading, setDevicesLoading] = useState(false)
   const [devicesError, setDevicesError] = useState('')
   const wallpaperInput = useRef(null)
+  const savedRef = useRef(readSettings())
   const name = profile?.display_name || profile?.username || 'Usuário'
 
   useEffect(() => { setDisplayName(name) }, [name])
@@ -148,16 +149,27 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
     void load()
     return () => { live = false }
   }, [section, profile?.id])
-  useEffect(() => {
+  // As mudanças ficam só na prévia até "Salvar alterações" ser clicado.
+  useEffect(() => { applySettings(settings) }, [settings])
+  const dirty = JSON.stringify(settings) !== JSON.stringify(savedRef.current)
+  function save() {
     try { localStorage.setItem(KEY, JSON.stringify(settings)) } catch { /* O navegador pode limitar o armazenamento. */ }
+    savedRef.current = settings
     applySettings(settings)
     window.dispatchEvent(new CustomEvent('polcord-settings-change', { detail: settings }))
-  }, [settings])
+    onNotice?.('Configurações salvas')
+  }
+  function discard() {
+    setSettings(savedRef.current)
+    applySettings(savedRef.current)
+    onClose()
+  }
+  function close() { if (dirty) discard(); else onClose() }
   useEffect(() => {
-    const closeOnEscape = (event) => { if (event.key === 'Escape') onClose() }
+    const closeOnEscape = (event) => { if (event.key === 'Escape') close() }
     document.addEventListener('keydown', closeOnEscape)
     return () => document.removeEventListener('keydown', closeOnEscape)
-  }, [onClose])
+  })
   const change = (key, value) => setSettings((current) => ({ ...current, [key]: value }))
   const nav = [
     ['profile', 'Editar perfil', Pencil], ['account', 'Minha conta', CircleUserRound],
@@ -210,9 +222,9 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
     onNotice('Teste agendado para daqui a 4 segundos')
   }
 
-  return <div className="pset-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }} onClick={(event) => event.stopPropagation()}>
+  return <div className="pset-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) close() }} onClick={(event) => event.stopPropagation()}>
     <section className="pset" role="dialog" aria-modal="true" aria-label="Configurações">
-      <header className="pset-header"><h1>Configurações</h1><button type="button" onClick={onClose} aria-label="Fechar configurações"><X size={20} /></button></header>
+      <header className="pset-header"><h1>Configurações</h1><button type="button" onClick={close} aria-label="Fechar configurações"><X size={20} /></button></header>
       <div className="pset-layout"><aside className="pset-nav">
         <button type="button" className="pset-identity" onClick={onEditProfile}><AccountAvatar profile={profile} /><span><strong>{name}</strong><small>Editar perfil ✎</small></span></button>
         <label className="pset-search"><Search size={15} /><SearchBar icon={false} value={query} onValueChange={setQuery} placeholder="Buscar" aria-label="Buscar configurações" /></label>
@@ -239,6 +251,7 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
         {section === 'news' && <><h2>Novidades</h2><p className="pset-lead">As novidades do Vision X serão mostradas aqui.</p></>}
         {section === 'developer' && <><h2>Portal do desenvolvedor</h2><p className="pset-lead">As ferramentas para desenvolvedores ainda não estão disponíveis.</p></>}
       </main></div>
+      <div className="pset-save-bar"><span>{dirty ? 'Você tem alterações não salvas.' : 'Todas as alterações estão salvas.'}</span><div><button type="button" onClick={discard} disabled={!dirty}>Descartar</button><button type="button" className="primary" onClick={save} disabled={!dirty}>Salvar alterações</button></div></div>
     </section>
     {deleteConfirm && <div className="pset-confirm-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deleting) setDeleteConfirm(false) }}>
       <section className="pset-confirm" role="alertdialog" aria-modal="true" aria-label="Excluir conta" onMouseDown={(event) => event.stopPropagation()}>

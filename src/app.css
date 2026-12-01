@@ -589,3 +589,4 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 html[data-desktop] .pc-topline { -webkit-app-region: drag; padding-inline: min(145px, 30vw); }
 html[data-desktop] .pc-topline strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 html[data-desktop] body:not(:has(.pc-topline))::before { content:""; position:fixed; inset:0 0 auto; height:32px; -webkit-app-region:drag; }
+.pc-import-preview{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 10px;padding:10px 12px;border:1px solid #ffffff1c;border-radius:10px;background:rgba(255,255,255,.05);font-size:12px}.pc-import-preview b{color:#f4eff7}.pc-import-preview span{color:#a99caf}.pc-import-error{margin:0 0 10px;color:#ff8b93;font-size:12px}
