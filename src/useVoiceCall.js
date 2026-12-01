@@ -32,7 +32,7 @@ export function useVoiceCall(supabase, user, onError) {
   errorRef.current = onError
 
   function publishRemote() {
-    setRemote([...state.current.peers.entries()].map(([id, peer]) => ({ id, stream: peer.stream })).filter((peer) => peer.stream))
+    setRemote([...state.current.peers.entries()].map(([id, peer]) => ({ id, stream: peer.stream, videoReady: peer.videoReady })).filter((peer) => peer.stream))
   }
   async function playSoundLocally(path, volume) {
     if (!path || !state.current.connected || deafenedRef.current) return false
@@ -214,20 +214,27 @@ export function useVoiceCall(supabase, user, onError) {
     if (current.peers.has(id)) return current.peers.get(id)
     const pc = new RTCPeerConnection({ iceServers })
     const stream = new MediaStream()
+    const peer = { pc, stream, videoSender: null, videoReady: false }
     for (const track of current.stream?.getTracks() || []) pc.addTrack(track, current.stream)
     const videoSource = current.screen || current.camera
     const videoTrack = videoSource?.getVideoTracks()[0]
     const video = pc.addTransceiver(videoTrack || 'video', { direction: 'sendrecv', streams: videoSource ? [videoSource] : [] })
+    peer.videoSender = video.sender
     pc.onicecandidate = (event) => { if (event.candidate) send('ice', id, event.candidate.toJSON()) }
     pc.ontrack = (event) => {
       const track = event.track
       stream.addTrack(track)
-      // Quando o outro lado troca a faixa (tela -> nada/câmera), o receptor
-      // precisa recalcular o palco: a faixa antiga fica muted com o último quadro.
-      track.onmute = () => publishRemote()
-      track.onunmute = () => publishRemote()
-      track.onended = () => { stream.removeTrack(track); publishRemote() }
-      if (track.kind === 'audio') startMeter(id, stream)
+      // Só mostramos vídeo depois que chegam frames de verdade. Uma faixa
+      // "live" sem frames (reload, flag de compartilhamento velha) vira tela preta.
+      if (track.kind === 'video') {
+        peer.videoReady = !track.muted
+        track.onmute = () => { peer.videoReady = false; publishRemote() }
+        track.onunmute = () => { peer.videoReady = true; publishRemote() }
+        track.onended = () => { peer.videoReady = false; stream.removeTrack(track); publishRemote() }
+      } else {
+        track.onended = () => { stream.removeTrack(track); publishRemote() }
+        startMeter(id, stream)
+      }
       publishRemote()
     }
     pc.onconnectionstatechange = () => {
@@ -239,7 +246,6 @@ export function useVoiceCall(supabase, user, onError) {
         publishRemote()
       }
     }
-    const peer = { pc, stream, videoSender: video.sender }
     current.peers.set(id, peer)
     return peer
   }

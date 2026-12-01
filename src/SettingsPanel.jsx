@@ -113,6 +113,9 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
   const [editingName, setEditingName] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [deletePassword, setDeletePassword] = useState('')
+  const [deleteError, setDeleteError] = useState('')
+  const [verifyingPassword, setVerifyingPassword] = useState(false)
   const [displayName, setDisplayName] = useState(profile?.display_name || profile?.username || '')
   const [savingName, setSavingName] = useState(false)
   const [wallpaperLink, setWallpaperLink] = useState('')
@@ -183,6 +186,37 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
     if (!filtered.some(([item]) => item === id)) return null
     return <button key={id} type="button" className={section === id ? 'active' : ''} onClick={() => id === 'profile' ? onEditProfile() : setSection(id)}><Icon size={16} />{label}</button>
   }
+  async function confirmDelete() {
+    if (deleting || verifyingPassword) return
+    setDeleteError('')
+    if (hasSupabase && supabase) {
+      const password = deletePassword.trim()
+      if (!password) { setDeleteError('Digite sua senha para confirmar a exclusão.'); return }
+      setVerifyingPassword(true)
+      try {
+        const { data: sessionData } = await supabase.auth.getSession()
+        const session = sessionData?.session
+        const email = session?.user?.email
+        if (!email) { setDeleteError('Não foi possível identificar sua conta.'); setVerifyingPassword(false); return }
+        const { error } = await supabase.auth.signInWithPassword({ email, password })
+        if (error) { setDeleteError('Senha incorreta. Tente novamente.'); setVerifyingPassword(false); return }
+        // Mantém a sessão atual: a verificação não deve trocar o usuário ativo.
+        if (session?.access_token && session?.refresh_token) await supabase.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token })
+      } catch {
+        setDeleteError('Não foi possível verificar sua senha agora.')
+        setVerifyingPassword(false)
+        return
+      }
+      setVerifyingPassword(false)
+    }
+    setDeleting(true)
+    const ok = await onDeleteAccount?.()
+    setDeleting(false)
+    setDeleteConfirm(false)
+    if (ok === false) return
+    setDeletePassword('')
+  }
+
   async function saveName(event) {
     event.preventDefault()
     const value = displayName.trim()
@@ -237,7 +271,7 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
         {section === 'account' && <><h2>Minha conta</h2><h3>Informações da conta</h3><div className="pset-account-rows"><div><b>Nome exibido</b><span>{name}</span><button type="button" onClick={() => setEditingName(true)}>Editar</button></div><div><b>Nome de usuário</b><span>@{profile?.username || 'usuário'}</span></div><div><b>Tag</b><span>{appearance?.region || 'Nenhuma'}</span></div></div>{editingName && <form className="pset-name-form" onSubmit={saveName}><label>Nome exibido<input autoFocus maxLength={40} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label><div><button type="button" onClick={() => setEditingName(false)}>Cancelar</button><button type="submit" disabled={savingName || !displayName.trim()}>{savingName ? 'Salvando...' : 'Salvar'}</button></div></form>}
           <div className="pset-account-actions">
             <button type="button" className="pset-signout" onClick={onLogout}><LogOut size={17} /> Sair da conta</button>
-            <button type="button" className="pset-delete-account" onClick={() => setDeleteConfirm(true)}><Trash2 size={17} /> Excluir conta</button>
+            <button type="button" className="pset-delete-account" onClick={() => { setDeletePassword(''); setDeleteError(''); setDeleteConfirm(true) }}><Trash2 size={17} /> Excluir conta</button>
           </div>
         </>}
         {section === 'privacy' && <><h2>Privacidade</h2><p className="pset-lead">Quem pode falar com você.</p><div className="pset-narrow"><label className="pset-label">Mensagens diretas</label><Segmented options={[["anyone", 'Qualquer pessoa'], ['friends', 'Só amigos']]} value={settings.dmAudience} onChange={(value) => change('dmAudience', value)} /><PreferenceRow title="Aceitar pedidos de amizade" description="Se desligar, ninguém consegue te adicionar." checked={settings.friendRequests} onChange={(value) => change('friendRequests', value)} /></div></>}
@@ -258,7 +292,9 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
         <h2>Excluir conta permanentemente?</h2>
         <p>Todos os seus dados serão apagados: perfil, configurações, amigos, mensagens, servidores dos quais você participa e servidores que você criou. Não é possível desfazer.</p>
         {ownedServers.length > 0 && <div className="pset-confirm-warning"><strong>Atenção: você é dono de {ownedServers.length} {ownedServers.length === 1 ? 'servidor' : 'servidores'}.</strong><ul>{ownedServers.slice(0, 8).map((server) => <li key={server.id}>{server.name}</li>)}{ownedServers.length > 8 && <li>e outros {ownedServers.length - 8}</li>}</ul><span>Eles serão excluídos junto com a conta. Deseja realmente prosseguir?</span></div>}
-        <div className="pset-confirm-actions"><button type="button" disabled={deleting} onClick={() => setDeleteConfirm(false)}>Cancelar</button><button type="button" className="danger" disabled={deleting} onClick={async () => { setDeleting(true); const ok = await onDeleteAccount?.(); setDeleting(false); if (ok === false) { setDeleteConfirm(false); return } setDeleteConfirm(false) }}>{deleting ? 'Excluindo...' : 'Excluir minha conta'}</button></div>
+        {hasSupabase && <label className="pset-confirm-password">Senha da conta<input type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => { setDeletePassword(event.target.value); setDeleteError('') }} placeholder="Digite sua senha" /></label>}
+        {deleteError && <p className="pset-confirm-error">{deleteError}</p>}
+        <div className="pset-confirm-actions"><button type="button" disabled={deleting || verifyingPassword} onClick={() => setDeleteConfirm(false)}>Cancelar</button><button type="button" className="danger" disabled={deleting || verifyingPassword} onClick={() => void confirmDelete()}>{verifyingPassword ? 'Verificando...' : deleting ? 'Excluindo...' : 'Excluir minha conta'}</button></div>
       </section>
     </div>}
   </div>

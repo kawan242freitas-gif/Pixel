@@ -9,11 +9,13 @@ export function sortCallParticipants(participants = []) {
     || String(first.user_id || first.id).localeCompare(String(second.user_id || second.id)))
 }
 
+const remoteHasVideo = (peer) => peer.videoReady !== false && hasVideo(peer.stream)
+
 export function selectCallStage({ localScreen, localCamera, remote = [], sharingIds = new Set() }) {
   if (hasVideo(localScreen)) return { stream: localScreen, ownerId: 'local' }
-  const remoteScreen = remote.find((peer) => sharingIds.has(peer.id) && hasVideo(peer.stream))
+  const remoteScreen = remote.find((peer) => sharingIds.has(peer.id) && remoteHasVideo(peer))
   if (remoteScreen) return { stream: remoteScreen.stream, ownerId: remoteScreen.id }
   if (hasVideo(localCamera)) return { stream: localCamera, ownerId: 'local' }
-  const remoteVideo = remote.find((peer) => hasVideo(peer.stream))
+  const remoteVideo = remote.find((peer) => remoteHasVideo(peer))
   return remoteVideo ? { stream: remoteVideo.stream, ownerId: remoteVideo.id } : null
 }

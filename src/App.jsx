@@ -527,6 +527,7 @@ export default function App() {
     const isSelf = member.user_id === user?.id
     const isFriend = friendIds.has(member.user_id)
     const isBlocked = blockedIds.has(member.user_id)
+    const unavailable = !!person.is_unavailable
     const assignedRoles = memberRolesMap[member.user_id] || []
     const memberRoleList = [
       ...(member.role === 'owner' ? [{ id: 'owner', name: 'Dono', color: '#ffd439', fixed: true }] : member.role === 'admin' ? [{ id: 'admin', name: 'Administrador', color: '#5865f2', fixed: true }] : []),
@@ -545,9 +546,9 @@ export default function App() {
         {person.bio && <div className="pc-member-preview-detail"><span>BIO</span><strong>{person.bio}</strong></div>}
         {activity && <div className="pc-member-preview-detail"><span>ATIVIDADE</span><ActivityCard activity={activity} compact /></div>}
         <div className={`pc-member-preview-actions ${isSelf ? 'is-empty' : ''} ${!isSelf && incomingRequests.has(member.user_id) ? 'has-request' : ''}`} aria-label={`Ações para ${displayName(person)}`}>
-          {!isSelf && <button type="button" onClick={onConversation || (() => openDirectConversation(member.user_id))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" /></svg><span>Conversar</span></button>}
-          {!isSelf && (isFriend ? <button type="button" className="is-friend" onClick={() => void toggleFriendship(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m16.5 16.5 5 5" /><path d="M2 21a8 8 0 0 1 11.531-7.18" /><path d="m21.5 16.5-5 5" /><circle cx="10" cy="8" r="5" /></svg><span>Amigos</span></button> : incomingRequests.has(member.user_id) ? <><button type="button" className="is-accept" onClick={() => void respondFriendRequest(member.user_id, true)}><span>Aceitar</span></button><button type="button" className="is-decline" onClick={() => void respondFriendRequest(member.user_id, false)}><span>Recusar</span></button></> : sentRequests.has(member.user_id) ? <button type="button" className="is-pending" title="Cancelar pedido de amizade" onClick={() => void cancelFriendRequest(member.user_id)}><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-user-round-clock preview-icon" aria-hidden="true"><path d="M17 15.5v1.7l1 .625"/><path d="M2 21a8 8 0 016.898-7.924"/><path d="M8.987 12.897a5 5 0 116.008-4.673"/><circle cx="17" cy="17" r="5"/></svg><span>Pendente</span></button> : <button type="button" onClick={() => void sendFriendRequest(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.453 8.911a9 9 0 00-6.696-5.738" /><path d="M21 22a4 4 0 00-8 0" /><path d="M3 12a4 4 0 017.963-.543" /><path d="M3.889 15.9a9 9 0 005.247 4.632" /><circle cx="17" cy="15" r="3" /><circle cx="7" cy="5" r="3" /></svg><span>Adicionar</span></button>)}
-          {!isSelf && <button type="button" className={isBlocked ? 'is-blocked' : ''} onClick={() => void toggleBlock(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></svg><span>{isBlocked ? 'Desbloquear' : 'Bloquear'}</span></button>}
+          {!isSelf && <button type="button" disabled={unavailable} onClick={onConversation || (() => openDirectConversation(member.user_id))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" /></svg><span>Conversar</span></button>}
+          {!isSelf && !unavailable && (isFriend ? <button type="button" className="is-friend" onClick={() => void toggleFriendship(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m16.5 16.5 5 5" /><path d="M2 21a8 8 0 0 1 11.531-7.18" /><path d="m21.5 16.5-5 5" /><circle cx="10" cy="8" r="5" /></svg><span>Amigos</span></button> : incomingRequests.has(member.user_id) ? <><button type="button" className="is-accept" onClick={() => void respondFriendRequest(member.user_id, true)}><span>Aceitar</span></button><button type="button" className="is-decline" onClick={() => void respondFriendRequest(member.user_id, false)}><span>Recusar</span></button></> : sentRequests.has(member.user_id) ? <button type="button" className="is-pending" title="Cancelar pedido de amizade" onClick={() => void cancelFriendRequest(member.user_id)}><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-user-round-clock preview-icon" aria-hidden="true"><path d="M17 15.5v1.7l1 .625"/><path d="M2 21a8 8 0 016.898-7.924"/><path d="M8.987 12.897a5 5 0 116.008-4.673"/><circle cx="17" cy="17" r="5"/></svg><span>Pendente</span></button> : <button type="button" onClick={() => void sendFriendRequest(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.453 8.911a9 9 0 00-6.696-5.738" /><path d="M21 22a4 4 0 00-8 0" /><path d="M3 12a4 4 0 017.963-.543" /><path d="M3.889 15.9a9 9 0 005.247 4.632" /><circle cx="17" cy="15" r="3" /><circle cx="7" cy="5" r="3" /></svg><span>Adicionar</span></button>)}
+          {!isSelf && <button type="button" disabled={unavailable} className={isBlocked ? 'is-blocked' : ''} onClick={() => void toggleBlock(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></svg><span>{isBlocked ? 'Desbloquear' : 'Bloquear'}</span></button>}
         </div>
         {music && <div className="pc-member-preview-detail pc-profile-music"><span>MÚSICA</span><ProfileMusicPlayer key={`${member.user_id}:${music.videoId}`} music={music} ownerName={displayName(person)} /></div>}
         {!embedded && <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><div className="pc-member-preview-roles">{memberRoleList.map((role) => <span className="pc-member-preview-role" key={role.id}><i style={{ background: role.color || '#99aab5' }} />{role.name}{canManageRoles && !role.fixed && <button type="button" className="pc-member-role-remove" title={`Remover ${role.name}`} aria-label={`Remover ${role.name}`} onClick={() => void changeMemberRole(member.user_id, role.id, true)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>}</span>)}
@@ -842,6 +843,12 @@ export default function App() {
     const serverRows = (data || []).map((item) => ({ ...item, icon_color: validServerColor(databaseColors[item.id] || savedColors[item.id]) }))
     setServers(serverRows)
     setProfile(profileResult.data)
+    if (profileResult.data?.is_unavailable) {
+      // Conta excluída: o perfil ficou indisponível, então a sessão atual é encerrada.
+      try { localStorage.removeItem(`polcord.profile-editor.${user.id}`) } catch { /* storage indisponível */ }
+      setSession(null); setProfile(null); setServers([]); setCategories([]); setChannels([]); setMembers([]); setMessages([])
+      return
+    }
     setRecadoEnabled(!!profileResult.data && Object.prototype.hasOwnProperty.call(profileResult.data, 'custom_status'))
     // Contas novas não entram automaticamente em nenhum servidor.
     setServerId((current) => serverRows.some((item) => item.id === current) ? current : null)
@@ -878,6 +885,32 @@ export default function App() {
       }).subscribe()
     return () => { supabase.removeChannel(channel) }
   }, [serverId, user?.id])
+
+  // Entradas e saídas do servidor aparecem na hora, sem esperar recarregar a lista.
+  useEffect(() => {
+    if (!supabase || !serverId) return undefined
+    let active = true
+    const channel = supabase.channel(`server-members:${serverId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'server_members', filter: `server_id=eq.${serverId}` }, async ({ eventType, new: row, old }) => {
+        const userId = row?.user_id || old?.user_id
+        if (!userId || !active) return
+        if (eventType === 'DELETE') {
+          setMembers((current) => current.filter((member) => member.user_id !== userId))
+          setMemberRolesMap((current) => { const next = { ...current }; delete next[userId]; return next })
+          return
+        }
+        if (eventType === 'INSERT') {
+          const { data: person } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
+          if (!active) return
+          setMembers((current) => current.some((member) => member.user_id === userId)
+            ? current.map((member) => member.user_id === userId ? { ...member, ...row, profiles: person || member.profiles } : member)
+            : [...current, { ...row, profiles: person || {} }])
+          return
+        }
+        setMembers((current) => current.map((member) => member.user_id === userId ? { ...member, ...row } : member))
+      }).subscribe()
+    return () => { active = false; void supabase.removeChannel(channel) }
+  }, [serverId])
 
   useEffect(() => {
     const voiceChannelIds = channels.filter(isCallChannel).map((item) => item.id)
@@ -1649,7 +1682,7 @@ export default function App() {
               <span className="pc-call-name">{displayName(visibleMembers.find((item) => item.user_id === peer.id)?.profiles)}</span>
               {peer.deafened && !call.remoteServerMuted[peer.id] && <div className="pc-call-muted" title="Áudio desativado" aria-label="Áudio desativado"><HeadphoneOff size={15} /></div>}{!peer.deafened && (call.remoteMuted[peer.id] || call.remoteServerMuted[peer.id]) && <div className={`pc-call-muted ${call.remoteServerMuted[peer.id] ? 'moderated' : ''}`} title={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}
               <audio ref={(el) => { if (!el) return; if (peer.stream && el.srcObject !== peer.stream) el.srcObject = peer.stream; const sink = readSettings().speakerId || ''; if (el.setSinkId && el.dataset.sinkId !== sink) { el.dataset.sinkId = sink; void el.setSinkId(sink).catch(() => {}) } }} autoPlay muted={call.deafened} data-settings-version={settingsVersion} />
-              {!callStage && hasVideo(peer.stream) && <video ref={(el) => { if (el && el.srcObject !== peer.stream) el.srcObject = peer.stream }} autoPlay muted playsInline />}
+              {!callStage && hasVideo(peer.stream) && peer.videoReady !== false && <video ref={(el) => { if (el && el.srcObject !== peer.stream) el.srcObject = peer.stream }} autoPlay muted playsInline />}
             </div>)}</div></> : <div className="pc-voice-empty"><Volume2 size={30} /><h2>{call.connecting ? 'Conectando à chamada...' : 'Entre na chamada de voz'}</h2><p>{channel.name}</p><button className="primary-button" disabled={call.connecting || !can('connect')} onClick={() => void call.join(channel.id)}>{call.connecting ? 'Aguarde...' : can('connect') ? 'Entrar na chamada' : 'Você não pode entrar nesta chamada'}</button></div>}
           </div>
           {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><CallControls call={call} onChange={onCallTabChange} onNotice={notify} /><button className="pc-call-hangup" onClick={() => void call.leave()} title="Encerrar chamada" aria-label="Encerrar chamada"><span className="pc-hangup-icon" aria-hidden="true" /></button></div>}

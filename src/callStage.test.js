@@ -19,6 +19,11 @@ test('drops a frozen track when the remote stops sharing', () => {
   assert.equal(selectCallStage({ remote: [{ id: 'stopped', stream: stream('live', true) }], sharingIds: new Set(['stopped']) }), null)
 })
 
+test('ignores remote video that never produced frames after a reload', () => {
+  const black = { id: 'black', stream: stream(), videoReady: false }
+  assert.equal(selectCallStage({ remote: [black], sharingIds: new Set(['black']) }), null)
+})
+
 test('keeps the screen sharer first and the remaining call order stable', () => {
   const participants = [
     { user_id: 'later', joined_at: '2026-11-28T12:01:00Z' },
