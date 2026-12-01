@@ -307,8 +307,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-member b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-member small { font-size: 11px; color: #777; }
 .pc-member .pc-member-recado { color: #aaa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-member-preview { position: fixed; z-index: 35; width: 300px; max-height: calc(100dvh - 24px); overflow-y: auto; background: #0b0b0b; border: 1px solid #383838; border-radius: 14px; box-shadow: 0 18px 55px #000b; }
+.pc-member-preview { position: fixed; z-index: 35; width: 300px; max-height: calc(100dvh - 24px); overflow: visible; background: #0b0b0b; border: 1px solid #383838; border-radius: 14px; box-shadow: 0 18px 55px #000b; }
+.pc-member-preview-scroll { max-height: calc(100dvh - 24px); overflow-y: auto; overflow-x: clip; padding-inline: 3px; margin-inline: -3px; border-radius: 14px; scrollbar-gutter: stable; }
 .pc-member-preview.pc-member-preview-embedded { position: relative; z-index: auto; width: auto; height: 100%; max-height: none; border-radius: 14px; box-shadow: 0 10px 30px #0003; }
+.pc-member-preview.pc-member-preview-embedded .pc-member-preview-scroll { max-height: 100%; height: 100%; }
 .pc-member-preview-banner { height: 110px; background-image: linear-gradient(130deg,#173136,#4c2c3e 55%,#1b1717); background-position: center; background-size: cover; position: relative; }
 .pc-member-preview-banner button { position: absolute; top: 8px; right: 8px; width: 27px; height: 27px; display: grid; place-items: center; background: #0008; color: #eee; border: 0; border-radius: 6px; }
 .pc-member-preview-banner button:hover { background: #000c; }
@@ -350,7 +352,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-member-preview-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .pc-member-preview-role { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: 7px; background: #ffffff12; color: #e6e2ea; font-size: 10px; font-weight: 700; line-height: 1.2; }
 .pc-member-preview-role i { width: 8px; height: 8px; flex: none; border-radius: 50%; }
-.pc-profile-pop { position: fixed; left: 78px; bottom: 70px; z-index: 30; display: flex; flex-direction: column; width: 330px; min-height: min(420px, calc(100dvh - 85px)); max-height: calc(100dvh - 85px); overflow-y: auto; background: color-mix(in srgb, var(--profile-pop-bg, #080808) 65%, #000); border: 1px solid #444; border-radius: 15px; box-shadow: 0 18px 55px #000b; }
+.pc-profile-pop { position: fixed; left: 78px; bottom: 70px; z-index: 30; display: flex; flex-direction: column; width: 330px; min-height: min(420px, calc(100dvh - 85px)); max-height: calc(100dvh - 85px); overflow: visible; background: color-mix(in srgb, var(--profile-pop-bg, #080808) 65%, #000); border: 1px solid #444; border-radius: 15px; box-shadow: 0 18px 55px #000b; }
+.pc-profile-pop-scroll { max-height: calc(100dvh - 85px); overflow-y: auto; overflow-x: clip; padding-inline: 3px; margin-inline: -3px; border-radius: 15px; }
 .pc-profile-editor-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: #06040a66; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .pc-profile-editor-backdrop.is-hidden { visibility: hidden; pointer-events: none; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .pc-profile-editor-frame { display: block; width: min(1080px, 100%); height: min(690px, calc(100dvh - 48px)); border: 1px solid #ffffff24; border-radius: 16px; background: transparent; box-shadow: 0 24px 75px #000b; overflow: hidden; }

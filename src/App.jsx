@@ -541,6 +541,7 @@ export default function App() {
       clipSeconds: person.music_clip_seconds, startSeconds: person.music_start_seconds, durationSeconds: person.music_duration_seconds,
     } : null
     return <section className={`pc-member-preview ${embedded ? 'pc-member-preview-embedded' : ''}`} style={style} aria-label={`Perfil de ${displayName(person)}`} onClick={(event) => event.stopPropagation()}>
+      <div className="pc-member-preview-scroll">
       <div className="pc-member-preview-banner" style={person.banner_url ? { backgroundImage: `url("${person.banner_url}")` } : undefined}>{onClose && <button type="button" aria-label="Fechar prévia do perfil" onClick={onClose}><X size={17} /></button>}</div>
       <div className="pc-member-preview-body"><div className="pc-member-preview-identity-row"><Avatar profile={person} size={66} freezeGif={false} />{recado && <span className="pc-member-preview-recado-bubble">{person.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{person.custom_status_emoji}</span>}{recado}</span>}</div><h2>{displayName(person)}</h2><p className="pc-member-preview-username"><span>@{person.username || 'usuario'}</span>{person.pronouns && <span className="pc-member-preview-pronouns"><span className="pc-profile-separator">•</span>{person.pronouns}</span>}{person.profile_tag && <span className="pc-member-preview-tag" style={tagStyle(serverTagInfo(person.profile_tag))}><span>{[serverTagInfo(person.profile_tag)?.tag_badge, person.profile_tag].filter(Boolean).join(' ')}</span></span>}</p>
         {person.bio && <div className="pc-member-preview-detail"><span>BIO</span><strong>{person.bio}</strong></div>}
@@ -556,6 +557,7 @@ export default function App() {
           {!memberRoleList.length && !canManageRoles && <span className="pc-member-preview-role">Membro</span>}
         </div>{roleMenuFor === member.user_id && <div className="pc-member-role-menu"><SearchBar icon={<Search size={14} />} placeholder="Cargo" value={roleSearch} onValueChange={setRoleSearch} />{availableRoles.length ? <div className="pc-member-role-options">{availableRoles.map((role) => <button type="button" key={role.id} className="pc-member-role-option" onClick={() => void changeMemberRole(member.user_id, role.id, false)}><i style={{ background: role.color || '#99aab5' }} />{role.name}</button>)}</div> : <p className="pc-member-role-empty">Nenhum cargo disponível.</p>}</div>}</div>}
         {person.created_at && <div className="pc-member-preview-detail"><span>MEMBRO DESDE</span><strong>{new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(person.created_at))}</strong></div>}
+      </div>
       </div>
     </section>
   }
@@ -1728,6 +1730,7 @@ export default function App() {
     {previewMember && renderMemberProfileCard(previewMember, { style: { left: memberPreview.left, top: memberPreview.top }, onClose: () => setMemberPreview(null) })}
 
     {profileOpen && <div className="pc-profile-pop" style={{ '--profile-pop-bg': profileAppearance.theme, '--profile-pop-banner': profileAppearance.banner }} onClick={(event) => event.stopPropagation()}>
+      <div className="pc-profile-pop-scroll">
       <div className="pc-profile-banner" style={profile?.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined} />
       <div className="pc-profile-body"><div className="pc-profile-avatar-row"><Avatar profile={profile} size={72} showPresence={false} freezeGif={false} />{recadoEnabled ? <button type="button" className={`pc-profile-recado ${currentRecado || profileAppearance.thought ? 'has-recado' : ''}`} onClick={() => setRecadoOpen(true)}>{currentRecado ? profile?.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{profile.custom_status_emoji}</span> : profileAppearance.thought ? null : <span className="pc-recado-plus"><Plus size={12} /></span>}<span className="pc-recado-text">{currentRecado || profileAppearance.thought || 'Adicionar recado'}</span></button> : profileAppearance.thought && <div className="pc-profile-recado has-recado"><span className="pc-recado-text">{profileAppearance.thought}</span></div>}</div><div className="pc-profile-name-row"><h2 style={{ fontWeight: profileAppearance.style === 'normal' ? 500 : 800, fontStyle: profileAppearance.style === 'italic' ? 'italic' : 'normal', letterSpacing: profileAppearance.style === 'spaced' ? '2px' : undefined }}>{displayName(profile)}</h2></div><p className="pc-profile-username"><span>{profile?.username || ''}</span>{profileAppearance.pronouns && <span className="pc-profile-pronouns"><span className="pc-profile-separator">•</span>{profileAppearance.pronouns}</span>}{profileAppearance.region && <button type="button" className="pc-profile-tag" style={tagStyle(serverTagInfo(profileAppearance.region))} aria-label={`Editar tag ${profileAppearance.region}`} onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><span>{[serverTagInfo(profileAppearance.region)?.tag_badge, profileAppearance.region].filter(Boolean).join(' ')}</span></button>}</p>
         {profileAppearance.bio && <div className="pc-profile-detail"><strong>Bio</strong><p>{profileAppearance.bio}</p></div>}
@@ -1745,6 +1748,7 @@ export default function App() {
           <button type="button" ref={accountTrigger} aria-controls="account-switch-menu" aria-expanded={accountMenuOpen} onClick={() => { setAccountMenuOpen((open) => !open); setStatusMenuOpen(false) }}><span className="pc-profile-action-icon" aria-hidden="true"><ArrowLeftRight size={16} /></span>Mudar de conta<ChevronRight className="pc-account-chevron" size={16} /></button>
 
         </div>
+      </div>
       </div>
     </div>}
           {profileOpen && accountMenuOpen && <div ref={accountFlyout} id="account-switch-menu" className="pc-profile-actions pc-account-switch-menu" onClick={(event) => event.stopPropagation()}>
