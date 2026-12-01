@@ -1626,7 +1626,7 @@ export default function App() {
       <nav className="rail pc-rail" aria-label="Servidores">
         <div className="rail-list">
           <button type="button" className={`rail-item pc-server pc-polcord-home ${homeOpen ? 'active' : ''}`} title="Home do Vision X" aria-label="Abrir Home do Vision X" aria-current={homeOpen ? 'page' : undefined} onClick={() => { setHomeOpen(true); setMobileNav(false) }}>
-            <span className="pc-server-tile" aria-hidden="true"><img src="/vision-x-logo.svg" alt="" /></span>
+            <span className="pc-server-tile" aria-hidden="true"><img src="/vision-x-home.png" alt="" /></span>
             {homeUnread.people > 0 && <span className="pc-badge pc-badge-people" aria-label={`${homeUnread.people} ${homeUnread.people === 1 ? 'pessoa' : 'pessoas'} com mensagens não lidas`}>{homeUnread.people > 99 ? '99+' : homeUnread.people}</span>}
           </button>
           <span className="pc-polcord-divider" role="separator" aria-orientation="horizontal" />
