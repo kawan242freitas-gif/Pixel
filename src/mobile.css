@@ -124,3 +124,48 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @supports (padding: env(safe-area-inset-bottom)) {
   .pc-composer, .pc-hub-direct-composer, .pc-hub-composer { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 }
+
+/* ============================================================
+   Vision X no iPhone 15 — modo app
+   "Adicionar à Tela de Início" (Safari standalone): viewport
+   393x852 CSS, DPR 3, safe-area. Baseline app-like para mobile.
+   ============================================================ */
+
+/* iPhone 15 (393x852 CSS, DPR 3). */
+@media (max-width: 820px) {
+  :root { --ios-safe-top: env(safe-area-inset-top); --ios-safe-bottom: env(safe-area-inset-bottom); --ios-safe-left: env(safe-area-inset-left); --ios-safe-right: env(safe-area-inset-right); }
+
+  /* Comportamento de app: sem pull-to-refresh, bounce, realce e seleção indesejada. */
+  html, body { height: 100%; }
+  body {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* Conteúdo selecionável volta a ser normal. */
+  input, textarea, [contenteditable="true"], .pc-message p, .pc-hub-direct-text, pre, code { user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
+
+  /* Barras seguras: não colar na notch nem no home indicator. */
+  .pc-app { padding-top: var(--ios-safe-top); padding-bottom: var(--ios-safe-bottom); }
+  .pc-app, .pc-main, .pc-hub { box-sizing: border-box; }
+  .pc-modal { padding-bottom: max(8px, var(--ios-safe-bottom)); }
+  .pc-toast { bottom: calc(16px + var(--ios-safe-bottom)) !important; }
+
+  /* Alvos de toque de app iOS. */
+  button, [role="button"], .pc-channel, .pc-server, .pc-server-tile { touch-action: manipulation; }
+}
+
+/* Modo instalado / standalone (Add to Home Screen). */
+@media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+  @media (max-width: 820px) {
+    body { overscroll-behavior: none; }
+    .pc-chat-head { padding-top: calc(6px + env(safe-area-inset-top)); }
+    .pc-hub-topbar { padding-top: calc(8px + env(safe-area-inset-top)); }
+    .pc-composer { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  }
+}
