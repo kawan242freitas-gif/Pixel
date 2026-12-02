@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import {
   Bell, Bookmark, CalendarDays, Check, ChevronLeft, ChevronRight, Compass, FileText, Film, Gamepad2, Heart, Home, Image as ImageIcon,
-  ListChecks, MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Phone, Search, Send, Share2, Smile,
+  ListChecks, MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Phone, Search, Send, Share2, Smile, Link2,
   Users, Video, X,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
@@ -59,6 +59,10 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const [attachment, setAttachment] = useState(null)
   const [posts, setPosts] = useState(() => readPosts(profile, people))
   const [storyPerson, setStoryPerson] = useState(null)
+  const [storyComposer, setStoryComposer] = useState(false)
+  const [storyLinkMode, setStoryLinkMode] = useState(false)
+  const [storyLink, setStoryLink] = useState('')
+  const storyFileRef = useRef(null)
   // No app desktop, os controles nativos da janela não aparecem durante os stories.
   useEffect(() => {
     const desktop = window.polcordDesktop
@@ -242,6 +246,33 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     updatePost(id, (post) => ({ comments: [...post.comments, { id: crypto.randomUUID(), author: profile, text }] }))
   }
   function openStory(person) { setStoryPerson(person); setStoryComment('') }
+  const myStoryId = storyId(profile)
+  const myStory = myStoryId ? storyInteractions[myStoryId] : null
+  function saveMyStory(media) {
+    if (!media || !myStoryId) return
+    setStoryInteractions((current) => ({ ...current, [myStoryId]: { ...(current[myStoryId] || { liked: false, comments: [] }), media, caption: '' } }))
+    setStoryComposer(false); setStoryLinkMode(false); setStoryLink('')
+    onNotice('História adicionada.')
+  }
+  function chooseStoryFile(file) {
+    if (!file) return
+    if (!file.type.startsWith('image/')) return onNotice('Use uma imagem para a história.')
+    if (file.size > 12 * 1024 * 1024) return onNotice('Use uma imagem de até 12 MB.')
+    const reader = new FileReader()
+    reader.onload = () => saveMyStory(String(reader.result || ''))
+    reader.onerror = () => onNotice('Não foi possível ler a imagem.')
+    reader.readAsDataURL(file)
+  }
+  function chooseStoryLink() {
+    try {
+      const url = new URL(storyLink.trim())
+      if (!['http:', 'https:'].includes(url.protocol)) throw new Error()
+      saveMyStory(url.href)
+    } catch { onNotice('Cole um link de imagem válido (http ou https).') }
+  }
+  function createStory() {
+    setStoryComposer(true); setStoryLinkMode(false); setStoryLink('')
+  }
   function moveStory(direction) {
     setStoryPerson((current) => adjacentStory(storyPeople, current, direction))
     setStoryComment('')
@@ -504,7 +535,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         </div>
         <form className="pc-hub-direct-composer" onSubmit={sendDirect}><button type="button" onClick={() => setDirectDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button><input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button disabled={!directDraft.trim() || sendingDirect} aria-label="Enviar mensagem"><Send /></button></form>
       </main>{renderMemberProfileCard?.(selectedMember, { embedded: true, onClose: () => setSelectedPerson(null), onConversation: () => document.querySelector('.pc-hub-direct-composer input')?.focus() })}</div> : section === 'friends' ? FriendsView() : section === 'gamer' ? <GamerMode onNotice={onNotice} /> : <main className="pc-hub-feed">
-        <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => onNotice('Criador de histórias será aberto em breve.')}><span className="pc-hub-story-ring own"><Avatar person={profile} size={44} /><i>+</i></span><small>Sua história</small></button>{storyPeople.slice(0, 7).map((person) => <button key={storyId(person)} onClick={() => openStory(person)} aria-label={`Ver história de ${nameOf(person)}`}><span className="pc-hub-story-ring"><Avatar person={person} size={44} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
+        <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => myStory?.media ? openStory(profile) : createStory()}><span className="pc-hub-story-ring own"><Avatar person={profile} size={44} />{!myStory?.media && <i>+</i>}</span><small>Sua história</small></button>{storyPeople.slice(0, 7).map((person) => <button key={storyId(person)} onClick={() => openStory(person)} aria-label={`Ver história de ${nameOf(person)}`}><span className="pc-hub-story-ring"><Avatar person={person} size={44} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
 
         <section className="pc-hub-composer"><div><Avatar person={profile} size={40} /><textarea ref={hubComposerRef} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Compartilhe alguma coisa..." rows={1} /><button onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button></div>{attachment && <div className="pc-hub-attachment"><Paperclip size={15} />{attachment.question || attachment.name}<button onClick={() => setAttachment(null)} aria-label="Remover anexo">×</button></div>}<footer><input ref={fileInput} type="file" hidden onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = '' }} /><button onClick={() => openPicker('image')}><ImageIcon />Imagem</button><button onClick={() => openPicker('video')}><Video />Vídeo</button><button onClick={addPoll}><ListChecks />Enquete</button><button onClick={() => openPicker('file')}><Paperclip />Anexo</button><span /><button className="pc-hub-audience" onClick={() => setAudience((value) => value === 'Público' ? 'Amigos' : 'Público')}>{audience}</button><button className="pc-hub-publish" disabled={!draft.trim() && !attachment} onClick={addPost}>Publicar</button></footer></section>
 
@@ -513,6 +544,18 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
           : visiblePosts.length ? visiblePosts.map((post) => <Post key={post.id} post={post} onLike={() => updatePost(post.id, (item) => ({ liked: !item.liked, likes: item.likes + (item.liked ? -1 : 1) }))} onSave={() => updatePost(post.id, (item) => ({ saved: !item.saved }))} onShare={() => share(post)} onComment={(value) => addComment(post.id, value)} onVote={(optionIndex) => updatePost(post.id, (item) => ({ attachment: { ...item.attachment, options: item.attachment.options.map((option, index) => index === optionIndex ? { ...option, votes: option.votes + 1 } : option) } }))} />) : <div className="pc-hub-empty"><Bookmark /><h3>Nada por aqui ainda</h3><p>Publique algo ou escolha outra seção.</p></div>}
       </main>}
     </div>
+    {storyComposer && <div className="pc-story-compose-backdrop" onClick={() => setStoryComposer(false)}><div className="pc-story-compose" role="dialog" aria-modal="true" aria-label="Adicionar história" onClick={(event) => event.stopPropagation()}>
+      <header><h2>Adicionar história</h2><button type="button" aria-label="Fechar" onClick={() => setStoryComposer(false)}><X /></button></header>
+      {!storyLinkMode ? <div className="pc-story-compose-options">
+        <button type="button" onClick={() => storyFileRef.current?.click()}><ImageIcon size={22} /><span><b>Arquivo</b><small>Escolha uma imagem do seu dispositivo</small></span></button>
+        <button type="button" onClick={() => setStoryLinkMode(true)}><Link2 size={22} /><span><b>Link da imagem</b><small>Cole uma URL de imagem</small></span></button>
+        <input ref={storyFileRef} type="file" accept="image/*" hidden onChange={(event) => { chooseStoryFile(event.target.files?.[0]); event.target.value = '' }} />
+      </div> : <form className="pc-story-compose-link" onSubmit={(event) => { event.preventDefault(); chooseStoryLink() }}>
+        <label>Link da imagem<input autoFocus value={storyLink} onChange={(event) => setStoryLink(event.target.value)} placeholder="https://exemplo.com/imagem.jpg" /></label>
+        <div><button type="button" onClick={() => setStoryLinkMode(false)}>Voltar</button><button type="submit" className="primary-button" disabled={!storyLink.trim()}>Adicionar</button></div>
+      </form>}
+      {myStory?.media && <button type="button" className="pc-story-compose-remove" onClick={() => { setStoryInteractions((current) => { const next = { ...current }; delete next[myStoryId]; return next }); setStoryComposer(false); onNotice('História removida.') }}>Remover história atual</button>}
+    </div></div>}
     {storyPerson && <StoryViewer person={storyPerson} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={replyStory} onLike={toggleStoryLike} onMove={moveStory} onFinish={finishStory} onClose={() => setStoryPerson(null)} />}
   </section>
 }
