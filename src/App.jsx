@@ -1181,6 +1181,8 @@ export default function App() {
     ref.active = true
     setChannelDragId(ref.dragId)
   }
+  const reorderChannelRef = useRef(null)
+  reorderChannelRef.current = reorderChannel
   useEffect(() => {
     const move = (event) => {
       channelPointerMove(event)
@@ -1206,7 +1208,7 @@ export default function App() {
       if (!ref?.active || !target) return
       justReorderedRef.current = true
       setTimeout(() => { justReorderedRef.current = false }, 50)
-      await reorderChannel(ref.dragId, target.groupId, target.itemId, target.after)
+      await reorderChannelRef.current?.(ref.dragId, target.groupId, target.itemId, target.after)
     }
     document.addEventListener('pointermove', move)
     document.addEventListener('pointerup', up)
