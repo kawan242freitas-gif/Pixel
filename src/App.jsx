@@ -369,7 +369,6 @@ export default function App() {
   const channelDropRef = useRef(null)
   const justReorderedRef = useRef(false)
   const canManageRef = useRef(false)
-  canManageRef.current = can('manage_channels')
   const [channelDrop, setChannelDrop] = useState(null)
   const handleHomeUnread = useCallback((counts) => setHomeUnread(counts), [])
   const [mutes, setMutes] = useState(readMutes)
@@ -616,6 +615,7 @@ export default function App() {
     memberId: user?.id,
   }), [channel?.permission_overwrites, memberRolesMap, serverRoles, myPerms, ownerBypass, user?.id])
   const can = (key) => hasPermission(channel ? effectivePerms : myPerms, key)
+  canManageRef.current = can('manage_channels')
   const canManage = can('manage_guild')
   const canManageRoles = can('manage_roles')
   const roleEditor = { isLeader: isServerLeader, isOwner: ownerBypass, position: myRolePosition, permissions: myPerms }
