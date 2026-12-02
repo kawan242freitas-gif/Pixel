@@ -18,6 +18,7 @@ import './friends.css'
 
 const sectionLabels = { feed: 'Feed', discover: 'Descobrir', friends: 'Amigos', gamer: 'Modo gamer', saved: 'Salvos', events: 'Eventos' }
 const storageKey = (id) => `polcord.home.posts.${id || 'local'}`
+const directMessagesCache = new Map()
 
 function nameOf(person) { return person?.display_name || person?.username || 'Usuário' }
 function initials(person) { return nameOf(person).split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() }
@@ -92,6 +93,8 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   useEffect(() => {
     if (!hasSupabase || !profile?.id) return undefined
     let active = true
+    // Mostra na hora o que já estava carregado antes de sair da tela.
+    setDirectMessages(directMessagesCache.get(profile.id) || [])
     async function loadDirectMessages() {
       const { data, error } = await supabase.from('direct_messages').select('*')
         .or(`sender_id.eq.${profile.id},recipient_id.eq.${profile.id}`)
@@ -102,12 +105,25 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     }
     void loadDirectMessages()
     const channel = supabase.channel(`direct-messages:${profile.id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, ({ new: row }) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, ({ eventType, new: row, old }) => {
+        const id = row?.id || old?.id
+        if (!id) return
+        if (eventType === 'DELETE') {
+          setDirectMessages((current) => current.filter((item) => item.id !== id))
+          return
+        }
         if (row.sender_id !== profile.id && row.recipient_id !== profile.id) return
-        setDirectMessages((current) => current.some((item) => item.id === row.id) ? current : [...current, row])
+        setDirectMessages((current) => current.some((item) => item.id === row.id)
+          ? current.map((item) => item.id === row.id ? { ...item, ...row } : item)
+          : [...current, row])
       }).subscribe()
     return () => { active = false; void supabase.removeChannel(channel) }
   }, [profile?.id, onNotice])
+
+  // Mantém o cache sempre sincronizado para a próxima vez que a tela abrir.
+  useEffect(() => {
+    if (profile?.id) directMessagesCache.set(profile.id, directMessages)
+  }, [directMessages, profile?.id])
 
   const filteredPeople = people.filter((person) => person.id !== profile?.id && nameOf(person).toLocaleLowerCase('pt-BR').includes(messageQuery.toLocaleLowerCase('pt-BR')))
   const selectedMessages = selectedPerson ? directMessages.filter((item) =>
