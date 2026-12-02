@@ -76,6 +76,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   }, [storyPerson])
   const [storyComment, setStoryComment] = useState('')
   const [storyInteractions, setStoryInteractions] = useState(() => readStoryInteractions(profile?.id))
+  const [dbStories, setDbStories] = useState([])
   const [friendQuery, setFriendQuery] = useState('')
   const [friendFilter, setFriendFilter] = useState('available')
   const [addFriendOpen, setAddFriendOpen] = useState(false)
@@ -168,8 +169,21 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const unreadPeopleCount = Object.keys(unreadByPerson).length
   useEffect(() => { onUnreadChange?.({ people: unreadPeopleCount, messages: unreadDirectCount }) }, [unreadPeopleCount, unreadDirectCount, onUnreadChange])
   const selectedMember = selectedPerson ? members.find((item) => item.user_id === selectedPerson.id) || { user_id: selectedPerson.id, role: 'member', profiles: selectedPerson } : null
-  const storyPeople = useMemo(() => people.filter((person) => storyId(person) && storyId(person) !== storyId(profile)), [people, profile])
-  const currentStory = storyPerson ? storyInteractions[storyId(storyPerson)] || { liked: false, comments: [], media: '', caption: '' } : { liked: false, comments: [], media: '', caption: '' }
+  const storyPeople = useMemo(() => {
+    const seen = new Set()
+    return dbStories.map((story) => story.profiles).filter((person) => {
+      const id = storyId(person)
+      if (!id || seen.has(id)) return false
+      seen.add(id)
+      return true
+    })
+  }, [dbStories])
+  const currentStory = storyPerson ? (() => {
+    const id = storyId(storyPerson)
+    const row = dbStories.find((story) => story.user_id === id)
+    const local = storyInteractions[id] || {}
+    return { ...local, media: row?.media_url || local.media || '', caption: row?.caption || local.caption || '' }
+  })() : { liked: false, comments: [], media: '', caption: '' }
   const visiblePosts = posts.filter((post) => {
     if (section === 'saved' && !post.saved) return false
     return true
@@ -178,6 +192,25 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const matchesFriend = (person) => nameOf(person).toLocaleLowerCase('pt-BR').includes(friendQuery.toLocaleLowerCase('pt-BR'))
   const onlineFriends = friendPeople.filter((person) => person.status !== 'offline' && person.status !== 'invisible' && matchesFriend(person))
   const offlineFriends = friendPeople.filter((person) => (person.status === 'offline' || person.status === 'invisible') && matchesFriend(person))
+
+  useEffect(() => {
+    if (!hasSupabase || !supabase || !profile?.id) { setDbStories([]); return undefined }
+    let active = true
+    const loadStories = async () => {
+      const { data, error } = await supabase.from('stories').select('id,user_id,media_url,caption,created_at,expires_at,storage_path')
+        .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(100)
+      if (!active || error) return
+      const ids = [...new Set((data || []).map((item) => item.user_id))]
+      const { data: profiles } = ids.length ? await supabase.from('profiles').select('*').in('id', ids) : { data: [] }
+      const byId = Object.fromEntries((profiles || []).map((item) => [item.id, item]))
+      setDbStories((data || []).map((item) => ({ ...item, profiles: byId[item.user_id] || { id: item.user_id } })))
+    }
+    void loadStories()
+    const channel = supabase.channel(`stories:${profile.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'stories' }, () => void loadStories())
+      .subscribe()
+    return () => { active = false; void supabase.removeChannel(channel) }
+  }, [profile?.id])
 
   useEffect(() => {
     if (!hasSupabase || !addFriendOpen || addQuery.trim().length < 2) { setAddResults([]); return undefined }
@@ -247,28 +280,40 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   }
   function openStory(person) { setStoryPerson(person); setStoryComment('') }
   const myStoryId = storyId(profile)
-  const myStory = myStoryId ? storyInteractions[myStoryId] : null
-  function saveMyStory(media) {
-    if (!media || !myStoryId) return
-    setStoryInteractions((current) => ({ ...current, [myStoryId]: { ...(current[myStoryId] || { liked: false, comments: [] }), media, caption: '' } }))
+  const myStory = dbStories.find((story) => story.user_id === myStoryId)
+  async function saveMyStory(media, storagePath = null) {
+    if (!media || !myStoryId || !hasSupabase || !supabase) return
+    const { error } = await supabase.from('stories').insert({ user_id: myStoryId, media_url: media, caption: '', storage_path: storagePath })
+    if (error) { onNotice(error.message); return }
+    setDbStories((current) => [...current.filter((story) => story.user_id !== myStoryId), { id: crypto.randomUUID(), user_id: myStoryId, media_url: media, caption: '', storage_path: storagePath, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 86400000).toISOString(), profiles: profile || { id: myStoryId } }])
     setStoryComposer(false); setStoryLinkMode(false); setStoryLink('')
-    onNotice('História adicionada.')
+    onNotice('História publicada.')
   }
-  function chooseStoryFile(file) {
+  async function chooseStoryFile(file) {
     if (!file) return
     if (!file.type.startsWith('image/')) return onNotice('Use uma imagem para a história.')
     if (file.size > 12 * 1024 * 1024) return onNotice('Use uma imagem de até 12 MB.')
-    const reader = new FileReader()
-    reader.onload = () => saveMyStory(String(reader.result || ''))
-    reader.onerror = () => onNotice('Não foi possível ler a imagem.')
-    reader.readAsDataURL(file)
+    const path = `${myStoryId}/${crypto.randomUUID()}.${(file.name.split('.').pop() || 'png').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'png'}`
+    const { error: uploadError } = await supabase.storage.from('stories').upload(path, file, { contentType: file.type, upsert: false })
+    if (uploadError) { onNotice(uploadError.message); return }
+    const { data } = supabase.storage.from('stories').getPublicUrl(path)
+    await saveMyStory(data.publicUrl, path)
   }
-  function chooseStoryLink() {
+  async function chooseStoryLink() {
     try {
       const url = new URL(storyLink.trim())
       if (!['http:', 'https:'].includes(url.protocol)) throw new Error()
-      saveMyStory(url.href)
+      await saveMyStory(url.href)
     } catch { onNotice('Cole um link de imagem válido (http ou https).') }
+  }
+  async function removeMyStory() {
+    if (!myStory || !supabase) return
+    if (myStory.storage_path) await supabase.storage.from('stories').remove([myStory.storage_path])
+    const { error } = await supabase.from('stories').delete().eq('id', myStory.id)
+    if (error) { onNotice(error.message); return }
+    setDbStories((current) => current.filter((story) => story.id !== myStory.id))
+    setStoryComposer(false)
+    onNotice('História removida.')
   }
   function createStory() {
     setStoryComposer(true); setStoryLinkMode(false); setStoryLink('')
@@ -535,7 +580,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         </div>
         <form className="pc-hub-direct-composer" onSubmit={sendDirect}><button type="button" onClick={() => setDirectDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button><input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button disabled={!directDraft.trim() || sendingDirect} aria-label="Enviar mensagem"><Send /></button></form>
       </main>{renderMemberProfileCard?.(selectedMember, { embedded: true, onClose: () => setSelectedPerson(null), onConversation: () => document.querySelector('.pc-hub-direct-composer input')?.focus() })}</div> : section === 'friends' ? FriendsView() : section === 'gamer' ? <GamerMode onNotice={onNotice} /> : <main className="pc-hub-feed">
-        <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => myStory?.media ? openStory(profile) : createStory()}><span className="pc-hub-story-ring own"><Avatar person={profile} size={44} />{!myStory?.media && <i>+</i>}</span><small>Sua história</small></button>{storyPeople.slice(0, 7).map((person) => <button key={storyId(person)} onClick={() => openStory(person)} aria-label={`Ver história de ${nameOf(person)}`}><span className="pc-hub-story-ring"><Avatar person={person} size={44} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
+        <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => myStory ? openStory(profile) : createStory()}><span className="pc-hub-story-ring own"><Avatar person={profile} size={44} />{!myStory && <i>+</i>}</span><small>Sua história</small></button>{storyPeople.filter((person) => storyId(person) !== myStoryId).slice(0, 7).map((person) => <button key={storyId(person)} onClick={() => openStory(person)} aria-label={`Ver história de ${nameOf(person)}`}><span className="pc-hub-story-ring"><Avatar person={person} size={44} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
 
         <section className="pc-hub-composer"><div><Avatar person={profile} size={40} /><textarea ref={hubComposerRef} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Compartilhe alguma coisa..." rows={1} /><button onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button></div>{attachment && <div className="pc-hub-attachment"><Paperclip size={15} />{attachment.question || attachment.name}<button onClick={() => setAttachment(null)} aria-label="Remover anexo">×</button></div>}<footer><input ref={fileInput} type="file" hidden onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = '' }} /><button onClick={() => openPicker('image')}><ImageIcon />Imagem</button><button onClick={() => openPicker('video')}><Video />Vídeo</button><button onClick={addPoll}><ListChecks />Enquete</button><button onClick={() => openPicker('file')}><Paperclip />Anexo</button><span /><button className="pc-hub-audience" onClick={() => setAudience((value) => value === 'Público' ? 'Amigos' : 'Público')}>{audience}</button><button className="pc-hub-publish" disabled={!draft.trim() && !attachment} onClick={addPost}>Publicar</button></footer></section>
 
@@ -554,7 +599,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         <label>Link da imagem<input autoFocus value={storyLink} onChange={(event) => setStoryLink(event.target.value)} placeholder="https://exemplo.com/imagem.jpg" /></label>
         <div><button type="button" onClick={() => setStoryLinkMode(false)}>Voltar</button><button type="submit" className="primary-button" disabled={!storyLink.trim()}>Adicionar</button></div>
       </form>}
-      {myStory?.media && <button type="button" className="pc-story-compose-remove" onClick={() => { setStoryInteractions((current) => { const next = { ...current }; delete next[myStoryId]; return next }); setStoryComposer(false); onNotice('História removida.') }}>Remover história atual</button>}
+      {myStory && <button type="button" className="pc-story-compose-remove" onClick={() => void removeMyStory()}>Remover história atual</button>}
     </div></div>}
     {storyPerson && <StoryViewer person={storyPerson} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={replyStory} onLike={toggleStoryLike} onMove={moveStory} onFinish={finishStory} onClose={() => setStoryPerson(null)} />}
   </section>
