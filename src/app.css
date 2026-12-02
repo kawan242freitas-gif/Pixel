@@ -147,7 +147,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-channel-row.drop-before::before { top: -1px; }
 .pc-channel-row.drop-after::after { bottom: -1px; }
 .pc-channel-group.drop-group > .pc-group-heading { color: #0A84FF; background: color-mix(in srgb, #0A84FF 12%, transparent); border-radius: 6px; }
-.pc-channel-reorder-hint { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 10px 0; padding: 7px 8px; border: 1px dashed #0A84FF88; border-radius: 8px; color: #0A84FF; font-size: 11px; font-weight: 700; }
 .pc-sidebar.reordering .pc-channel { cursor: grabbing !important; }
 .pc-channel { width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 9px; background: transparent; color: #aaa; border: 0; border-radius: 9px; text-align: left; font-size: 15px; }
 .pc-channel-row.has-actions .pc-channel { padding-right: 64px; }

@@ -1825,7 +1825,6 @@ export default function App() {
 
       {(mobileNav || showMembers) && <div className="pc-mobile-scrim" onClick={() => { setMobileNav(false); setShowMembers(false) }} />}
       <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''} ${channelDragId ? 'reordering' : ''}`} onClick={(event) => event.stopPropagation()}>
-        {channelDragId && <div className="pc-channel-reorder-hint"><Sparkles size={14} /> Solte o canal para reordenar</div>}
         <div className="pc-server-heading"><div className="pc-server-name-row"><span>{server?.name || 'Seus servidores'}</span><button type="button" className="pc-server-menu-toggle" aria-label="Opções do servidor" aria-haspopup="menu" aria-expanded={serverMenu} onClick={(event) => { event.stopPropagation(); setServerMenu(!serverMenu) }}><ChevronDown size={24} /></button></div>
           {serverMenu && <div className="pc-server-menu" role="menu" onClick={(event) => event.stopPropagation()}>
             <button role="menuitem" onClick={() => { setServerMenu(false); createInvite() }}><Link size={16} /> Convidar para o servidor</button>
