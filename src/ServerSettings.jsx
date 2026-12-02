@@ -107,7 +107,7 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
   useEffect(() => {
     if (!iconModal) { setIconCrop(null); return undefined }
     let active = true
-    void renderCrop(iconModal.preview, iconModal.scale, { x: 0, y: 0 }, 180, 256).then((url) => { if (active) setIconCrop(url) })
+    void renderCrop(iconModal.preview, iconModal.scale, { x: 0, y: 0 }, 180, 256, 'cover').then((url) => { if (active) setIconCrop(url) })
     return () => { active = false }
   }, [iconModal?.preview, iconModal?.scale])
   useEffect(() => {
