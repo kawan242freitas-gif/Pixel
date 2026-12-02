@@ -110,8 +110,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-polcord-home { position: relative; }
 .pc-polcord-home > .pc-badge { position: absolute; top: -3px; right: -3px; border: 2px solid #0b0b0b; z-index: 2; }
 .pc-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; font-size: 10px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; flex: none; }
-.pc-badge-messages { background: #f0a12b; color: #1a0f00; box-shadow: 0 0 0 1px #ffffff1c; }
-.pc-badge-people { background: #5865f2; color: #fff; box-shadow: 0 0 0 1px #ffffff1c; }
+.pc-badge-messages { background: #0A84FF; color: #fff; box-shadow: 0 0 0 1px #ffffff1c; }
+.pc-badge-people { background: #0A84FF; color: #fff; box-shadow: 0 0 0 1px #ffffff1c; }
 .pc-polcord-divider { width: 30px; height: 2px; flex: none; margin: -4px 0; border-radius: 999px; background: #383a42; }
 .pc-rail-action { background: #151515; color: #43e994; border: 0; border-radius: 50%; width: 46px; height: 46px; display: grid; place-items: center; flex: none; }
 .pc-rail-action:hover { background: #2a2a2a; }
@@ -140,6 +140,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-group-heading button { border: 0; background: none; color: #969696; display: grid; place-items: center; padding: 0; }
 .pc-group-heading button:hover { color: white; }
 .pc-channel-row { position: relative; }
+.pc-channel-row[draggable="true"] { cursor: grab; }
+.pc-channel-row[draggable="true"]:active { cursor: grabbing; }
+.pc-channel-row.dragging { opacity: .38; }
+.pc-channel-row.drop-before::before, .pc-channel-row.drop-after::after { content: ''; position: absolute; left: 8px; right: 8px; height: 2px; border-radius: 2px; background: #0A84FF; box-shadow: 0 0 8px #0A84FF88; z-index: 3; pointer-events: none; }
+.pc-channel-row.drop-before::before { top: -1px; }
+.pc-channel-row.drop-after::after { bottom: -1px; }
+.pc-channel-group.drop-group > .pc-group-heading { color: #0A84FF; background: color-mix(in srgb, #0A84FF 12%, transparent); border-radius: 6px; }
+.pc-channel-reorder-hint { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 10px 0; padding: 7px 8px; border: 1px dashed #0A84FF88; border-radius: 8px; color: #0A84FF; font-size: 11px; font-weight: 700; }
+.pc-sidebar.reordering .pc-channel { cursor: grabbing !important; }
 .pc-channel { width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 9px; background: transparent; color: #aaa; border: 0; border-radius: 9px; text-align: left; font-size: 15px; }
 .pc-channel-row.has-actions .pc-channel { padding-right: 64px; }
 .pc-channel svg { flex: none; color: #848484; }

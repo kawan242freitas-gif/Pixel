@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { decodedVideoFrames, presenceVideoState } from './callStage'
 import { holdCallSounds, playCallSound, prepareCallSounds, releaseCallSounds } from './callSounds'
 import { isPeerJoinEvent } from './voiceCallReconnect'
 
@@ -20,6 +21,7 @@ export function useVoiceCall(supabase, user, onError) {
   const [remote, setRemote] = useState([])
   const [remoteMuted, setRemoteMuted] = useState({})
   const [remoteServerMuted, setRemoteServerMuted] = useState({})
+  const [remoteVideo, setRemoteVideo] = useState({})
   const [quality, setQuality] = useState('medium')
   const [speaking, setSpeaking] = useState({})
   const [screenStream, setScreenStream] = useState(null)
@@ -27,7 +29,7 @@ export function useVoiceCall(supabase, user, onError) {
   const deafenedRef = useRef(false)
   const mutedRef = useRef(false)
   const serverMutedRef = useRef(false)
-  const state = useRef({ peers: new Map(), stream: null, inputStream: null, gainContext: null, gainNode: null, audioDestination: null, screenAudioSource: null, soundAudios: new Set(), screen: null, camera: null, signal: null, presence: null, moderation: null, heartbeat: null, qualityInterval: null, qualityPending: false, statusUpdate: Promise.resolve(), inboundSamples: new Map(), peerJoinKeys: new Set(), channelId: null, userId: null, accessToken: null, unloadCleanupSent: false, iceQueue: new Map(), generation: 0, joining: false, connected: false, audioContext: null, meters: new Map(), meterInterval: null })
+  const state = useRef({ peers: new Map(), stream: null, inputStream: null, gainContext: null, gainNode: null, audioDestination: null, screenAudioSource: null, soundAudios: new Set(), screen: null, camera: null, signal: null, presence: null, moderation: null, heartbeat: null, qualityInterval: null, qualityPending: false, statusUpdate: Promise.resolve(), inboundSamples: new Map(), peerJoinKeys: new Set(), channelId: null, userId: null, sessionId: null, accessToken: null, unloadCleanupSent: false, iceQueue: new Map(), generation: 0, joining: false, connected: false, audioContext: null, meters: new Map(), meterInterval: null })
   const errorRef = useRef(onError)
   errorRef.current = onError
 
@@ -139,10 +141,17 @@ export function useVoiceCall(supabase, user, onError) {
     try {
       if (!navigator.onLine) next = 'bad'
       else if (current.peers.size) {
-        for (const [id, { pc }] of current.peers) {
+        for (const [id, peer] of current.peers) {
+          const { pc } = peer
           if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) { next = 'bad'; continue }
           if (pc.connectionState !== 'connected') { if (next !== 'bad') next = 'medium'; continue }
           const stats = await pc.getStats()
+          if (!peer.videoReady && peer.stream.getVideoTracks().some((track) => track.readyState === 'live' && !track.muted)) {
+            if (decodedVideoFrames(stats) > peer.videoBaselineFrames) {
+              peer.videoReady = true
+              publishRemote()
+            }
+          }
           for (const report of stats.values()) {
             if (report.type === 'candidate-pair' && report.state === 'succeeded' && report.nominated && Number.isFinite(report.currentRoundTripTime)) {
               const rtt = report.currentRoundTripTime * 1000
@@ -209,28 +218,94 @@ export function useVoiceCall(supabase, user, onError) {
       if (error) errorRef.current?.(error.message)
     }).catch((error) => errorRef.current?.(error.message))
   }
-  function peerFor(id) {
+  function trackPresence() {
+    const current = state.current
+    if (!current.presence) return
+    void current.presence.track({
+      muted: mutedRef.current,
+      camera: Boolean(current.camera),
+      screen: Boolean(current.screen),
+    })
+  }
+  function closePeer(id, notify = true) {
+    const current = state.current
+    const peer = current.peers.get(id)
+    if (!peer) return
+    if (peer.videoProbeTimer) clearTimeout(peer.videoProbeTimer)
+    peer.videoProbeTimer = null
+    stopMeter(id)
+    current.inboundSamples.delete(id)
+    current.peers.delete(id)
+    peer.pc.close()
+    if (notify) publishRemote()
+  }
+  function attachVideoTransceiver(pc, peer) {
+    const current = state.current
+    const videoSource = current.screen || current.camera
+    const videoTrack = videoSource?.getVideoTracks()[0] || null
+    let video = pc.getTransceivers().find((transceiver) => transceiver.receiver?.track?.kind === 'video' || transceiver.sender?.track?.kind === 'video')
+    if (!video) {
+      video = pc.addTransceiver(videoTrack || 'video', { direction: videoTrack ? 'sendrecv' : 'recvonly', streams: videoSource ? [videoSource] : [] })
+    } else {
+      video.direction = videoTrack ? 'sendrecv' : 'recvonly'
+    }
+    peer.videoTransceiver = video
+    peer.videoSender = video.sender
+    return { video, videoTrack }
+  }
+  function peerFor(id, { createVideoTransceiver = true } = {}) {
     const current = state.current
     if (current.peers.has(id)) return current.peers.get(id)
     const pc = new RTCPeerConnection({ iceServers })
     const stream = new MediaStream()
-    const peer = { pc, stream, videoSender: null, videoReady: false }
+    const peer = { pc, stream, videoTransceiver: null, videoSender: null, videoReady: false, videoBaselineFrames: 0, videoProbeTimer: null, sessionId: null, joinedAt: null }
     for (const track of current.stream?.getTracks() || []) pc.addTrack(track, current.stream)
-    const videoSource = current.screen || current.camera
-    const videoTrack = videoSource?.getVideoTracks()[0]
-    const video = pc.addTransceiver(videoTrack || 'video', { direction: 'sendrecv', streams: videoSource ? [videoSource] : [] })
-    peer.videoSender = video.sender
+    if (createVideoTransceiver) attachVideoTransceiver(pc, peer)
     pc.onicecandidate = (event) => { if (event.candidate) send('ice', id, event.candidate.toJSON()) }
     pc.ontrack = (event) => {
       const track = event.track
       stream.addTrack(track)
-      // Só mostramos vídeo depois que chegam frames de verdade. Uma faixa
-      // "live" sem frames (reload, flag de compartilhamento velha) vira tela preta.
+      // Só mostramos vídeo depois que chegam frames decodificados de verdade.
+      // Uma faixa vazia ou sem frames após recarregar não pode virar palco preto.
       if (track.kind === 'video') {
-        peer.videoReady = !track.muted
-        track.onmute = () => { peer.videoReady = false; publishRemote() }
-        track.onunmute = () => { peer.videoReady = true; publishRemote() }
-        track.onended = () => { peer.videoReady = false; stream.removeTrack(track); publishRemote() }
+        const stopProbe = () => {
+          if (peer.videoProbeTimer) clearTimeout(peer.videoProbeTimer)
+          peer.videoProbeTimer = null
+        }
+        const probeVideoFrames = async (attempt = 0) => {
+          stopProbe()
+          if (current.peers.get(id) !== peer || track.readyState === 'ended' || track.muted) {
+            peer.videoReady = false
+            publishRemote()
+            return
+          }
+          try {
+            const frames = decodedVideoFrames(await pc.getStats())
+            if (current.peers.get(id) !== peer || track.readyState === 'ended' || track.muted) return
+            if (frames > peer.videoBaselineFrames) {
+              peer.videoReady = true
+              publishRemote()
+              return
+            }
+          } catch { /* fallback no próximo ciclo */ }
+          if (attempt < 15) {
+            peer.videoProbeTimer = window.setTimeout(() => { void probeVideoFrames(attempt + 1) }, 200)
+          }
+        }
+        peer.videoReady = false
+        track.onmute = () => {
+          stopProbe()
+          peer.videoReady = false
+          publishRemote()
+          void pc.getStats().then((stats) => {
+            if (current.peers.get(id) === peer) peer.videoBaselineFrames = Math.max(peer.videoBaselineFrames, decodedVideoFrames(stats))
+          }).catch(() => {})
+        }
+        track.onunmute = () => { void probeVideoFrames(0) }
+        track.onended = () => { stopProbe(); peer.videoReady = false; stream.removeTrack(track); publishRemote() }
+        if (!track.muted && event.transceiver?.direction !== 'inactive' && event.transceiver?.currentDirection !== 'inactive') {
+          void probeVideoFrames(0)
+        }
       } else {
         track.onended = () => { stream.removeTrack(track); publishRemote() }
         startMeter(id, stream)
@@ -238,13 +313,7 @@ export function useVoiceCall(supabase, user, onError) {
       publishRemote()
     }
     pc.onconnectionstatechange = () => {
-      if (['failed', 'closed'].includes(pc.connectionState)) {
-        stopMeter(id)
-        current.inboundSamples.delete(id)
-        current.peers.delete(id)
-        pc.close()
-        publishRemote()
-      }
+      if (['failed', 'closed'].includes(pc.connectionState)) closePeer(id)
     }
     current.peers.set(id, peer)
     return peer
@@ -254,27 +323,47 @@ export function useVoiceCall(supabase, user, onError) {
     if (!current.channelId || signal.channel_id !== current.channelId || signal.to_user !== current.userId || signal.from_user === current.userId) return
     const id = signal.from_user
     try {
-      const { pc } = peerFor(id)
+      const payload = signal.payload || {}
       if (signal.kind === 'offer') {
-        await pc.setRemoteDescription(signal.payload)
+        const existing = current.peers.get(id)
+        if (existing && existing.sessionId && payload.sessionId && existing.sessionId !== payload.sessionId) {
+          closePeer(id)
+          current.iceQueue.delete(id)
+        }
+        const peer = peerFor(id, { createVideoTransceiver: false })
+        if (payload.sessionId) peer.sessionId = payload.sessionId
+        const { pc } = peer
+        if (pc.signalingState !== 'stable') {
+          if (current.userId > id) await pc.setLocalDescription({ type: 'rollback' })
+          else return
+        }
+        await pc.setRemoteDescription({ type: payload.type, sdp: payload.sdp })
+        const { videoTrack } = attachVideoTransceiver(pc, peer)
+        if (videoTrack && peer.videoSender && peer.videoSender.track !== videoTrack) await peer.videoSender.replaceTrack(videoTrack)
         for (const ice of current.iceQueue.get(id) || []) await pc.addIceCandidate(ice)
         current.iceQueue.delete(id)
         await pc.setLocalDescription(await pc.createAnswer())
-        await send('answer', id, pc.localDescription.toJSON())
+        await send('answer', id, { ...pc.localDescription.toJSON(), sessionId: current.sessionId })
       } else if (signal.kind === 'answer') {
-        await pc.setRemoteDescription(signal.payload)
-        for (const ice of current.iceQueue.get(id) || []) await pc.addIceCandidate(ice)
+        const peer = current.peers.get(id)
+        if (!peer) return
+        if (peer.sessionId && payload.sessionId && peer.sessionId !== payload.sessionId) return
+        if (payload.sessionId) peer.sessionId = payload.sessionId
+        await peer.pc.setRemoteDescription({ type: payload.type, sdp: payload.sdp })
+        for (const ice of current.iceQueue.get(id) || []) await peer.pc.addIceCandidate(ice)
         current.iceQueue.delete(id)
       } else if (signal.kind === 'ice') {
-        if (pc.remoteDescription) await pc.addIceCandidate(signal.payload)
-        else current.iceQueue.set(id, [...current.iceQueue.get(id) || [], signal.payload])
+        const { pc } = peerFor(id, { createVideoTransceiver: false })
+        if (pc.remoteDescription) await pc.addIceCandidate(payload)
+        else current.iceQueue.set(id, [...current.iceQueue.get(id) || [], payload])
       }
     } catch (error) { errorRef.current?.(`Falha na call: ${error.message}`) }
   }
   async function offer(id) {
-    const { pc } = peerFor(id)
-    await pc.setLocalDescription(await pc.createOffer())
-    await send('offer', id, pc.localDescription.toJSON())
+    const peer = peerFor(id)
+    if (!peer.videoTransceiver) attachVideoTransceiver(peer.pc, peer)
+    await peer.pc.setLocalDescription(await peer.pc.createOffer())
+    await send('offer', id, { ...peer.pc.localDescription.toJSON(), sessionId: state.current.sessionId })
   }
   async function join(nextChannelId) {
     if (!supabase || !user || !nextChannelId || state.current.joining) return
@@ -325,6 +414,7 @@ export function useVoiceCall(supabase, user, onError) {
       }
       current.channelId = nextChannelId
       current.userId = user.id
+      current.sessionId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`
       await refreshModeration(nextChannelId)
       if (generation !== current.generation) return
       const signal = supabase.channel(`call-signals:${user.id}:${nextChannelId}`)
@@ -339,28 +429,25 @@ export function useVoiceCall(supabase, user, onError) {
           if (freshJoin) current.peerJoinKeys.add(joinKey)
           if (id && id !== current.userId && current.connected && (freshJoin || eventType === 'DELETE')) playCallSound(freshJoin ? 'join' : 'leave')
           if (freshJoin && id && id !== current.userId && current.userId < id && (!current.peers.has(id) || eventType === 'UPDATE')) {
-            if (current.peers.has(id)) {
-              stopMeter(id)
-              current.inboundSamples.delete(id)
-              current.peers.get(id).pc.close()
-              current.peers.delete(id)
-            }
-            void offer(id).catch((error) => errorRef.current?.(error.message))
+            if (current.peers.has(id)) closePeer(id, false)
+            void offer(id).then(() => {
+              const created = current.peers.get(id)
+              if (created && row?.joined_at) created.joinedAt = row.joined_at
+            }).catch((error) => errorRef.current?.(error.message))
           }
-          if (eventType === 'DELETE' && id && current.peers.has(id)) {
-            stopMeter(id)
-            current.inboundSamples.delete(id)
-            current.peers.get(id).pc.close()
-            current.peers.delete(id)
-            publishRemote()
-          }
+          if (eventType === 'DELETE' && id && current.peers.has(id)) closePeer(id)
         })
         .on('presence', { event: 'sync' }, () => {
           const mutedByUser = {}
+          const videoByUser = {}
           for (const [id, sessions] of Object.entries(presence.presenceState())) {
-            if (id !== user.id) mutedByUser[id] = sessions.some((session) => session.muted === true)
+            if (id === user.id) continue
+            mutedByUser[id] = sessions.some((session) => session.muted === true)
+            const videoState = presenceVideoState(sessions)
+            if (videoState) videoByUser[id] = videoState
           }
           setRemoteMuted(mutedByUser)
+          setRemoteVideo(videoByUser)
         })
         .on('broadcast', { event: 'server-sound' }, ({ payload }) => {
           if (payload?.sender !== user.id && typeof payload?.path === 'string') {
@@ -380,7 +467,7 @@ export function useVoiceCall(supabase, user, onError) {
         new Promise((resolve, reject) => signal.subscribe((status) => status === 'SUBSCRIBED' ? resolve() : ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status) && reject(new Error('Sinalização indisponível')))),
         new Promise((resolve, reject) => presence.subscribe((status) => {
           if (status === 'SUBSCRIBED') {
-            void presence.track({ muted: mutedRef.current })
+            trackPresence()
             resolve()
           } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) reject(new Error('Presença indisponível'))
         })),
@@ -435,7 +522,11 @@ export function useVoiceCall(supabase, user, onError) {
     current.inboundSamples.clear()
     current.peerJoinKeys.clear()
     setQuality('medium')
-    for (const { pc } of current.peers.values()) pc.close()
+    for (const peer of current.peers.values()) {
+      if (peer.videoProbeTimer) clearTimeout(peer.videoProbeTimer)
+      peer.videoProbeTimer = null
+      peer.pc.close()
+    }
     current.peers.clear()
     current.iceQueue.clear()
     for (const audio of current.soundAudios) { audio.pause(); audio.src = '' }
@@ -459,9 +550,11 @@ export function useVoiceCall(supabase, user, onError) {
     setCameraStream(null)
     current.channelId = null
     current.userId = null
+    current.sessionId = null
     setRemote([])
     setRemoteMuted({})
     setRemoteServerMuted({})
+    setRemoteVideo({})
     setServerMuted(false)
     serverMutedRef.current = false
     setJoined(false)
@@ -484,7 +577,7 @@ export function useVoiceCall(supabase, user, onError) {
     mutedRef.current = next
     state.current.stream?.getAudioTracks().forEach((track) => { track.enabled = !next })
     setMuted(next)
-    if (state.current.connected) void state.current.presence?.track({ muted: next })
+    if (state.current.connected) trackPresence()
   }
   function toggleMute() {
     if (serverMutedRef.current) return errorRef.current?.('Seu microfone foi silenciado pela moderação.')
@@ -514,8 +607,10 @@ export function useVoiceCall(supabase, user, onError) {
     playCallSound(next ? 'deafen' : 'undeafen')
   }
   async function replaceVideoTrack(track) {
-    await Promise.all([...state.current.peers.entries()].map(async ([id, { pc, videoSender }]) => {
-      await videoSender.replaceTrack(track || null)
+    await Promise.all([...state.current.peers.entries()].map(async ([id, peer]) => {
+      const { pc, videoSender, videoTransceiver } = peer
+      if (videoTransceiver) videoTransceiver.direction = track ? 'sendrecv' : 'recvonly'
+      if (videoSender) await videoSender.replaceTrack(track || null)
       if (pc.signalingState === 'stable') await offer(id)
     }))
   }
@@ -526,6 +621,7 @@ export function useVoiceCall(supabase, user, onError) {
       current.camera.getTracks().forEach((track) => track.stop())
       current.camera = null
       setCameraStream(null)
+      trackPresence()
       await replaceVideoTrack(null)
       return
     }
@@ -543,6 +639,7 @@ export function useVoiceCall(supabase, user, onError) {
       }
       current.camera = camera
       setCameraStream(camera)
+      trackPresence()
       camera.getVideoTracks()[0].onended = () => { if (current.camera === camera) void toggleCamera() }
       await replaceVideoTrack(camera.getVideoTracks()[0])
     } catch (error) { if (error.name !== 'NotAllowedError') errorRef.current?.(error.message) }
@@ -556,6 +653,7 @@ export function useVoiceCall(supabase, user, onError) {
       current.screen.getTracks().forEach((track) => { track.onended = null; track.stop() })
       current.screen = null
       setScreenStream(null)
+      trackPresence()
       publishPeerStatus()
       playCallSound('screenStop')
       await replaceVideoTrack(null)
@@ -588,6 +686,7 @@ export function useVoiceCall(supabase, user, onError) {
         if ('contentHint' in track) track.contentHint = optimize === 'detail' ? 'detail' : 'motion'
       }
       current.screen = screen
+      trackPresence()
       track.onended = () => { if (current.screen === screen) void toggleScreen() }
       await replaceVideoTrack(track)
       setScreenStream(screen)
@@ -600,6 +699,7 @@ export function useVoiceCall(supabase, user, onError) {
         current.screen.getTracks().forEach((track) => { track.onended = null; track.stop() })
         current.screen = null
         setScreenStream(null)
+        trackPresence()
         publishPeerStatus()
       }
       if (error.name !== 'NotAllowedError') errorRef.current?.(error.message)
@@ -629,5 +729,5 @@ export function useVoiceCall(supabase, user, onError) {
     return () => { window.removeEventListener('beforeunload', onPageHide); window.removeEventListener('pagehide', onPageHide); data.subscription.unsubscribe() }
   }, [supabase])
   useEffect(() => () => { void leave() }, [])
-  return { joined, connecting, channelId, muted, serverMuted, deafened, remote, remoteMuted, remoteServerMuted, speaking, quality, screenStream, cameraStream, join, leave, toggleMute, moderateMute, toggleDeafen, toggleCamera, toggleScreen, playRegisteredSound }
+  return { joined, connecting, channelId, muted, serverMuted, deafened, remote, remoteMuted, remoteServerMuted, remoteVideo, speaking, quality, screenStream, cameraStream, join, leave, toggleMute, moderateMute, toggleDeafen, toggleCamera, toggleScreen, playRegisteredSound }
 }

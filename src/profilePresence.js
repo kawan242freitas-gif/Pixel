@@ -14,9 +14,20 @@ export function useOnlinePresence(client, userId) {
   useEffect(() => {
     if (!client || !userId) { setOnlineUserIds(new Set(userId ? [userId] : [])); return undefined }
     const channel = client.channel('polcord:online', { config: { presence: { key: userId } } })
-    channel.on('presence', { event: 'sync' }, () => setOnlineUserIds(presenceUserIds(channel.presenceState())))
+    const syncPresence = () => setOnlineUserIds(presenceUserIds(channel.presenceState()))
+    const untrackOnLeave = () => { void channel.untrack() }
+    channel.on('presence', { event: 'sync' }, syncPresence)
+      .on('presence', { event: 'join' }, syncPresence)
+      .on('presence', { event: 'leave' }, syncPresence)
       .subscribe((status) => { if (status === 'SUBSCRIBED') void channel.track({ user_id: userId, online_at: new Date().toISOString() }) })
-    return () => { void channel.untrack(); void client.removeChannel(channel) }
+    window.addEventListener('beforeunload', untrackOnLeave)
+    window.addEventListener('pagehide', untrackOnLeave)
+    return () => {
+      window.removeEventListener('beforeunload', untrackOnLeave)
+      window.removeEventListener('pagehide', untrackOnLeave)
+      void channel.untrack()
+      void client.removeChannel(channel)
+    }
   }, [client, userId])
   return onlineUserIds
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { selectCallStage, sortCallParticipants } from './callStage.js'
+import { decodedVideoFrames, presenceVideoState, selectCallStage, sortCallParticipants } from './callStage.js'
 
 const stream = (readyState = 'live', muted = false) => ({ getVideoTracks: () => [{ readyState, muted }] })
 
@@ -22,6 +22,27 @@ test('drops a frozen track when the remote stops sharing', () => {
 test('ignores remote video that never produced frames after a reload', () => {
   const black = { id: 'black', stream: stream(), videoReady: false }
   assert.equal(selectCallStage({ remote: [black], sharingIds: new Set(['black']) }), null)
+})
+
+test('ignores remote video when peer presence reports neither camera nor screen active', () => {
+  const phantom = { id: 'phantom', stream: stream('live', false), videoReady: true, videoActive: false }
+  assert.equal(selectCallStage({ remote: [phantom], sharingIds: new Set() }), null)
+})
+
+test('reads camera and screen flags from presence sessions when supported', () => {
+  assert.equal(presenceVideoState([]), undefined)
+  assert.equal(presenceVideoState([{ muted: false }]), undefined)
+  assert.deepEqual(presenceVideoState([{ muted: false, camera: false, screen: false }]), { camera: false, screen: false })
+  assert.deepEqual(presenceVideoState([{ muted: false, camera: false, screen: true }]), { camera: false, screen: true })
+})
+
+test('counts decoded inbound video frames from WebRTC stats', () => {
+  const emptyStats = new Map([['audio', { type: 'inbound-rtp', kind: 'audio', framesDecoded: 100 }]])
+  const zeroVideoStats = new Map([['video', { type: 'inbound-rtp', kind: 'video', framesDecoded: 0, frameWidth: 0 }]])
+  const liveVideoStats = new Map([['video', { type: 'inbound-rtp', kind: 'video', framesDecoded: 24, frameWidth: 1280 }]])
+  assert.equal(decodedVideoFrames(emptyStats), 0)
+  assert.equal(decodedVideoFrames(zeroVideoStats), 0)
+  assert.equal(decodedVideoFrames(liveVideoStats), 24)
 })
 
 test('keeps the screen sharer first and the remaining call order stable', () => {

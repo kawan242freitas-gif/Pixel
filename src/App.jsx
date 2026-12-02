@@ -26,6 +26,7 @@ import { useGamerVoiceCommand } from './voiceCommands.js'
 import { useAvatarImage } from './avatarImage.js'
 import CinemaChannel from './CinemaChannel.jsx'
 import { hasVideo, selectCallStage, sortCallParticipants } from './callStage.js'
+import { activeServerMembers, removeServerMember, upsertServerMember } from './serverMembers.js'
 import { groupMessageReactions, quickReactionEmojis, readRecentEmojis, rememberEmoji } from './messageReactions.js'
 import { CHANNEL_PERMISSION_GROUPS, EVERYONE_PERMISSIONS, OWNER_PERMISSIONS, hasPermission, isServerOwner, mergeRolePermissions, overwriteState, removeOverwrite, resolveChannelPermissions, setOverwriteState, upsertOverwrite } from './permissions.js'
 import { applyDiscordTemplate, fetchDiscordTemplate, templateCode } from './discordTemplate.js'
@@ -363,6 +364,8 @@ export default function App() {
   }, [profileOpen, statusMenuOpen, accountMenuOpen, serverMenu, context, callModerationMenu, attachmentMenuOpen, soundboardOpen, memberPreview, accountOptionsId])
   const [mobileNav, setMobileNav] = useState(false)
   const [homeUnread, setHomeUnread] = useState({ people: 0, messages: 0 })
+  const [channelDragId, setChannelDragId] = useState(null)
+  const [channelDrop, setChannelDrop] = useState(null)
   const handleHomeUnread = useCallback((counts) => setHomeUnread(counts), [])
   const [mutes, setMutes] = useState(readMutes)
   const mutedChannels = Object.keys(mutes)
@@ -389,6 +392,7 @@ export default function App() {
   const user = session?.user || (hasSupabase ? null : demoUser)
   const onlineUserIds = useOnlinePresence(supabase, user?.id)
   const visibleMembers = useMemo(() => members.map((member) => ({ ...member, profiles: profileWithPresence(member.profiles, onlineUserIds, user?.id) })), [members, onlineUserIds, user?.id])
+  const activeMembers = useMemo(() => activeServerMembers(visibleMembers), [visibleMembers])
   useEffect(() => {
     if (!user?.id || !hasSupabase) {
       setFriendIds(new Set()); setBlockedIds(new Set()); setSentRequests(new Set()); setIncomingRequests(new Set()); setPendingRequests([])
@@ -897,29 +901,90 @@ export default function App() {
   }, [serverId, user?.id])
 
   // Entradas e saídas do servidor aparecem na hora, sem esperar recarregar a lista.
+  const notifyServerMembersChanged = useCallback(async (targetServerId, payload) => {
+    if (!supabase || !targetServerId) return
+    const existing = supabase.getChannels?.().find((item) => item.topic === `realtime:server-members:${targetServerId}` && item.state === 'joined')
+    if (existing) {
+      try { await existing.send({ type: 'broadcast', event: 'members-changed', payload }) } catch { /* fallback pelo realtime do banco */ }
+      return
+    }
+    const channel = supabase.channel(`server-members:${targetServerId}`)
+    try {
+      await new Promise((resolve) => {
+        const timer = window.setTimeout(resolve, 2_000)
+        channel.subscribe((status) => {
+          if (status === 'SUBSCRIBED' || ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
+            window.clearTimeout(timer)
+            resolve()
+          }
+        })
+      })
+      await channel.send({ type: 'broadcast', event: 'members-changed', payload })
+    } catch { /* o realtime do banco sincroniza como fallback */ }
+    finally { void supabase.removeChannel(channel) }
+  }, [])
+
   useEffect(() => {
     if (!supabase || !serverId) return undefined
     let active = true
+    let eventVersion = 0
+    let pendingSync = false
+    const refreshMembers = async () => {
+      if (!active || pendingSync) return
+      pendingSync = true
+      const startedAtVersion = eventVersion
+      try {
+        const { data, error } = await supabase.from('server_members').select('user_id,role,profiles(*)').eq('server_id', serverId)
+        if (!active || error || startedAtVersion !== eventVersion) return
+        setMembers(data || [])
+      } finally {
+        pendingSync = false
+      }
+    }
     const channel = supabase.channel(`server-members:${serverId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'server_members', filter: `server_id=eq.${serverId}` }, async ({ eventType, new: row, old }) => {
         const userId = row?.user_id || old?.user_id
         if (!userId || !active) return
+        eventVersion += 1
         if (eventType === 'DELETE') {
-          setMembers((current) => current.filter((member) => member.user_id !== userId))
+          setMembers((current) => removeServerMember(current, userId))
           setMemberRolesMap((current) => { const next = { ...current }; delete next[userId]; return next })
           return
         }
         if (eventType === 'INSERT') {
+          const insertVersion = eventVersion
           const { data: person } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
-          if (!active) return
-          setMembers((current) => current.some((member) => member.user_id === userId)
-            ? current.map((member) => member.user_id === userId ? { ...member, ...row, profiles: person || member.profiles } : member)
-            : [...current, { ...row, profiles: person || {} }])
+          if (!active || insertVersion !== eventVersion) return
+          setMembers((current) => upsertServerMember(current, { ...row, profiles: person || {} }))
           return
         }
-        setMembers((current) => current.map((member) => member.user_id === userId ? { ...member, ...row } : member))
-      }).subscribe()
-    return () => { active = false; void supabase.removeChannel(channel) }
+        setMembers((current) => upsertServerMember(current, row))
+      })
+      .on('broadcast', { event: 'members-changed' }, ({ payload }) => {
+        if (!active || !payload) return
+        eventVersion += 1
+        if (payload.action === 'leave' && payload.userId) {
+          setMembers((current) => removeServerMember(current, payload.userId))
+          setMemberRolesMap((current) => { const next = { ...current }; delete next[payload.userId]; return next })
+          return
+        }
+        if (payload.action === 'join' && payload.userId && payload.profile) {
+          setMembers((current) => upsertServerMember(current, { server_id: serverId, user_id: payload.userId, role: payload.role || 'member', profiles: payload.profile }))
+        }
+        void refreshMembers()
+      })
+      .subscribe((status) => { if (status === 'SUBSCRIBED') void refreshMembers() })
+    const onVisible = () => { if (document.visibilityState === 'visible') void refreshMembers() }
+    window.addEventListener('focus', onVisible)
+    document.addEventListener('visibilitychange', onVisible)
+    const refreshTimer = window.setInterval(() => { if (document.visibilityState === 'visible') void refreshMembers() }, 5_000)
+    return () => {
+      active = false
+      window.clearInterval(refreshTimer)
+      window.removeEventListener('focus', onVisible)
+      document.removeEventListener('visibilitychange', onVisible)
+      void supabase.removeChannel(channel)
+    }
   }, [serverId])
 
   useEffect(() => {
@@ -1050,6 +1115,77 @@ export default function App() {
     }
     return result
   }, [channels, categories, canViewChannels])
+
+  async function reorderChannel(dragId, targetGroupId, targetItemId, after) {
+    if (!dragId || !requireBackend() || !can('manage_channels')) return
+    const ordered = groups.flatMap((group) => group.items.map((item) => item.id))
+    const from = ordered.indexOf(dragId)
+    if (from < 0) return
+    ordered.splice(from, 1)
+    let insertAt
+    if (targetItemId && ordered.includes(targetItemId)) insertAt = ordered.indexOf(targetItemId) + (after ? 1 : 0)
+    else {
+      const group = groups.find((item) => item.id === targetGroupId)
+      const lastId = [...(group?.items || [])].reverse().find((item) => item.id !== dragId && ordered.includes(item.id))?.id
+      insertAt = lastId ? ordered.indexOf(lastId) + 1 : ordered.length
+    }
+    ordered.splice(insertAt, 0, dragId)
+
+    const dragged = channels.find((item) => item.id === dragId)
+    if (isCinemaChannel(dragged) && targetGroupId === 'text') return notify('O canal Modo Cinema não pode ser movido para texto.')
+    const realCategory = categories.some((category) => category.id === targetGroupId)
+    const nextCategoryId = realCategory ? targetGroupId : null
+    const nextType = targetGroupId === 'text' ? 'text' : targetGroupId === 'voice' ? 'voice' : dragged.type
+    const updates = ordered.map((id, index) => ({
+      id,
+      position: index,
+      category_id: id === dragId ? nextCategoryId : channels.find((item) => item.id === id)?.category_id ?? null,
+      type: id === dragId ? nextType : channels.find((item) => item.id === id)?.type ?? 'text',
+    }))
+    setChannels((current) => current.map((item) => {
+      const next = updates.find((update) => update.id === item.id)
+      return next ? { ...item, position: next.position, category_id: next.category_id, type: next.type } : item
+    }))
+    const results = await Promise.all(updates.map((update) => supabase.from('channels')
+      .update({ position: update.position, category_id: update.category_id, type: update.type })
+      .eq('id', update.id)))
+    if (results.some((result) => result.error)) {
+      notify('Não foi possível salvar a nova ordem dos canais.')
+      await loadServer(serverId)
+      return
+    }
+    notify('Canal movido.')
+  }
+
+  function channelDragStart(event, item) {
+    if (!can('manage_channels')) { event.preventDefault(); return }
+    setChannelDragId(item.id)
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', item.id)
+  }
+  function channelDragOver(event, group, item) {
+    if (!channelDragId) return undefined
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = 'move'
+    const rect = event.currentTarget.getBoundingClientRect()
+    const after = event.clientY > rect.top + rect.height / 2
+    const next = { groupId: group.id, itemId: item?.id || null, after }
+    setChannelDrop((current) => current?.groupId === next.groupId && current?.itemId === next.itemId && current?.after === next.after ? current : next)
+    return undefined
+  }
+  async function channelDropEvent(event, group, item) {
+    if (!channelDragId) return undefined
+    event.preventDefault()
+    event.stopPropagation()
+    const dragId = channelDragId
+    const target = channelDrop || { groupId: group.id, itemId: item?.id || null, after: false }
+    setChannelDragId(null)
+    setChannelDrop(null)
+    await reorderChannel(dragId, target.groupId, target.itemId, target.after)
+    return undefined
+  }
+
   const filteredMessages = useMemo(() => search.trim()
     ? messages.filter((item) => item.content.toLowerCase().includes(search.toLowerCase()))
     : messages, [messages, search])
@@ -1369,6 +1505,7 @@ export default function App() {
     const parsed = code.trim().split('/').pop()
     const { data, error } = await supabase.rpc('join_server_by_code', { invite_code: parsed })
     if (error) return notify(error.message)
+    void notifyServerMembersChanged(data, { action: 'join', userId: user.id, role: 'member', profile })
     await loadServers()
     setServerId(data)
     setHomeOpen(false)
@@ -1566,8 +1703,11 @@ export default function App() {
   }
   async function deleteAccount() {
     if (!supabase || !user?.id) return false
+    const serverIds = servers.map((item) => item.id).filter(Boolean)
+    const deletedUserId = user.id
     const { error } = await supabase.rpc('delete_user_account')
     if (error) { notify(error.message); return false }
+    await Promise.all(serverIds.map((id) => notifyServerMembersChanged(id, { action: 'leave', userId: deletedUserId })))
     await leaveAccount()
     notify('Conta excluída')
     return true
@@ -1582,7 +1722,14 @@ export default function App() {
   const currentRecado = activeRecado(profile, recadoNow)
   const accountList = [...knownAccounts].sort((a, b) => Number(b.id === user?.id) - Number(a.id === user?.id))
   const currentCallParticipants = voiceParticipants[channel?.id] || []
-  const callRemote = sortCallParticipants(call.remote.map((peer) => ({ ...peer, ...currentCallParticipants.find((item) => item.user_id === peer.id), id: peer.id, user_id: peer.id })))
+  const callRemote = sortCallParticipants(call.remote.map((peer) => {
+    const participant = currentCallParticipants.find((item) => item.user_id === peer.id)
+    const presenceVideo = call.remoteVideo?.[peer.id]
+    const videoActive = presenceVideo
+      ? (presenceVideo.camera || presenceVideo.screen || Boolean(participant?.sharing_screen))
+      : undefined
+    return { ...peer, ...participant, id: peer.id, user_id: peer.id, videoActive }
+  }))
   const callParticipantCount = call.joined && call.channelId === channel?.id ? callRemote.length + 1 : 0
   const callGridColumns = Math.max(1, Math.ceil(Math.sqrt(callParticipantCount)))
   const callGridRows = Math.max(1, Math.ceil(callParticipantCount / callGridColumns))
@@ -1642,7 +1789,8 @@ export default function App() {
       {homeOpen && <HomeHub profile={profile} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} friendIds={friendIds} sentRequests={sentRequests} incomingRequests={incomingRequests} pendingRequests={pendingRequests.map((request) => ({ ...request, profile: pendingProfiles[request.requester_id] }))} onSendFriendRequest={sendFriendRequest} onRespondFriendRequest={respondFriendRequest} onCancelFriendRequest={cancelFriendRequest} onUnreadChange={handleHomeUnread} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => { setMobileNav(false); setShowMembers(false); setProfileOpen((open) => !open) }} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} />}
 
       {(mobileNav || showMembers) && <div className="pc-mobile-scrim" onClick={() => { setMobileNav(false); setShowMembers(false) }} />}
-      <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''}`} onClick={(event) => event.stopPropagation()}>
+      <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''} ${channelDragId ? 'reordering' : ''}`} onClick={(event) => event.stopPropagation()}>
+        {channelDragId && <div className="pc-channel-reorder-hint"><Sparkles size={14} /> Solte o canal para reordenar</div>}
         <div className="pc-server-heading"><div className="pc-server-name-row"><span>{server?.name || 'Seus servidores'}</span><button type="button" className="pc-server-menu-toggle" aria-label="Opções do servidor" aria-haspopup="menu" aria-expanded={serverMenu} onClick={(event) => { event.stopPropagation(); setServerMenu(!serverMenu) }}><ChevronDown size={24} /></button></div>
           {serverMenu && <div className="pc-server-menu" role="menu" onClick={(event) => event.stopPropagation()}>
             <button role="menuitem" onClick={() => { setServerMenu(false); createInvite() }}><Link size={16} /> Convidar para o servidor</button>
@@ -1660,9 +1808,9 @@ export default function App() {
         <div className="pc-channel-scroll">
           {!canViewChannels && <div className="pc-no-channel-access">Você não tem permissão para ver os canais deste servidor.</div>}
           {canViewChannels && <button className="pc-event-link" onClick={() => notify('Eventos estará disponível em uma próxima etapa.')}><CalendarDays size={24} strokeWidth={2} /> Eventos</button>}
-          {groups.map((group) => <section key={group.id} className="pc-channel-group">
+          {groups.map((group) => <section key={group.id} className={`pc-channel-group ${channelDrop?.groupId === group.id && !channelDrop.itemId ? 'drop-group' : ''}`} onDragOver={(event) => channelDragOver(event, group, null)} onDrop={(event) => void channelDropEvent(event, group, null)}>
             <div className="pc-group-heading"><span>{group.name}</span>{can('manage_channels') && <button title={`Criar canal em ${group.name}`} onClick={() => setDialog({ kind: 'channel', categoryId: group.id === 'text' || group.id === 'voice' ? null : group.id, type: group.id === 'voice' ? 'voice' : 'text' })}><Plus size={16} /></button>}</div>
-            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><div className={`pc-channel-row ${isCallChannel(item) ? 'has-actions' : ''} ${isCinemaChannel(item) ? 'cinema' : ''}`}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} onClick={() => { setChannelId(item.id); setMobileNav(false); if (isCallChannel(item) && !can('connect')) return notify('Você não tem permissão para conectar em canais de voz neste servidor.'); if (isCallChannel(item) && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
+            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><div className={`pc-channel-row ${isCallChannel(item) ? 'has-actions' : ''} ${isCinemaChannel(item) ? 'cinema' : ''} ${channelDragId === item.id ? 'dragging' : ''} ${channelDrop?.itemId === item.id ? (channelDrop.after ? 'drop-after' : 'drop-before') : ''}`} draggable={can('manage_channels')} onDragStart={(event) => channelDragStart(event, item)} onDragEnd={() => { setChannelDragId(null); setChannelDrop(null) }} onDragOver={(event) => channelDragOver(event, group, item)} onDrop={(event) => void channelDropEvent(event, group, item)}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} onClick={() => { setChannelId(item.id); setMobileNav(false); if (isCallChannel(item) && !can('connect')) return notify('Você não tem permissão para conectar em canais de voz neste servidor.'); if (isCallChannel(item) && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
               onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setContext({ x: Math.min(event.clientX, innerWidth - 235), y: Math.min(event.clientY, innerHeight - 390), channel: item }) }}>
               {item.is_private ? <LockKeyhole size={17} /> : isCinemaChannel(item) ? <Popcorn size={18} /> : item.type === 'voice' ? <Volume2 size={18} /> : <Hash size={18} />}
               <span>{item.name}</span>{mutedChannels.includes(item.id) && <BellOff size={13} className="pc-channel-end" />}
@@ -1692,7 +1840,7 @@ export default function App() {
               <span className="pc-call-name">{displayName(visibleMembers.find((item) => item.user_id === peer.id)?.profiles)}</span>
               {peer.deafened && !call.remoteServerMuted[peer.id] && <div className="pc-call-muted" title="Áudio desativado" aria-label="Áudio desativado"><HeadphoneOff size={15} /></div>}{!peer.deafened && (call.remoteMuted[peer.id] || call.remoteServerMuted[peer.id]) && <div className={`pc-call-muted ${call.remoteServerMuted[peer.id] ? 'moderated' : ''}`} title={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'} aria-label={call.remoteServerMuted[peer.id] ? 'Silenciado pela moderação' : 'Microfone desativado'}><MicOff size={15} /></div>}
               <audio ref={(el) => { if (!el) return; if (peer.stream && el.srcObject !== peer.stream) el.srcObject = peer.stream; const sink = readSettings().speakerId || ''; if (el.setSinkId && el.dataset.sinkId !== sink) { el.dataset.sinkId = sink; void el.setSinkId(sink).catch(() => {}) } }} autoPlay muted={call.deafened} data-settings-version={settingsVersion} />
-              {!callStage && hasVideo(peer.stream) && peer.videoReady !== false && <video ref={(el) => { if (el && el.srcObject !== peer.stream) el.srcObject = peer.stream }} autoPlay muted playsInline />}
+              {!callStage && peer.videoActive !== false && peer.videoReady !== false && hasVideo(peer.stream) && <video ref={(el) => { if (el && el.srcObject !== peer.stream) el.srcObject = peer.stream }} autoPlay muted playsInline />}
             </div>)}</div></> : <div className="pc-voice-empty"><Volume2 size={30} /><h2>{call.connecting ? 'Conectando à chamada...' : 'Entre na chamada de voz'}</h2><p>{channel.name}</p><button className="primary-button" disabled={call.connecting || !can('connect')} onClick={() => void call.join(channel.id)}>{call.connecting ? 'Aguarde...' : can('connect') ? 'Entrar na chamada' : 'Você não pode entrar nesta chamada'}</button></div>}
           </div>
           {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><CallControls call={call} onChange={onCallTabChange} onNotice={notify} /><button className="pc-call-hangup" onClick={() => void call.leave()} title="Encerrar chamada" aria-label="Encerrar chamada"><span className="pc-hangup-icon" aria-hidden="true" /></button></div>}
@@ -1724,7 +1872,7 @@ export default function App() {
           </div>}
       </main>
 
-      {showMembers && !callViewOpen && <aside className={`members pc-members ${showMembers ? 'mobile-open' : ''}`}><h3>MEMBROS — {visibleMembers.length}</h3>{visibleMembers.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.fromMembers && memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.fromMembers && memberPreview?.userId === item.user_id} onClick={(event) => toggleMemberPreview(event, item.user_id, 'left')}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
+      {showMembers && !callViewOpen && <aside className={`members pc-members ${showMembers ? 'mobile-open' : ''}`}><h3>MEMBROS — {activeMembers.length}</h3>{activeMembers.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.fromMembers && memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.fromMembers && memberPreview?.userId === item.user_id} onClick={(event) => toggleMemberPreview(event, item.user_id, 'left')}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
     </div>
 
     {previewMember && renderMemberProfileCard(previewMember, { style: { left: memberPreview.left, top: memberPreview.top }, onClose: () => setMemberPreview(null) })}
@@ -1792,7 +1940,7 @@ export default function App() {
     </div>}
     {expressionPicker && <ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickExpression} onClose={() => setExpressionPicker(null)} />}
     {MessageMenu()}
-    {serverSettingsOpen && <ServerSettings server={server} canManage={canManage} perms={myPerms} roleEditor={roleEditor} members={visibleMembers} userId={user?.id} onClose={() => setServerSettingsOpen(false)} onNotice={notify} onServersChanged={loadServers} onRolesChanged={loadServers} onCreateInvite={createInvite} />}
+    {serverSettingsOpen && <ServerSettings server={server} canManage={canManage} perms={myPerms} roleEditor={roleEditor} members={activeMembers} userId={user?.id} onClose={() => setServerSettingsOpen(false)} onNotice={notify} onServersChanged={loadServers} onRolesChanged={loadServers} onCreateInvite={createInvite} />}
     <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html?v=20261130k" onLoad={(event) => {
       profileEditorLoadedRef.current = true
       const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)

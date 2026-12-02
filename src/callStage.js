@@ -9,7 +9,28 @@ export function sortCallParticipants(participants = []) {
     || String(first.user_id || first.id).localeCompare(String(second.user_id || second.id)))
 }
 
-const remoteHasVideo = (peer) => peer.videoReady !== false && hasVideo(peer.stream)
+const remoteHasVideo = (peer) => peer.videoActive !== false && peer.videoReady !== false && hasVideo(peer.stream)
+
+export function presenceVideoState(sessions) {
+  if (!Array.isArray(sessions) || !sessions.length) return undefined
+  const supportsVideoFlags = sessions.some((session) => typeof session?.camera === 'boolean' || typeof session?.screen === 'boolean')
+  if (!supportsVideoFlags) return undefined
+  return {
+    camera: sessions.some((session) => session?.camera === true),
+    screen: sessions.some((session) => session?.screen === true),
+  }
+}
+
+export function decodedVideoFrames(stats) {
+  let frames = 0
+  if (!stats) return frames
+  for (const report of stats.values()) {
+    if (report?.type === 'inbound-rtp' && (report.kind === 'video' || report.mediaType === 'video')) {
+      frames = Math.max(frames, Number(report.framesDecoded || 0) || (Number(report.frameWidth || 0) > 0 ? 1 : 0))
+    }
+  }
+  return frames
+}
 
 export function selectCallStage({ localScreen, localCamera, remote = [], sharingIds = new Set() }) {
   if (hasVideo(localScreen)) return { stream: localScreen, ownerId: 'local' }
