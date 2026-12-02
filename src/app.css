@@ -140,8 +140,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-group-heading button { border: 0; background: none; color: #969696; display: grid; place-items: center; padding: 0; }
 .pc-group-heading button:hover { color: white; }
 .pc-channel-row { position: relative; }
-.pc-channel[draggable="true"] { cursor: grab; }
-.pc-channel[draggable="true"]:active { cursor: grabbing; }
+.pc-sidebar .pc-channel { cursor: grab; }
+.pc-sidebar .pc-channel:active { cursor: grabbing; }
 .pc-channel-row.dragging { opacity: .38; }
 .pc-channel-row.drop-before::before, .pc-channel-row.drop-after::after { content: ''; position: absolute; left: 8px; right: 8px; height: 2px; border-radius: 2px; background: #0A84FF; box-shadow: 0 0 8px #0A84FF88; z-index: 3; pointer-events: none; }
 .pc-channel-row.drop-before::before { top: -1px; }

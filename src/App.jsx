@@ -365,7 +365,11 @@ export default function App() {
   const [mobileNav, setMobileNav] = useState(false)
   const [homeUnread, setHomeUnread] = useState({ people: 0, messages: 0 })
   const [channelDragId, setChannelDragId] = useState(null)
-  const channelDragIdRef = useRef(null)
+  const channelDragRef = useRef(null)
+  const channelDropRef = useRef(null)
+  const justReorderedRef = useRef(false)
+  const canManageRef = useRef(false)
+  canManageRef.current = can('manage_channels')
   const [channelDrop, setChannelDrop] = useState(null)
   const handleHomeUnread = useCallback((counts) => setHomeUnread(counts), [])
   const [mutes, setMutes] = useState(readMutes)
@@ -1158,36 +1162,61 @@ export default function App() {
     notify('Canal movido.')
   }
 
-  function channelDragStart(event, item) {
-    if (!can('manage_channels')) { event.preventDefault(); return }
-    channelDragIdRef.current = item.id
-    setChannelDragId(item.id)
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('text/plain', item.id)
+  function channelPointerDown(event, item) {
+    if (!canManageRef.current || event.button !== 0) return
+    const ref = { dragId: item.id, startX: event.clientX, startY: event.clientY, active: false }
+    ref.timer = setTimeout(() => {
+      if (ref.active) return
+      ref.active = true
+      channelDragRef.current = ref
+      setChannelDragId(item.id)
+    }, 220)
+    channelDragRef.current = ref
   }
-  function channelDragOver(event, group, item) {
-    if (!channelDragIdRef.current) return undefined
-    event.preventDefault()
-    event.stopPropagation()
-    event.dataTransfer.dropEffect = 'move'
-    const rect = event.currentTarget.getBoundingClientRect()
-    const after = event.clientY > rect.top + rect.height / 2
-    const next = { groupId: group.id, itemId: item?.id || null, after }
-    setChannelDrop((current) => current?.groupId === next.groupId && current?.itemId === next.itemId && current?.after === next.after ? current : next)
-    return undefined
+  function channelPointerMove(event) {
+    const ref = channelDragRef.current
+    if (!ref || ref.active) return
+    if (Math.hypot(event.clientX - ref.startX, event.clientY - ref.startY) < 8) return
+    clearTimeout(ref.timer)
+    ref.active = true
+    setChannelDragId(ref.dragId)
   }
-  async function channelDropEvent(event, group, item) {
-    if (!channelDragIdRef.current) return undefined
-    event.preventDefault()
-    event.stopPropagation()
-    const dragId = channelDragIdRef.current
-    const target = channelDrop || { groupId: group.id, itemId: item?.id || null, after: false }
-    channelDragIdRef.current = null
-    setChannelDragId(null)
-    setChannelDrop(null)
-    await reorderChannel(dragId, target.groupId, target.itemId, target.after)
-    return undefined
-  }
+  useEffect(() => {
+    const move = (event) => {
+      channelPointerMove(event)
+      if (!channelDragRef.current?.active) return
+      const element = document.elementFromPoint(event.clientX, event.clientY)
+      const row = element?.closest?.('[data-channel-id]')
+      const group = element?.closest?.('[data-group-id]')
+      const next = row && group
+        ? { groupId: group.getAttribute('data-group-id'), itemId: row.getAttribute('data-channel-id'), after: event.clientY > row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2 }
+        : group ? { groupId: group.getAttribute('data-group-id'), itemId: null, after: false } : null
+      if (!next) return
+      channelDropRef.current = next
+      setChannelDrop((current) => current?.groupId === next.groupId && current?.itemId === next.itemId && current?.after === next.after ? current : next)
+    }
+    const up = async () => {
+      const ref = channelDragRef.current
+      const target = channelDropRef.current
+      if (ref?.timer) clearTimeout(ref.timer)
+      channelDragRef.current = null
+      channelDropRef.current = null
+      setChannelDragId(null)
+      setChannelDrop(null)
+      if (!ref?.active || !target) return
+      justReorderedRef.current = true
+      setTimeout(() => { justReorderedRef.current = false }, 50)
+      await reorderChannel(ref.dragId, target.groupId, target.itemId, target.after)
+    }
+    document.addEventListener('pointermove', move)
+    document.addEventListener('pointerup', up)
+    document.addEventListener('pointercancel', up)
+    return () => {
+      document.removeEventListener('pointermove', move)
+      document.removeEventListener('pointerup', up)
+      document.removeEventListener('pointercancel', up)
+    }
+  }, [])
 
   const filteredMessages = useMemo(() => search.trim()
     ? messages.filter((item) => item.content.toLowerCase().includes(search.toLowerCase()))
@@ -1811,9 +1840,9 @@ export default function App() {
         <div className="pc-channel-scroll">
           {!canViewChannels && <div className="pc-no-channel-access">Você não tem permissão para ver os canais deste servidor.</div>}
           {canViewChannels && <button className="pc-event-link" onClick={() => notify('Eventos estará disponível em uma próxima etapa.')}><CalendarDays size={24} strokeWidth={2} /> Eventos</button>}
-          {groups.map((group) => <section key={group.id} className={`pc-channel-group ${channelDrop?.groupId === group.id && !channelDrop.itemId ? 'drop-group' : ''}`} onDragOver={(event) => channelDragOver(event, group, null)} onDrop={(event) => void channelDropEvent(event, group, null)}>
+          {groups.map((group) => <section key={group.id} data-group-id={group.id} className={`pc-channel-group ${channelDrop?.groupId === group.id && !channelDrop.itemId ? 'drop-group' : ''}`}>
             <div className="pc-group-heading"><span>{group.name}</span>{can('manage_channels') && <button title={`Criar canal em ${group.name}`} onClick={() => setDialog({ kind: 'channel', categoryId: group.id === 'text' || group.id === 'voice' ? null : group.id, type: group.id === 'voice' ? 'voice' : 'text' })}><Plus size={16} /></button>}</div>
-            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><div className={`pc-channel-row ${isCallChannel(item) ? 'has-actions' : ''} ${isCinemaChannel(item) ? 'cinema' : ''} ${channelDragId === item.id ? 'dragging' : ''} ${channelDrop?.itemId === item.id ? (channelDrop.after ? 'drop-after' : 'drop-before') : ''}`} onDragOver={(event) => channelDragOver(event, group, item)} onDrop={(event) => void channelDropEvent(event, group, item)}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} draggable={can('manage_channels')} onDragStart={(event) => channelDragStart(event, item)} onDragEnd={() => { channelDragIdRef.current = null; setChannelDragId(null); setChannelDrop(null) }} onClick={() => { setChannelId(item.id); setMobileNav(false); if (isCallChannel(item) && !can('connect')) return notify('Você não tem permissão para conectar em canais de voz neste servidor.'); if (isCallChannel(item) && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
+            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><div data-channel-id={item.id} className={`pc-channel-row ${isCallChannel(item) ? 'has-actions' : ''} ${isCinemaChannel(item) ? 'cinema' : ''} ${channelDragId === item.id ? 'dragging' : ''} ${channelDrop?.itemId === item.id ? (channelDrop.after ? 'drop-after' : 'drop-before') : ''}`}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} onPointerDown={(event) => channelPointerDown(event, item)} onClick={() => { if (justReorderedRef.current) return; setChannelId(item.id); setMobileNav(false); if (isCallChannel(item) && !can('connect')) return notify('Você não tem permissão para conectar em canais de voz neste servidor.'); if (isCallChannel(item) && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
               onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setContext({ x: Math.min(event.clientX, innerWidth - 235), y: Math.min(event.clientY, innerHeight - 390), channel: item }) }}>
               {item.is_private ? <LockKeyhole size={17} /> : isCinemaChannel(item) ? <Popcorn size={18} /> : item.type === 'voice' ? <Volume2 size={18} /> : <Hash size={18} />}
               <span>{item.name}</span>{mutedChannels.includes(item.id) && <BellOff size={13} className="pc-channel-end" />}
