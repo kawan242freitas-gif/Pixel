@@ -727,3 +727,6 @@ html[data-desktop] .pc-store-shell { top: 32px; }
 .pc-store-tag, .pc-store-favorite { border-color: #fff3; background: #080808c0; }.pc-store-favorite:hover, .pc-store-favorite.active { color: #fff; }.pc-store-favorite.active svg { fill: #fff; }
 .pc-store-product-info > span, .pc-store-product footer small, .pc-store-footer { color: #8d8d8d; }.pc-store-product footer { border-color: #2c2c2c; }.pc-store-product footer button { border-color: #444; background: #242424; }.pc-store-product footer button:hover { background: #363636; }
 .pc-store-bag span { color: #111; background: #eee; }.pc-store-close:hover, .pc-store-header-button:hover { background: #303030; }
+.pc-store-search { width: min(390px, 38vw); padding: 8px 12px; }
+.pc-store-search svg { flex: none; }
+.pc-store-search input { height: auto; min-width: 0; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
