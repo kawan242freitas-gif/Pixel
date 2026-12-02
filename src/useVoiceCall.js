@@ -28,6 +28,7 @@ export function useVoiceCall(supabase, user, onError) {
   const [cameraStream, setCameraStream] = useState(null)
   const deafenedRef = useRef(false)
   const mutedRef = useRef(false)
+  const mutedByDeafenRef = useRef(false)
   const serverMutedRef = useRef(false)
   const state = useRef({ peers: new Map(), stream: null, inputStream: null, gainContext: null, gainNode: null, audioDestination: null, screenAudioSource: null, soundAudios: new Set(), screen: null, camera: null, signal: null, presence: null, moderation: null, heartbeat: null, qualityInterval: null, qualityPending: false, statusUpdate: Promise.resolve(), inboundSamples: new Map(), peerJoinKeys: new Set(), channelId: null, userId: null, sessionId: null, accessToken: null, unloadCleanupSent: false, iceQueue: new Map(), generation: 0, joining: false, connected: false, audioContext: null, meters: new Map(), meterInterval: null })
   const errorRef = useRef(onError)
@@ -581,6 +582,7 @@ export function useVoiceCall(supabase, user, onError) {
   }
   function toggleMute() {
     if (serverMutedRef.current) return errorRef.current?.('Seu microfone foi silenciado pela moderação.')
+    mutedByDeafenRef.current = false
     const next = !mutedRef.current
     setLocalMute(next)
     publishPeerStatus()
@@ -600,7 +602,15 @@ export function useVoiceCall(supabase, user, onError) {
   }
   function toggleDeafen() {
     const next = !deafenedRef.current
-    if (next && !mutedRef.current) setLocalMute(true)
+    if (next) {
+      // Ativar o batalhão também silencia o microfone; lembra que foi automático.
+      if (!mutedRef.current) { mutedByDeafenRef.current = true; setLocalMute(true) }
+      else mutedByDeafenRef.current = false
+    } else if (mutedByDeafenRef.current && !serverMutedRef.current) {
+      // Ao desativar, desmuta o que foi silenciado junto (respeitando moderação).
+      mutedByDeafenRef.current = false
+      setLocalMute(false)
+    } else mutedByDeafenRef.current = false
     deafenedRef.current = next
     setDeafened(next)
     publishPeerStatus()
