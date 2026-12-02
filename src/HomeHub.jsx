@@ -40,10 +40,11 @@ function readPosts(profile) {
 }
 
 export default function HomeHub({ profile, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), sentRequests = new Set(), incomingRequests = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onUnreadChange, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
+  const [dmProfiles, setDmProfiles] = useState([])
   const people = useMemo(() => {
-    const seen = new Set(), rows = [profile, ...(members || []).map((item) => item.profiles)].filter(Boolean)
+    const seen = new Set(), rows = [profile, ...dmProfiles, ...(members || []).map((item) => item.profiles)].filter(Boolean)
     return rows.filter((person) => { const key = person.id || person.username || nameOf(person); if (seen.has(key)) return false; seen.add(key); return true })
-  }, [profile, members])
+  }, [profile, members, dmProfiles])
   const [section, setSection] = useState('feed')
   const [messageQuery, setMessageQuery] = useState('')
   const [chatsCollapsed, setChatsCollapsed] = useState(false)
@@ -124,6 +125,29 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   useEffect(() => {
     if (profile?.id) directMessagesCache.set(profile.id, directMessages)
   }, [directMessages, profile?.id])
+
+  // Busca os perfis das conversas mesmo antes do servidor/membros carregarem.
+  useEffect(() => {
+    if (!hasSupabase || !profile?.id || !directMessages.length) return undefined
+    const ids = new Set()
+    for (const item of directMessages) {
+      if (item.sender_id !== profile.id) ids.add(item.sender_id)
+      if (item.recipient_id !== profile.id) ids.add(item.recipient_id)
+    }
+    const known = new Set(people.map((person) => String(person.id || person.username)))
+    const missing = [...ids].filter((id) => id && !known.has(String(id)))
+    if (!missing.length) return undefined
+    let active = true
+    void supabase.from('profiles').select('*').in('id', missing).then(({ data }) => {
+      if (!active || !data?.length) return
+      setDmProfiles((current) => {
+        const byId = new Map(current.map((item) => [String(item.id), item]))
+        data.forEach((item) => byId.set(String(item.id), item))
+        return [...byId.values()]
+      })
+    })
+    return () => { active = false }
+  }, [directMessages, profile?.id, people])
 
   const filteredPeople = people.filter((person) => person.id !== profile?.id && nameOf(person).toLocaleLowerCase('pt-BR').includes(messageQuery.toLocaleLowerCase('pt-BR')))
   const selectedMessages = selectedPerson ? directMessages.filter((item) =>
