@@ -1,22 +1,20 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import {
-  Bell, Bookmark, CalendarDays, Check, ChevronLeft, ChevronRight, Compass, FileText, Film, Gamepad2, Heart, Home, Image as ImageIcon,
+  Bell, Bookmark, CalendarDays, Check, ChevronLeft, ChevronRight, Compass, FileText, Film, Heart, Home, Image as ImageIcon,
   ListChecks, MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Phone, Search, Send, Share2, Smile, Link2,
   Users, Video, X,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
 import UserDock from './UserDock.jsx'
-import GamerMode from './GamerMode.jsx'
 import { adjacentStory, readStoryInteractions, saveStoryInteractions, storyId } from './storyInteractions.js'
 import { useAvatarImage } from './avatarImage.js'
-import GlassInput from './GlassInput.jsx'
 import SearchField from './SearchField.jsx'
 import SearchBar from './SearchBar.jsx'
 import { autoResizeTextarea } from './autoResize.js'
 import './home-hub.css'
 import './friends.css'
 
-const sectionLabels = { feed: 'Feed', discover: 'Descobrir', friends: 'Amigos', gamer: 'Modo gamer', saved: 'Salvos', events: 'Eventos' }
+const sectionLabels = { feed: 'Feed', discover: 'Descobrir', friends: 'Amigos', saved: 'Salvos', events: 'Eventos' }
 const storageKey = (id) => `polcord.home.posts.${id || 'local'}`
 const directMessagesCache = new Map()
 
@@ -47,6 +45,8 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   }, [profile, members, dmProfiles])
   const [section, setSection] = useState('feed')
   const [messageQuery, setMessageQuery] = useState('')
+  const [exploreQuery, setExploreQuery] = useState('')
+  const [exploreSearchOpen, setExploreSearchOpen] = useState(false)
   const [chatsCollapsed, setChatsCollapsed] = useState(false)
   const [selectedPerson, setSelectedPerson] = useState(null)
   const [directDraft, setDirectDraft] = useState('')
@@ -90,7 +90,6 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const fileInput = useRef(null)
   const fileKind = useRef('image')
   const directEnd = useRef(null)
-  const chatsBeforeGamer = useRef(false)
   useEffect(() => {
     try { localStorage.setItem(storageKey(profile?.id), JSON.stringify(posts)) }
     catch { /* O feed continua utilizável mesmo quando o armazenamento local estiver cheio. */ }
@@ -188,6 +187,11 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     if (section === 'saved' && !post.saved) return false
     return true
   })
+  const explorePosts = useMemo(() => [...posts].sort(() => Math.random() - 0.5), [posts])
+  const explorePeople = useMemo(() => {
+    const query = exploreQuery.trim().toLocaleLowerCase('pt-BR')
+    return people.filter((person) => person.id !== profile?.id && (!query || `${nameOf(person)} ${person.username || ''}`.toLocaleLowerCase('pt-BR').includes(query))).slice(0, 12)
+  }, [exploreQuery, people, profile?.id])
   const friendPeople = people.filter((person) => person.id !== profile?.id && friendIds.has(person.id))
   const matchesFriend = (person) => nameOf(person).toLocaleLowerCase('pt-BR').includes(friendQuery.toLocaleLowerCase('pt-BR'))
   const onlineFriends = friendPeople.filter((person) => person.status !== 'offline' && person.status !== 'invisible' && matchesFriend(person))
@@ -413,20 +417,11 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   }, [storyPerson, storyPeople])
 
   function openSection(nextSection) {
-    if (nextSection === 'gamer' && section !== 'gamer') {
-      chatsBeforeGamer.current = chatsCollapsed
-      setChatsCollapsed(true)
-    } else if (section === 'gamer' && nextSection !== 'gamer') {
-      setChatsCollapsed(chatsBeforeGamer.current)
-    }
     setSelectedPerson(null)
     setSection(nextSection)
   }
   useEffect(() => {
-    if (requestedSection?.section === 'gamer') {
-      openSection('gamer')
-      onRequestedSectionHandled?.()
-    } else if (requestedSection?.section === 'direct') {
+    if (requestedSection?.section === 'direct') {
       const person = people.find((item) => item.id === requestedSection.personId)
       if (person) {
         openSection('feed')
@@ -503,7 +498,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         <p>Você pode adicionar amigos com o nome de usuário deles.</p>
         <div className="pc-add-friend-form">
           <div className="pc-add-friend-row">
-            {addSelected ? <div className="pc-add-selected"><Avatar person={addSelected} size={30} /><span>{nameOf(addSelected)}<small>@{addSelected.username || 'usuario'}</small></span><button type="button" aria-label="Remover seleção" onClick={() => { setAddSelected(null); setAddQuery('') }}><X size={15} /></button></div> : <GlassInput icon={<Search size={16} />} placeholder="Insira um nome de usuário" value={addQuery} onChange={(event) => setAddQuery(event.target.value)} />}
+            {addSelected ? <div className="pc-add-selected"><Avatar person={addSelected} size={30} /><span>{nameOf(addSelected)}<small>@{addSelected.username || 'usuario'}</small></span><button type="button" aria-label="Remover seleção" onClick={() => { setAddSelected(null); setAddQuery('') }}><X size={15} /></button></div> : <label className="pc-add-friend-search"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Buscar usuário para adicionar" placeholder="Insira um nome de usuário" value={addQuery} onChange={(event) => { setAddQuery(event.target.value); setAddSelected(null) }} /></label>}
             <button type="button" className="pc-add-friend-send" disabled={addSelected ? addFriendState(addSelected.id) !== 'none' : !addResults.length || addFriendState(addResults[0].id) !== 'none'} onClick={() => { const person = addSelected || addResults[0]; if (addFriendState(person.id) === 'incoming') onRespondFriendRequest?.(person.id, true); else sendAddFriend(person) }}>{addSelected || addResults.length ? { sent: 'Pedido pendente', friend: 'Já são amigos', incoming: 'Aceitar pedido' }[addFriendState((addSelected || addResults[0]).id)] || 'Enviar pedido de amizade' : 'Enviar pedido de amizade'}</button>
           </div>
           <textarea value={addMessage} maxLength={120} placeholder="Personalize sua solicitação (opcional)" onChange={(event) => setAddMessage(event.target.value)} />
@@ -534,7 +529,25 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     </main>
   }
 
-  return <section className={`pc-hub ${chatsCollapsed ? 'chats-collapsed' : ''} ${selectedPerson ? 'direct-open' : ''}`} aria-label="Home do Vision X">
+  function ExploreView() {
+    const searching = exploreSearchOpen || exploreQuery.trim()
+    return <main className="pc-hub-explore">
+      <div className="pc-explore-search-wrap">
+        <Search size={18} aria-hidden="true" />
+        <input type="search" value={exploreQuery} onFocus={() => setExploreSearchOpen(true)} onChange={(event) => { setExploreQuery(event.target.value); setExploreSearchOpen(true) }} placeholder="Pesquisar" aria-label="Pesquisar usuários" />
+        {(exploreQuery || searching) && <button type="button" onClick={() => { setExploreQuery(''); setExploreSearchOpen(false) }} aria-label="Fechar pesquisa"><X size={16} /></button>}
+      </div>
+      {searching ? <section className="pc-explore-users" aria-label="Usuários sugeridos">
+        <div className="pc-explore-section-head"><h2>{exploreQuery.trim() ? 'Resultados' : 'Sugestões para você'}</h2>{exploreQuery.trim() && <small>{explorePeople.length} usuários</small>}</div>
+        {explorePeople.length ? <div className="pc-explore-user-list">{explorePeople.map((person) => <button type="button" className="pc-explore-user" key={person.id || person.username} onClick={() => setSelectedPerson(person)}><Avatar person={person} size={48} showPresence /><span><b>{nameOf(person)}</b><small>@{person.username || 'usuario'}{person.custom_status ? ` · ${person.custom_status}` : ''}</small></span><ChevronRight size={18} /></button>)}</div> : <div className="pc-hub-empty"><Users /><h3>Nenhum usuário encontrado</h3><p>Tente outro nome ou username.</p></div>}
+      </section> : <section className="pc-explore-content" aria-label="Conteúdos recentes">
+        <div className="pc-explore-section-head"><h2>Explorar</h2><small>{explorePosts.length} publicações</small></div>
+        {explorePosts.length ? <div className="pc-explore-grid">{explorePosts.map((post) => <button type="button" className="pc-explore-card" key={post.id} onClick={() => onNotice('Abra a publicação pelo Feed para interagir.')}><span className="pc-explore-card-media" style={post.attachment?.kind === 'image' && post.attachment.url ? { backgroundImage: `url("${String(post.attachment.url).replaceAll('"', '%22')}")` } : undefined}>{post.attachment?.kind === 'image' ? null : <>{post.media && <span className={`pc-explore-card-art ${post.media}`} />}{!post.media && <strong>{post.text || 'Publicação'}</strong>}</>}</span><span className="pc-explore-card-meta"><Avatar person={post.author} size={24} /><b>{nameOf(post.author)}</b></span></button>)}</div> : <div className="pc-hub-empty"><Bookmark /><h3>Nada por aqui ainda</h3><p>As publicações da comunidade aparecerão aqui.</p></div>}
+      </section>}
+    </main>
+  }
+
+  return <section className={`pc-hub ${chatsCollapsed ? 'chats-collapsed' : ''} ${selectedPerson ? 'direct-open' : ''} ${section === 'discover' && !selectedPerson ? 'explore-open' : ''}`} aria-label="Home do Vision X">
     <header className="pc-hub-topbar" aria-hidden={!!selectedPerson} inert={selectedPerson ? '' : undefined}>
       <strong>Vision X</strong>
       <nav className={`pc-hub-glass-tabs ${selectedPerson || tabIndex === undefined ? 'inactive' : ''}`} style={{ '--pc-tab-index': tabIndex ?? 0 }} aria-label="Navegação da Home">
@@ -542,7 +555,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         <button className={!selectedPerson && section === 'discover' ? 'active' : ''} onClick={() => openSection('discover')} aria-label="Explorar"><Compass /><span>Explorar</span></button>
         <button className={!selectedPerson && section === 'friends' ? 'active' : ''} onClick={() => openSection('friends')} aria-label="Amigos"><Users /><span>Amigos</span></button>
       </nav>
-      <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button><button type="button" className={`pc-hub-gamer-glass ${!selectedPerson && section === 'gamer' ? 'active' : ''}`} aria-label="Modo Gamer" aria-pressed={!selectedPerson && section === 'gamer'} onClick={() => openSection('gamer')}><Gamepad2 /><span>Modo Gamer</span></button></div>
+      <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button></div>
     </header>
 
     <div className={`pc-hub-layout ${selectedPerson ? 'chat-open' : ''}`}>
@@ -579,7 +592,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
           <span ref={directEnd} />
         </div>
         <form className="pc-hub-direct-composer" onSubmit={sendDirect}><button type="button" onClick={() => setDirectDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button><input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button disabled={!directDraft.trim() || sendingDirect} aria-label="Enviar mensagem"><Send /></button></form>
-      </main>{renderMemberProfileCard?.(selectedMember, { embedded: true, onClose: () => setSelectedPerson(null), onConversation: () => document.querySelector('.pc-hub-direct-composer input')?.focus() })}</div> : section === 'friends' ? FriendsView() : section === 'gamer' ? <GamerMode onNotice={onNotice} /> : <main className="pc-hub-feed">
+      </main>{renderMemberProfileCard?.(selectedMember, { embedded: true, onClose: () => setSelectedPerson(null), onConversation: () => document.querySelector('.pc-hub-direct-composer input')?.focus() })}</div> : section === 'friends' ? FriendsView() : section === 'discover' ? ExploreView() : <main className="pc-hub-feed">
         <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => myStory ? openStory(profile) : createStory()}><span className="pc-hub-story-ring own"><Avatar person={profile} size={44} />{!myStory && <i>+</i>}</span><small>Sua história</small></button>{storyPeople.filter((person) => storyId(person) !== myStoryId).slice(0, 7).map((person) => <button key={storyId(person)} onClick={() => openStory(person)} aria-label={`Ver história de ${nameOf(person)}`}><span className="pc-hub-story-ring"><Avatar person={person} size={44} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
 
         <section className="pc-hub-composer"><div><Avatar person={profile} size={40} /><textarea ref={hubComposerRef} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Compartilhe alguma coisa..." rows={1} /><button onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button></div>{attachment && <div className="pc-hub-attachment"><Paperclip size={15} />{attachment.question || attachment.name}<button onClick={() => setAttachment(null)} aria-label="Remover anexo">×</button></div>}<footer><input ref={fileInput} type="file" hidden onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = '' }} /><button onClick={() => openPicker('image')}><ImageIcon />Imagem</button><button onClick={() => openPicker('video')}><Video />Vídeo</button><button onClick={addPoll}><ListChecks />Enquete</button><button onClick={() => openPicker('file')}><Paperclip />Anexo</button><span /><button className="pc-hub-audience" onClick={() => setAudience((value) => value === 'Público' ? 'Amigos' : 'Público')}>{audience}</button><button className="pc-hub-publish" disabled={!draft.trim() && !attachment} onClick={addPost}>Publicar</button></footer></section>

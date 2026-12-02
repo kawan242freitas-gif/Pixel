@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   AtSign, Bell, BellOff, Bookmark, CalendarDays, Camera, Check, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
   Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, Minus, MoreHorizontal, ArrowLeftRight,
-  MessagesSquare, MonitorUp, Pencil, Play, Plus, Reply, Search, Send, Settings, Shield, Smile, SmilePlus, Sparkles, Square, Sticker, Trash2, UserPlus, Users, Volume2,
+  MessagesSquare, MonitorUp, Pencil, Play, Plus, Reply, Search, Send, Settings, Shield, Smile, SmilePlus, Sparkles, Square, Sticker, Store, Trash2, UserPlus, Users, Volume2,
   Clock3, Forward, Link2, Pin,
   Video, X, Popcorn,
 } from 'lucide-react'
@@ -22,7 +22,6 @@ import { activityIcon, activeActivity, useRichPresence } from './richPresence'
 import { registerCurrentDevice } from './deviceSessions'
 import { cursorMoved, shouldAutoAway } from './idlePresence'
 import { profileWithPresence, useOnlinePresence } from './profilePresence'
-import { useGamerVoiceCommand } from './voiceCommands.js'
 import { useAvatarImage } from './avatarImage.js'
 import CinemaChannel from './CinemaChannel.jsx'
 import { hasVideo, selectCallStage, sortCallParticipants } from './callStage.js'
@@ -32,6 +31,7 @@ import { CHANNEL_PERMISSION_GROUPS, EVERYONE_PERMISSIONS, OWNER_PERMISSIONS, has
 import { applyDiscordTemplate, fetchDiscordTemplate, templateCode } from './discordTemplate.js'
 
 import HomeHub from './HomeHub.jsx'
+import StoreView from './StoreView.jsx'
 
 const alertLabels = { inherit: 'Usar padrão da categoria', all: 'Todas as mensagens', mentions: 'Apenas @menções', none: 'Nada' }
 const serverColors = ['#5865f2', '#0ea5e9', '#14b8a6', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#64748b']
@@ -326,6 +326,7 @@ export default function App() {
     return () => window.removeEventListener('resize', onResize)
   }, [])
   const [homeOpen, setHomeOpen] = useState(false)
+  const [storeOpen, setStoreOpen] = useState(false)
   const [serversLoaded, setServersLoaded] = useState(false)
   const [onboarding, setOnboarding] = useState(false)
   const [homeSectionRequest, setHomeSectionRequest] = useState(null)
@@ -552,7 +553,7 @@ export default function App() {
     return <section className={`pc-member-preview ${embedded ? 'pc-member-preview-embedded' : ''}`} style={style} aria-label={`Perfil de ${displayName(person)}`} onClick={(event) => event.stopPropagation()}>
       <div className="pc-member-preview-scroll">
       <div className="pc-member-preview-banner" style={person.banner_url ? { backgroundImage: `url("${person.banner_url}")` } : undefined}>{onClose && <button type="button" aria-label="Fechar prévia do perfil" onClick={onClose}><X size={17} /></button>}</div>
-      <div className="pc-member-preview-body"><div className="pc-member-preview-identity-row"><Avatar profile={person} size={66} />{recado && <span className="pc-member-preview-recado-bubble">{person.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{person.custom_status_emoji}</span>}{recado}</span>}</div><h2>{displayName(person)}</h2><p className="pc-member-preview-username"><span>@{person.username || 'usuario'}</span>{person.pronouns && <span className="pc-member-preview-pronouns"><span className="pc-profile-separator">•</span>{person.pronouns}</span>}{person.profile_tag && <span className="pc-member-preview-tag" style={tagStyle(serverTagInfo(person.profile_tag))}><span>{[serverTagInfo(person.profile_tag)?.tag_badge, person.profile_tag].filter(Boolean).join(' ')}</span></span>}</p>
+      <div className="pc-member-preview-body"><div className="pc-member-preview-identity-row"><Avatar profile={person} size={66} />{recado && <span className="pc-member-preview-recado-bubble pc-recado-bubble">{person.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{person.custom_status_emoji}</span>}{recado}</span>}</div><h2>{displayName(person)}</h2><p className="pc-member-preview-username"><span>@{person.username || 'usuario'}</span>{person.pronouns && <span className="pc-member-preview-pronouns"><span className="pc-profile-separator">•</span>{person.pronouns}</span>}{person.profile_tag && <span className="pc-member-preview-tag" style={tagStyle(serverTagInfo(person.profile_tag))}><span>{[serverTagInfo(person.profile_tag)?.tag_badge, person.profile_tag].filter(Boolean).join(' ')}</span></span>}</p>
         {person.bio && <div className="pc-member-preview-detail"><span>BIO</span><strong>{person.bio}</strong></div>}
         {activity && <div className="pc-member-preview-detail"><span>ATIVIDADE</span><ActivityCard activity={activity} compact /></div>}
         <div className={`pc-member-preview-actions ${isSelf ? 'is-empty' : ''} ${!isSelf && incomingRequests.has(member.user_id) ? 'has-request' : ''}`} aria-label={`Ações para ${displayName(person)}`}>
@@ -747,11 +748,6 @@ export default function App() {
     setNotice(message)
     if (message) window.setTimeout(() => setNotice((current) => current === message ? '' : current), 6000)
   }, [])
-  useGamerVoiceCommand(() => {
-    setHomeOpen(true)
-    setMobileNav(false)
-    setHomeSectionRequest({ id: Date.now(), section: 'gamer' })
-  }, notify, !!profile?.id)
   function requireBackend() {
     if (hasSupabase) return true
     notify('Prévia visual: conecte um projeto Supabase para salvar alterações.')
@@ -1355,17 +1351,18 @@ export default function App() {
       if (!response.ok) throw new Error('Não foi possível baixar a figurinha.')
       const blob = await response.blob()
       const extension = blob.type === 'image/gif' ? 'gif' : blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg'
-      const file = new File([blob], `${item.name || 'figurinha'}.${extension}`, { type: blob.type || 'image/png' })
+      const isEmoji = item.expressionType === 'emoji'
+      const file = new File([blob], `${isEmoji ? 'emoji-' : ''}${item.name || 'figurinha'}.${extension}`, { type: blob.type || 'image/png' })
       const path = `${channel.id}/${user.id}/${crypto.randomUUID()}.${extension}`
       const { error: uploadError } = await supabase.storage.from('chat-attachments').upload(path, file, { contentType: file.type, upsert: false })
       if (uploadError) return notify(uploadError.message)
       const { error } = await supabase.from('messages').insert({
-        channel_id: channel.id, author_id: user.id, content: 'Figurinha',
+        channel_id: channel.id, author_id: user.id, content: isEmoji ? 'Emoji' : 'Figurinha',
         attachment_path: path, attachment_name: file.name.slice(0, 255), attachment_kind: 'sticker',
         attachment_mime: file.type, attachment_size: file.size,
       })
       if (error) { await supabase.storage.from('chat-attachments').remove([path]); return notify(error.message) }
-      notify('Figurinha enviada')
+      notify(isEmoji ? 'Emoji enviado' : 'Figurinha enviada')
     } catch (error) { notify(error.message || 'Não foi possível enviar a figurinha.') }
   }
   useEffect(() => {
@@ -1555,6 +1552,25 @@ export default function App() {
     const link = `${location.origin}/invite/${data.code}`
     await navigator.clipboard.writeText(link)
     notify('Link de convite copiado')
+  }
+  async function leaveServer() {
+    if (!requireBackend() || !serverId || !user?.id) return
+    if (server?.owner_id === user.id || myRole === 'owner') return notify('O dono não pode sair do próprio servidor.')
+    if (!window.confirm(`Sair do servidor ${server?.name || ''}?`)) return
+    if (call.joined && channels.some((item) => item.id === call.channelId)) await call.leave()
+    const leavingServerId = serverId
+    const { error } = await supabase.from('server_members').delete().eq('server_id', leavingServerId).eq('user_id', user.id)
+    if (error) return notify(error.message)
+    await notifyServerMembersChanged(leavingServerId, { action: 'leave', userId: user.id })
+    setServerMenu(false)
+    setServers((current) => current.filter((item) => item.id !== leavingServerId))
+    setCategories([])
+    setChannels([])
+    setMembers([])
+    setMessages([])
+    setServerId(null)
+    setHomeOpen(true)
+    notify('Você saiu do servidor.')
   }
   async function updateStatus(status, onlyIfOnline = false) {
     if (!onlyIfOnline && !requireBackend()) return false
@@ -1803,7 +1819,7 @@ export default function App() {
   }
 
   return <div className="pc-shell" onClick={() => { if (context) setContext(null); if (callModerationMenu) setCallModerationMenu(null); if (serverMenu) setServerMenu(false); if (attachmentMenuOpen) setAttachmentMenuOpen(false); if (memberPreview) setMemberPreview(null); if (profileOpen) { setProfileOpen(false); setStatusMenuOpen(false) } }}>
-    <header className="pc-topline">{!homeOpen && <><span className="pc-top-mark"><img src="/vision-x-logo.svg" alt="" /></span><strong>{server?.name || 'Vision X'}</strong></>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
+    <header className="pc-topline">{!homeOpen && <><span className="pc-top-mark"><img src="/vision-x-logo.svg" alt="" /></span><span className="pc-top-title"><strong>Feed</strong><ChevronDown size={24} aria-hidden="true" /></span></>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
     <div className={`app pc-app ${showMembers && !callViewOpen ? '' : 'members-hidden'} ${homeOpen ? 'home-open' : ''}`}>
       <nav className="rail pc-rail" aria-label="Servidores">
         <div className="rail-list">
@@ -1818,8 +1834,10 @@ export default function App() {
         </div>
         <button className="pc-rail-action" aria-label="Criar servidor" title="Criar servidor" onClick={() => setDialog({ kind: 'server', value: `Servidor de ${displayName(profile)}` })}><Plus size={22} /></button>
         <button className="pc-rail-action" aria-label="Entrar por convite" title="Entrar por convite" onClick={() => setDialog({ kind: 'join' })}><Link size={20} /></button>
-        <button className="pc-rail-action" aria-label="Explorar" title="Explorar" onClick={() => notify('Explorar servidores estará disponível após a publicação.')}><Sparkles size={20} /></button>
+        <button className="pc-rail-action" aria-label="Loja" title="Loja" onClick={() => setStoreOpen(true)}><Store size={20} /></button>
       </nav>
+
+      {storeOpen && <StoreView profile={profile} onClose={() => setStoreOpen(false)} onNotice={notify} />}
 
       {homeOpen && <HomeHub profile={profile} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} friendIds={friendIds} sentRequests={sentRequests} incomingRequests={incomingRequests} pendingRequests={pendingRequests.map((request) => ({ ...request, profile: pendingProfiles[request.requester_id] }))} onSendFriendRequest={sendFriendRequest} onRespondFriendRequest={respondFriendRequest} onCancelFriendRequest={cancelFriendRequest} onUnreadChange={handleHomeUnread} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => { setMobileNav(false); setShowMembers(false); setProfileOpen((open) => !open) }} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} />}
 
@@ -1836,6 +1854,10 @@ export default function App() {
             <hr />
             <button role="menuitem" onClick={() => { setServerMenu(false); notify('Ajustes de notificações estarão disponíveis em breve.') }}><Bell size={16} /> Ajustes de notificações</button>
             <button role="menuitem" onClick={() => { setServerMenu(false); notify('Ajustes de privacidade estarão disponíveis em breve.') }}><LockKeyhole size={16} /> Ajustes de Privacidade</button>
+            {server && user?.id && server.owner_id !== user.id && myRole !== 'owner' && <>
+              <hr />
+              <button role="menuitem" onClick={() => void leaveServer()}><LogOut size={16} /> Sair do servidor</button>
+            </>}
             <button role="menuitemcheckbox" aria-checked={hideMutedChannels} onClick={() => setHideMutedChannels(!hideMutedChannels)}><BellOff size={16} /> Ocultar canais silenciados <span className="pc-menu-switch" data-checked={hideMutedChannels} aria-hidden="true"><span /></span></button>
           </div>}
         </div>
@@ -1880,20 +1902,21 @@ export default function App() {
           {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><CallControls call={call} onChange={onCallTabChange} onNotice={notify} /><button className="pc-call-hangup" onClick={() => void call.leave()} title="Encerrar chamada" aria-label="Encerrar chamada"><span className="pc-hangup-icon" aria-hidden="true" /></button></div>}
         </div>{voiceChatOpen && VoiceChatPanel()}</div>
           : <div className="chat pc-chat"><div className="chat-head pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Hash size={21} /><b className="chat-title">{channel?.name || 'Selecione um canal'}</b><span className="chat-topic">{server?.name}</span><div className="pc-head-spacer" /><button className="pc-icon" title="Notificações" onClick={() => notify('Configurações de notificação disponíveis por canal.')}><Bell size={19} /></button><button className="pc-icon" title="Membros" aria-pressed={showMembers} onClick={() => setShowMembers(!showMembers)}><Users size={19} /></button><div className="pc-search"><Search size={16} /><SearchBar icon={false} placeholder={`Buscar em ${server?.name || 'Vision X'}`} value={search} onValueChange={setSearch} /></div></div>
-            <div className="messages pc-messages"><div className="pc-chat-intro"><div className="pc-intro-symbol"><Hash size={27} /></div><h1>Bem-vindo a #{channel?.name || 'geral'}!</h1><p>Este é o começo deste canal.</p></div>{filteredMessages.map((item) => {
+            <div key={channelId || 'empty-channel'} className="messages pc-messages"><div className="pc-chat-intro"><div className="pc-intro-symbol"><Hash size={27} /></div><h1>Bem-vindo a #{channel?.name || 'geral'}!</h1><p>Este é o começo deste canal.</p></div><div className={`pc-messages-content ${filteredMessages.length ? 'has-content' : ''}`}>{filteredMessages.map((item, index) => {
               const votes = item.pollVotes || []
               const ownVote = votes.find((vote) => vote.user_id === user?.id)?.option_id
-              const defaultContent = item.attachment_kind === 'photo' ? 'Foto' : item.attachment_kind === 'sticker' ? 'Figurinha' : item.attachment_name
+              const isEmojiAttachment = item.attachment_kind === 'sticker' && item.attachment_name?.startsWith('emoji-')
+              const defaultContent = item.attachment_kind === 'photo' ? 'Foto' : isEmojiAttachment ? 'Emoji' : item.attachment_kind === 'sticker' ? 'Figurinha' : item.attachment_name
               const reactionGroups = groupMessageReactions(item.reactions)
-              return <article key={item.id} className="msg pc-message" onContextMenu={(event) => { if (!item.attachment_kind && reactionGroups.length > 0) openMessageMenu(event, item) }}><button type="button" className="pc-message-author-avatar" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}><Avatar profile={item.profiles} size={38} showPresence={false} /></button><div><div className="pc-message-meta"><button type="button" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}>{displayName(item.profiles)}</button><time>{formatTime(item.created_at)}</time></div>
+              return <article key={item.id} className="msg pc-message" style={{ '--message-index': Math.min(index, 12) }} onContextMenu={(event) => { if (!item.attachment_kind && reactionGroups.length > 0) openMessageMenu(event, item) }}><button type="button" className="pc-message-author-avatar" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}><Avatar profile={item.profiles} size={38} showPresence={false} /></button><div><div className="pc-message-meta"><button type="button" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}>{displayName(item.profiles)}</button><time>{formatTime(item.created_at)}</time></div>
                 {item.kind === 'poll' ? <div className="pc-poll"><strong>{item.content}</strong><div className="pc-poll-options">{(item.pollOptions || []).map((option) => { const count = votes.filter((vote) => vote.option_id === option.id).length; const percent = votes.length ? Math.round(count / votes.length * 100) : 0; return <button key={option.id} type="button" className={ownVote === option.id ? 'selected' : ''} aria-pressed={ownVote === option.id} disabled={votingPollId === item.id} onClick={() => votePoll(item.id, option.id, ownVote)}><span className="pc-poll-option-fill" style={{ width: `${percent}%` }} /><span className="pc-poll-option-label">{option.label}</span><span className="pc-poll-option-count">{percent}%</span></button> })}</div><small>{votes.length} {votes.length === 1 ? 'voto' : 'votos'} · Escolha uma opção para votar</small></div> : <>
-                  {item.attachment_kind === 'sticker' && item.attachmentUrl && <img className="pc-message-sticker" src={item.attachmentUrl} alt={item.attachment_name || 'Figurinha'} loading="lazy" />}
+                  {item.attachment_kind === 'sticker' && item.attachmentUrl && <img className={`pc-message-sticker ${isEmojiAttachment ? 'pc-message-emoji' : ''}`} src={item.attachmentUrl} alt={isEmojiAttachment ? item.attachment_name.slice(6) : item.attachment_name || 'Figurinha'} loading="lazy" />}
                   {item.attachment_kind === 'photo' && item.attachmentUrl && <a className="pc-message-photo" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><img src={item.attachmentUrl} alt={item.attachment_name || 'Foto enviada'} loading="lazy" /></a>}
                   {item.attachment_kind === 'document' && item.attachmentUrl && <a className="pc-message-document" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><FileText size={23} /><span>{item.attachment_name}</span><small>{item.attachment_size ? `${Math.max(1, Math.round(item.attachment_size / 1024))} KB` : ''}</small></a>}
                   {item.attachment_path && !item.attachmentUrl && <p>Não foi possível abrir este arquivo.</p>}
                   {item.attachment_kind !== 'sticker' && (!item.attachment_path || item.content !== defaultContent) && <p>{item.content}{item.edited_at && <small className="pc-message-edited"> (editada)</small>}</p>}
                 </>}{reactionGroups.length > 0 && <div className="pc-message-reactions">{reactionGroups.map((reaction) => <button type="button" key={reaction.emoji} className={reaction.users.includes(user?.id) ? 'active' : ''} aria-pressed={reaction.users.includes(user?.id)} disabled={!can('add_reactions')} onClick={() => toggleMessageReaction(item, reaction.emoji)}><span>{reaction.emoji}</span>{reaction.users.length}</button>)}</div>}</div><div className="pc-message-actions" role="toolbar" aria-label="Ações da mensagem">{can('add_reactions') && quickReactions.map((emoji) => <button type="button" className="pc-message-quick-reaction" key={emoji} title={`Reagir com ${emoji}`} aria-label={`Reagir com ${emoji}`} onClick={() => toggleMessageReaction(item, emoji)}>{emoji}</button>)}{item.author_id === user?.id && <button type="button" title="Editar mensagem" aria-label="Editar mensagem" onClick={() => editMessage(item)}><Pencil size={15} /></button>}<button type="button" title="Responder" aria-label="Responder" onClick={() => replyToMessage(item)}><Reply size={16} /></button>{(item.author_id === user?.id || can('manage_messages')) && <button type="button" className="danger" title="Excluir mensagem" aria-label="Excluir mensagem" onClick={() => deleteMessage(item)}><Trash2 size={15} /></button>}<button type="button" className="pc-message-menu-trigger" title="Mais opções" aria-label="Mais opções da mensagem" aria-expanded={messageMenu?.item?.id === item.id} onClick={(event) => openMessageMenu(event, item)}><MoreHorizontal size={16} /></button></div></article>
-            })}<div ref={messageEndRef} /></div>
+            })}<div ref={messageEndRef} /></div></div>
             <form className="pc-composer" onSubmit={submitMessage} onClick={(event) => event.stopPropagation()}>
               {selectedAttachment && <div className="pc-attachment-chip"><span>{selectedAttachment.kind === 'photo' ? <ImageIcon size={16} /> : <FileText size={16} />}{selectedAttachment.file.name}</span><button type="button" aria-label="Remover anexo" onClick={() => setSelectedAttachment(null)}><X size={15} /></button></div>}
               <div className="pc-attachment-anchor"><button type="button" title="Anexos" aria-label="Anexos" aria-haspopup="menu" aria-expanded={attachmentMenuOpen} disabled={!can('attach_files') && !can('create_polls')} onClick={() => setAttachmentMenuOpen((open) => !open)}><Plus size={20} /></button>
@@ -1914,7 +1937,7 @@ export default function App() {
     {profileOpen && <div className="pc-profile-pop" style={{ '--profile-pop-bg': profileAppearance.theme, '--profile-pop-banner': profileAppearance.banner }} onClick={(event) => event.stopPropagation()}>
       <div className="pc-profile-pop-scroll">
       <div className="pc-profile-banner" style={profile?.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined} />
-      <div className="pc-profile-body"><div className="pc-profile-avatar-row"><Avatar profile={profile} size={72} showPresence={false} freezeGif={false} />{recadoEnabled ? <button type="button" className={`pc-profile-recado ${currentRecado || profileAppearance.thought ? 'has-recado' : ''}`} onClick={() => setRecadoOpen(true)}>{currentRecado ? profile?.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{profile.custom_status_emoji}</span> : profileAppearance.thought ? null : <span className="pc-recado-plus"><Plus size={12} /></span>}<span className="pc-recado-text">{currentRecado || profileAppearance.thought || 'Adicionar recado'}</span></button> : profileAppearance.thought && <div className="pc-profile-recado has-recado"><span className="pc-recado-text">{profileAppearance.thought}</span></div>}</div><div className="pc-profile-name-row"><h2 style={{ fontWeight: profileAppearance.style === 'normal' ? 500 : 800, fontStyle: profileAppearance.style === 'italic' ? 'italic' : 'normal', letterSpacing: profileAppearance.style === 'spaced' ? '2px' : undefined }}>{displayName(profile)}</h2></div><p className="pc-profile-username"><span>{profile?.username || ''}</span>{profileAppearance.pronouns && <span className="pc-profile-pronouns"><span className="pc-profile-separator">•</span>{profileAppearance.pronouns}</span>}{profileAppearance.region && <button type="button" className="pc-profile-tag" style={tagStyle(serverTagInfo(profileAppearance.region))} aria-label={`Editar tag ${profileAppearance.region}`} onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><span>{[serverTagInfo(profileAppearance.region)?.tag_badge, profileAppearance.region].filter(Boolean).join(' ')}</span></button>}</p>
+      <div className="pc-profile-body"><div className="pc-profile-avatar-row"><Avatar profile={profile} size={72} showPresence={false} freezeGif={false} />{recadoEnabled ? <button type="button" className={`pc-profile-recado pc-recado-bubble ${currentRecado || profileAppearance.thought ? 'has-recado' : ''}`} onClick={() => setRecadoOpen(true)}>{currentRecado ? profile?.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{profile.custom_status_emoji}</span> : profileAppearance.thought ? null : <span className="pc-recado-plus"><Plus size={12} /></span>}<span className="pc-recado-text">{currentRecado || profileAppearance.thought || 'Adicionar recado'}</span></button> : profileAppearance.thought && <div className="pc-profile-recado pc-recado-bubble has-recado"><span className="pc-recado-text">{profileAppearance.thought}</span></div>}</div><div className="pc-profile-name-row"><h2 style={{ fontWeight: profileAppearance.style === 'normal' ? 500 : 800, fontStyle: profileAppearance.style === 'italic' ? 'italic' : 'normal', letterSpacing: profileAppearance.style === 'spaced' ? '2px' : undefined }}>{displayName(profile)}</h2></div><p className="pc-profile-username"><span>{profile?.username || ''}</span>{profileAppearance.pronouns && <span className="pc-profile-pronouns"><span className="pc-profile-separator">•</span>{profileAppearance.pronouns}</span>}{profileAppearance.region && <button type="button" className="pc-profile-tag" style={tagStyle(serverTagInfo(profileAppearance.region))} aria-label={`Editar tag ${profileAppearance.region}`} onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><span>{[serverTagInfo(profileAppearance.region)?.tag_badge, profileAppearance.region].filter(Boolean).join(' ')}</span></button>}</p>
         {profileAppearance.bio && <div className="pc-profile-detail"><strong>Bio</strong><p>{profileAppearance.bio}</p></div>}
         {activeActivity(profile, recadoNow) && <div className="pc-profile-detail"><strong>Atividade</strong><ActivityCard activity={activeActivity(profile, recadoNow)} /></div>}
         {profileAppearance.music && <div className="pc-profile-detail pc-profile-music"><strong>Música</strong><ProfileMusicPlayer key={profileAppearance.music.videoId} music={profileAppearance.music} ownerName={displayName(profile)} /></div>}

@@ -392,13 +392,25 @@ export function useVoiceCall(supabase, user, onError) {
         else throw error
       }
       if (generation !== state.current.generation) { inputStream?.getTracks().forEach((track) => track.stop()); return }
-      const gainContext = new AudioContext()
+      async function applyRNNoise(context, source, destination, enabled) {
+    if (!enabled || !context.audioWorklet) return source.connect(destination)
+    try {
+      await context.audioWorklet.addModule(new URL('./rnnoise-worklet.js', import.meta.url))
+    } catch { return source.connect(destination) }
+    const node = new AudioWorkletNode(context, 'rnnoise-processor', { processorOptions: { enabled } })
+    state.current.rnnoiseNode = node
+    source.connect(node).connect(destination)
+    return node
+  }
+
+  const gainContext = new AudioContext()
       const gainNode = gainContext.createGain()
       gainNode.gain.value = Math.max(0, Math.min(2, Number(preferences.microphoneGain ?? 100) / 100))
       const destination = gainContext.createMediaStreamDestination()
       if (inputStream) {
         const source = gainContext.createMediaStreamSource(inputStream)
-        source.connect(gainNode).connect(destination)
+        await applyRNNoise(gainContext, source, gainNode, preferences.noiseSuppression !== false)
+        gainNode.connect(destination)
       }
       const stream = destination.stream
       stream.getAudioTracks().forEach((track) => { track.enabled = false })
@@ -536,12 +548,14 @@ export function useVoiceCall(supabase, user, onError) {
     current.stream?.getTracks().forEach((track) => track.stop())
     current.inputStream?.getTracks().forEach((track) => track.stop())
     current.screenAudioSource?.disconnect()
+    current.rnnoiseNode?.disconnect()
     if (current.gainContext) void current.gainContext.close().catch(() => {})
     current.inputStream = null
     current.gainContext = null
     current.gainNode = null
     current.audioDestination = null
     current.screenAudioSource = null
+    current.rnnoiseNode = null
     current.screen?.getTracks().forEach((track) => { track.onended = null; track.stop() })
     current.camera?.getTracks().forEach((track) => { track.onended = null; track.stop() })
     current.stream = null

@@ -62,7 +62,7 @@ export default function ExpressionPicker({ servers = [], initialTab = 'emoji', p
     const term = query.trim().toLocaleLowerCase('pt-BR')
     if (!group) return []
     if (!isSticker && group === 'recent') return recent.filter((emoji) => !term || emoji.toLocaleLowerCase('pt-BR').includes(term)).map((emoji) => ({ id: `recent-${emoji}`, name: emoji, emoji }))
-    return rows.filter((row) => row.server_id === group && (!term || row.name.toLocaleLowerCase('pt-BR').includes(term)))
+    return rows.filter((row) => row.server_id === group && (!term || row.name.toLocaleLowerCase('pt-BR').includes(term))).map((row) => ({ ...row, expressionType: isSticker ? 'sticker' : 'emoji' }))
   }, [group, isSticker, query, recent, rows])
 
   function choose(item) {
