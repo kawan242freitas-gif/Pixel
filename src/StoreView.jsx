@@ -51,24 +51,6 @@ export default function StoreView({ profile, onClose, onNotice }) {
   }
 
   return <div className="pc-store-shell" role="dialog" aria-modal="true" aria-label="Vision Store">
-    <aside className="pc-store-sidebar">
-      <div className="pc-store-brand"><span className="pc-store-brand-mark">V</span><strong>Vision Store</strong></div>
-      <div className="pc-store-workspace"><span className="pc-store-workspace-icon"><ShoppingBag size={19} /></span><span><b>Vision X</b><small>Eleve sua experiência.</small></span></div>
-      <span className="pc-store-label">DESCOBRIR</span>
-      <nav className="pc-store-nav" aria-label="Categorias da loja">
-        <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}><Sparkles size={17} /> Início</button>
-        <button className={filter === 'avatar' ? 'active' : ''} onClick={() => setFilter('avatar')}><span className="pc-store-nav-gem">✦</span> Decorações de avatar</button>
-        <button className={filter === 'effect' ? 'active' : ''} onClick={() => setFilter('effect')}><Sparkles size={17} /> Efeitos de perfil</button>
-        <button className={filter === 'banner' ? 'active' : ''} onClick={() => setFilter('banner')}><Box size={17} /> Banners</button>
-        <button className={filter === 'bundle' ? 'active' : ''} onClick={() => setFilter('bundle')}><Box size={17} /> Coleções</button>
-      </nav>
-      <span className="pc-store-label pc-store-label-secondary">SUA LOJA</span>
-      <nav className="pc-store-nav">
-        <button onClick={() => onNotice?.('A lista de desejos ficará disponível com a conta de loja.')}><Heart size={17} /> Lista de desejos <small>{wishlist.size}</small></button>
-        <button onClick={() => onNotice?.('Sua coleção aparecerá aqui após adquirir um item.')}><Box size={17} /> Minha coleção</button>
-      </nav>
-      <div className="pc-store-sidebar-bottom"><button className="pc-store-back" onClick={onClose}><ChevronRight size={17} /> Voltar para o Feed</button><div className="pc-store-account"><span>{(profile?.display_name || profile?.username || 'V').slice(0, 1).toUpperCase()}</span><b>{profile?.display_name || profile?.username || 'Seu perfil'}</b></div></div>
-    </aside>
     <section className="pc-store-main">
       <header className="pc-store-header"><div className="pc-store-breadcrumb"><span>Vision X</span><ChevronRight size={14} /><b>Loja</b></div><div className="pc-store-header-actions"><label className="pc-store-search"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar na loja..." aria-label="Buscar na loja" /></label><button type="button" className="pc-store-header-button" aria-label="Lista de desejos" onClick={() => onNotice?.(`${wishlist.size} item(ns) na lista de desejos.`)}><Heart size={18} /></button><button type="button" className="pc-store-header-button pc-store-bag" aria-label="Sacola" onClick={() => onNotice?.(`${bag.size} item(ns) na sacola.`)}><ShoppingBag size={18} />{bag.size > 0 && <span>{bag.size}</span>}</button><button type="button" className="pc-store-close" onClick={onClose} aria-label="Fechar loja"><X size={19} /></button></div></header>
       <main className="pc-store-content">
