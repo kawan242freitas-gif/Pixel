@@ -686,6 +686,7 @@ html[data-desktop] body:not(:has(.pc-topline))::before { content:""; position:fi
 }
 
 .pc-store-shell { position: fixed; z-index: 1200; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); background: #08090b; color: #f2f3f5; overflow: auto; }
+html[data-desktop] .pc-store-shell { top: 32px; }
 .pc-store-sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; padding: 25px 15px 14px; background: #0d0e10; border-right: 1px solid #202227; }
 .pc-store-brand { display: flex; align-items: center; gap: 10px; padding: 0 12px 26px; font-size: 21px; letter-spacing: -.9px; }
 .pc-store-brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(135deg, #fff, #a8ccff); color: #11151d; font-weight: 900; }
