@@ -7,11 +7,16 @@ function stillAvatar(url) {
     const response = await fetch(url)
     if (!response.ok) throw new Error('Não foi possível carregar o avatar.')
     const bitmap = await createImageBitmap(await response.blob())
-    const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height))
+    const side = 256
     const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    canvas.width = side
+    canvas.height = side
+    const context = canvas.getContext('2d')
+    // Preenche um quadrado com "cover" centralizado: nunca distorce nem achata o GIF.
+    const scale = Math.max(side / bitmap.width, side / bitmap.height)
+    const width = bitmap.width * scale
+    const height = bitmap.height * scale
+    context.drawImage(bitmap, (side - width) / 2, (side - height) / 2, width, height)
     bitmap.close()
     return canvas.toDataURL('image/png')
   })().catch(() => null))
