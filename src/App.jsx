@@ -365,6 +365,7 @@ export default function App() {
   const [mobileNav, setMobileNav] = useState(false)
   const [homeUnread, setHomeUnread] = useState({ people: 0, messages: 0 })
   const [channelDragId, setChannelDragId] = useState(null)
+  const channelDragIdRef = useRef(null)
   const [channelDrop, setChannelDrop] = useState(null)
   const handleHomeUnread = useCallback((counts) => setHomeUnread(counts), [])
   const [mutes, setMutes] = useState(readMutes)
@@ -1159,12 +1160,13 @@ export default function App() {
 
   function channelDragStart(event, item) {
     if (!can('manage_channels')) { event.preventDefault(); return }
+    channelDragIdRef.current = item.id
     setChannelDragId(item.id)
     event.dataTransfer.effectAllowed = 'move'
     event.dataTransfer.setData('text/plain', item.id)
   }
   function channelDragOver(event, group, item) {
-    if (!channelDragId) return undefined
+    if (!channelDragIdRef.current) return undefined
     event.preventDefault()
     event.stopPropagation()
     event.dataTransfer.dropEffect = 'move'
@@ -1175,11 +1177,12 @@ export default function App() {
     return undefined
   }
   async function channelDropEvent(event, group, item) {
-    if (!channelDragId) return undefined
+    if (!channelDragIdRef.current) return undefined
     event.preventDefault()
     event.stopPropagation()
-    const dragId = channelDragId
+    const dragId = channelDragIdRef.current
     const target = channelDrop || { groupId: group.id, itemId: item?.id || null, after: false }
+    channelDragIdRef.current = null
     setChannelDragId(null)
     setChannelDrop(null)
     await reorderChannel(dragId, target.groupId, target.itemId, target.after)
@@ -1810,7 +1813,7 @@ export default function App() {
           {canViewChannels && <button className="pc-event-link" onClick={() => notify('Eventos estará disponível em uma próxima etapa.')}><CalendarDays size={24} strokeWidth={2} /> Eventos</button>}
           {groups.map((group) => <section key={group.id} className={`pc-channel-group ${channelDrop?.groupId === group.id && !channelDrop.itemId ? 'drop-group' : ''}`} onDragOver={(event) => channelDragOver(event, group, null)} onDrop={(event) => void channelDropEvent(event, group, null)}>
             <div className="pc-group-heading"><span>{group.name}</span>{can('manage_channels') && <button title={`Criar canal em ${group.name}`} onClick={() => setDialog({ kind: 'channel', categoryId: group.id === 'text' || group.id === 'voice' ? null : group.id, type: group.id === 'voice' ? 'voice' : 'text' })}><Plus size={16} /></button>}</div>
-            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><div className={`pc-channel-row ${isCallChannel(item) ? 'has-actions' : ''} ${isCinemaChannel(item) ? 'cinema' : ''} ${channelDragId === item.id ? 'dragging' : ''} ${channelDrop?.itemId === item.id ? (channelDrop.after ? 'drop-after' : 'drop-before') : ''}`} draggable={can('manage_channels')} onDragStart={(event) => channelDragStart(event, item)} onDragEnd={() => { setChannelDragId(null); setChannelDrop(null) }} onDragOver={(event) => channelDragOver(event, group, item)} onDrop={(event) => void channelDropEvent(event, group, item)}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} onClick={() => { setChannelId(item.id); setMobileNav(false); if (isCallChannel(item) && !can('connect')) return notify('Você não tem permissão para conectar em canais de voz neste servidor.'); if (isCallChannel(item) && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
+            {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><div className={`pc-channel-row ${isCallChannel(item) ? 'has-actions' : ''} ${isCinemaChannel(item) ? 'cinema' : ''} ${channelDragId === item.id ? 'dragging' : ''} ${channelDrop?.itemId === item.id ? (channelDrop.after ? 'drop-after' : 'drop-before') : ''}`} onDragOver={(event) => channelDragOver(event, group, item)} onDrop={(event) => void channelDropEvent(event, group, item)}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} draggable={can('manage_channels')} onDragStart={(event) => channelDragStart(event, item)} onDragEnd={() => { channelDragIdRef.current = null; setChannelDragId(null); setChannelDrop(null) }} onClick={() => { setChannelId(item.id); setMobileNav(false); if (isCallChannel(item) && !can('connect')) return notify('Você não tem permissão para conectar em canais de voz neste servidor.'); if (isCallChannel(item) && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
               onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setContext({ x: Math.min(event.clientX, innerWidth - 235), y: Math.min(event.clientY, innerHeight - 390), channel: item }) }}>
               {item.is_private ? <LockKeyhole size={17} /> : isCinemaChannel(item) ? <Popcorn size={18} /> : item.type === 'voice' ? <Volume2 size={18} /> : <Hash size={18} />}
               <span>{item.name}</span>{mutedChannels.includes(item.id) && <BellOff size={13} className="pc-channel-end" />}
