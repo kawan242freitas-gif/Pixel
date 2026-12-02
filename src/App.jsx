@@ -370,6 +370,7 @@ export default function App() {
   const justReorderedRef = useRef(false)
   const canManageRef = useRef(false)
   const [channelDrop, setChannelDrop] = useState(null)
+  const membersChannelRef = useRef(null)
   const handleHomeUnread = useCallback((counts) => setHomeUnread(counts), [])
   const [mutes, setMutes] = useState(readMutes)
   const mutedChannels = Object.keys(mutes)
@@ -899,24 +900,23 @@ export default function App() {
     const channel = supabase.channel(`profiles:${serverId}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, ({ new: updated }) => {
         if (updated.id === user?.id) setProfile((current) => ({ ...current, ...updated }))
-        setMembers((current) => current.map((member) => member.user_id === updated.id ? { ...member, profiles: { ...member.profiles, ...updated } } : member))
+        if (updated.is_unavailable) setMembers((current) => removeServerMember(current, updated.id))
+        else setMembers((current) => current.map((member) => member.user_id === updated.id ? { ...member, profiles: { ...member.profiles, ...updated } } : member))
         setMessages((current) => current.map((message) => message.author_id === updated.id ? { ...message, profiles: { ...message.profiles, ...updated } } : message))
       }).subscribe()
     return () => { supabase.removeChannel(channel) }
   }, [serverId, user?.id])
 
-  // Entradas e saídas do servidor aparecem na hora, sem esperar recarregar a lista.
+  // Reusa o canal já inscrito (ou cria um e mantém em cache) para avisar entradas/saídas na hora.
   const notifyServerMembersChanged = useCallback(async (targetServerId, payload) => {
     if (!supabase || !targetServerId) return
-    const existing = supabase.getChannels?.().find((item) => item.topic === `realtime:server-members:${targetServerId}` && item.state === 'joined')
-    if (existing) {
-      try { await existing.send({ type: 'broadcast', event: 'members-changed', payload }) } catch { /* fallback pelo realtime do banco */ }
-      return
-    }
-    const channel = supabase.channel(`server-members:${targetServerId}`)
-    try {
+    let channel = null
+    const cached = membersChannelRef.current
+    if (cached?.serverId === targetServerId && cached.channel?.state === 'joined') channel = cached.channel
+    if (!channel) {
+      channel = supabase.channel(`server-members:${targetServerId}`)
       await new Promise((resolve) => {
-        const timer = window.setTimeout(resolve, 2_000)
+        const timer = window.setTimeout(resolve, 900)
         channel.subscribe((status) => {
           if (status === 'SUBSCRIBED' || ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
             window.clearTimeout(timer)
@@ -924,9 +924,9 @@ export default function App() {
           }
         })
       })
-      await channel.send({ type: 'broadcast', event: 'members-changed', payload })
-    } catch { /* o realtime do banco sincroniza como fallback */ }
-    finally { void supabase.removeChannel(channel) }
+      membersChannelRef.current = { serverId: targetServerId, channel }
+    }
+    try { await channel.send({ type: 'broadcast', event: 'members-changed', payload }) } catch { /* fallback pelo realtime do banco */ }
   }, [])
 
   useEffect(() => {
@@ -978,16 +978,17 @@ export default function App() {
         }
         void refreshMembers()
       })
-      .subscribe((status) => { if (status === 'SUBSCRIBED') void refreshMembers() })
+      .subscribe((status) => { if (status === 'SUBSCRIBED') { membersChannelRef.current = { serverId, channel }; void refreshMembers() } })
     const onVisible = () => { if (document.visibilityState === 'visible') void refreshMembers() }
     window.addEventListener('focus', onVisible)
     document.addEventListener('visibilitychange', onVisible)
-    const refreshTimer = window.setInterval(() => { if (document.visibilityState === 'visible') void refreshMembers() }, 5_000)
+    const refreshTimer = window.setInterval(() => { if (document.visibilityState === 'visible') void refreshMembers() }, 2_000)
     return () => {
       active = false
       window.clearInterval(refreshTimer)
       window.removeEventListener('focus', onVisible)
       document.removeEventListener('visibilitychange', onVisible)
+      if (membersChannelRef.current?.channel === channel) membersChannelRef.current = null
       void supabase.removeChannel(channel)
     }
   }, [serverId])
