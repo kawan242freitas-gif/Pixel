@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import {
-  Bell, Bookmark, CalendarDays, Check, ChevronLeft, ChevronRight, Compass, FileText, Film, Heart, Home, Image as ImageIcon,
+  Bell, Bookmark, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Compass, FileText, Film, Heart, Home, Image as ImageIcon,
   ListChecks, MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Phone, Search, Send, Share2, Smile, Link2,
   Users, Video, X,
 } from 'lucide-react'
@@ -549,7 +549,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
 
   return <section className={`pc-hub ${chatsCollapsed ? 'chats-collapsed' : ''} ${selectedPerson ? 'direct-open' : ''} ${section === 'discover' && !selectedPerson ? 'explore-open' : ''}`} aria-label="Home do Vision X">
     <header className="pc-hub-topbar" aria-hidden={!!selectedPerson} inert={selectedPerson ? '' : undefined}>
-      <strong>Vision X</strong>
+      <span className="pc-hub-brand"><strong>Feed</strong><ChevronDown size={24} aria-hidden="true" /></span>
       <nav className={`pc-hub-glass-tabs ${selectedPerson || tabIndex === undefined ? 'inactive' : ''}`} style={{ '--pc-tab-index': tabIndex ?? 0 }} aria-label="Navegação da Home">
         <button className={!selectedPerson && section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')} aria-label="Home"><Home /><span>Home</span></button>
         <button className={!selectedPerson && section === 'discover' ? 'active' : ''} onClick={() => openSection('discover')} aria-label="Explorar"><Compass /><span>Explorar</span></button>
