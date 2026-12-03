@@ -253,7 +253,7 @@
 .pc-hub-post-author:hover { color: #fff; }
 .pc-hub-post-author > span { display: grid; min-width: 0; gap: 2px; }
 .pc-hub-post-author b, .pc-hub-post-author small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-hub-post-author b { font-size: 14px; }
+.pc-hub-post-author b { color: #fff; font-size: 14px; }
 .pc-hub-post-author small { color: #85858e; font-size: 11px; }
 .pc-hub-post > header b { font-size: 14px; }
 .pc-hub-post > header span { color: #85858e; font-size: 11px; }
