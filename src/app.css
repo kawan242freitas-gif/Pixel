@@ -1,26 +1,26 @@
-@import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 :root {
-  --font-sans: 'Atkinson Hyperlegible', 'Segoe UI', sans-serif;
-  --font-heading: 'Bricolage Grotesque', 'Segoe UI', sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+  --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
   --font-display: var(--font-heading);
   --font-mono: 'JetBrains Mono', 'Cascadia Code', monospace;
   --font-body: var(--font-sans);
-  --glass-text-scale: .875;
-  --glass-type-ratio: 1.2;
+  --glass-text-scale: 1;
+  --glass-type-ratio: 1.25;
   --glass-leading: 1.5;
   --glass-heading-leading: 1.08;
   --glass-hyphens: auto;
-  --glass-measure: 65ch;
-  --type-step-n2: .625rem;
-  --type-step-n1: .75rem;
-  --type-step-0: .875rem;
-  --type-step-1: 1.05rem;
-  --type-step-2: 1.26rem;
-  --type-step-3: 1.512rem;
-  --type-step-4: 1.814rem;
-  --type-step-5: 2.177rem;
-  --type-step-6: 2.612rem;
+  --glass-measure: 68ch;
+  --type-step-n2: .64rem;
+  --type-step-n1: .8rem;
+  --type-step-0: 1rem;
+  --type-step-1: 1.25rem;
+  --type-step-2: 1.563rem;
+  --type-step-3: 1.953rem;
+  --type-step-4: 2.441rem;
+  --type-step-5: 3.052rem;
+  --type-step-6: 3.815rem;
   --ink: #000;
   --panel: #0b0b0b;
   --panel-2: #141414;
@@ -53,6 +53,7 @@ body {
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
 }
+.type-glass { font-family: var(--font-sans); font-size: var(--type-step-0); line-height: var(--glass-leading); letter-spacing: 0; font-kerning: normal; font-feature-settings: 'kern', 'liga', 'clig', 'calt'; }
 :where(h1, h2, h3, h4, h5, h6) {
   margin-block: 0;
   font-family: var(--font-heading);
@@ -86,6 +87,17 @@ button, input, textarea, select { font: inherit; letter-spacing: inherit; }
 .type-overline { font-size: var(--type-step-n2); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .type-caption-1 { font-size: var(--type-step-n1); line-height: 1.35; }
 .type-caption-2 { font-size: var(--type-step-n2); line-height: 1.35; }
+.glass-prose { width: min(100%, var(--glass-measure)); color: var(--text); font-family: var(--font-sans); font-size: var(--type-step-0); line-height: var(--glass-leading); text-wrap: pretty; hyphens: var(--glass-hyphens); }
+.glass-prose :where(h1, h2, h3, h4, h5, h6) { margin: 1.5em 0 .55em; font-family: var(--font-heading); line-height: var(--glass-heading-leading); letter-spacing: -.02em; text-wrap: balance; scroll-margin-top: 5rem; }
+.glass-prose :where(h1, h2, h3, h4, h5, h6):first-child { margin-top: 0; }
+.glass-prose h1 { font-size: var(--type-step-5); }.glass-prose h2 { font-size: var(--type-step-4); }.glass-prose h3 { font-size: var(--type-step-3); }.glass-prose h4 { font-size: var(--type-step-2); }.glass-prose h5 { font-size: var(--type-step-1); }.glass-prose h6 { font-size: var(--type-step-0); }
+.glass-prose :where(p, ul, ol, blockquote, pre, table, figure, dl, details) { margin: 1em 0; }
+.glass-prose :where(ul, ol) { padding-inline-start: 1.4em; }.glass-prose ul { list-style: disc; }.glass-prose ol { list-style: decimal; }.glass-prose li + li { margin-top: .45em; }
+.glass-prose :where(a) { color: var(--accent); text-decoration: underline; text-decoration-color: #ffffff66; text-underline-offset: .18em; }.glass-prose :where(a:hover) { text-decoration-color: currentColor; }
+.glass-prose :where(blockquote) { margin-inline: 0; padding: .15em 0 .15em 1em; border-inline-start: 2px solid var(--accent); color: var(--text-2); font-family: var(--font-heading); font-size: var(--type-step-1); }
+.glass-prose :where(code, kbd, pre) { font-family: var(--font-mono); font-size: .88em; font-variant-numeric: tabular-nums; }.glass-prose :where(code) { padding: .15em .4em; border-radius: 5px; background: #ffffff0d; }.glass-prose :where(pre) { max-width: 100%; overflow-x: auto; padding: 1em; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }.glass-prose pre code { padding: 0; background: transparent; }
+.glass-prose :where(table) { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }.glass-prose :where(th, td) { padding: .6em .75em; border-bottom: 1px solid var(--line); text-align: left; }.glass-prose :where(th) { font-weight: 700; }
+.glass-prose :where(img, video) { display: block; max-width: 100%; height: auto; border-radius: 10px; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .5; }
 button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #70eab0; outline-offset: 2px; }
