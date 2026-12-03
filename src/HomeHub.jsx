@@ -238,6 +238,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
     if (!hasSupabase || !supabase || !profile?.id) { setDbStories([]); return undefined }
     let active = true
     const loadStories = async () => {
+      void supabase.rpc('cleanup_expired_stories')
       const { data, error } = await supabase.from('stories').select('id,user_id,media_url,caption,created_at,expires_at,storage_path,kind,poll_options,poll_votes')
         .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(100)
       if (!active || error) return
