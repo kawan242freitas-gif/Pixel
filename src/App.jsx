@@ -1855,7 +1855,7 @@ export default function App() {
   }
 
   return <div className="pc-shell" onClick={() => { if (context) setContext(null); if (callModerationMenu) setCallModerationMenu(null); if (serverMenu) setServerMenu(false); if (attachmentMenuOpen) setAttachmentMenuOpen(false); if (memberPreview) setMemberPreview(null); if (profileOpen) { setProfileOpen(false); setStatusMenuOpen(false) } }}>
-    <header className="pc-topline">{!homeOpen && <><span className="pc-top-mark"><img src="/vision-x-logo.svg" alt="" /></span><span className="pc-top-title"><strong>Feed</strong><ChevronDown size={24} aria-hidden="true" /></span></>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
+    <header className="pc-topline">{!homeOpen && <><span className="pc-top-mark"><img src="/vision-x-logo.svg" alt="" /></span><span className="pc-top-title"><strong>Pulse X</strong><ChevronDown size={24} aria-hidden="true" /></span></>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
     <div className={`app pc-app ${showMembers && !callViewOpen ? '' : 'members-hidden'} ${homeOpen ? 'home-open' : ''}`}>
       <nav className="rail pc-rail" aria-label="Servidores">
         <div className="rail-list">
