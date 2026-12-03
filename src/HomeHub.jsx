@@ -29,16 +29,23 @@ function GlassVideoPlayer({ src, label = 'Vídeo', className = '' }) {
   const [muted, setMuted] = useState(false)
   const [progress, setProgress] = useState(0)
   const [duration, setDuration] = useState(0)
+  const [controlsVisible, setControlsVisible] = useState(false)
+  const controlsTimer = useRef(null)
+  const revealControls = () => {
+    setControlsVisible(true)
+    window.clearTimeout(controlsTimer.current)
+    controlsTimer.current = window.setTimeout(() => setControlsVisible(false), 1400)
+  }
+  useEffect(() => () => window.clearTimeout(controlsTimer.current), [])
   const togglePlayback = () => {
     const video = videoRef.current
     if (!video) return
     if (video.paused) { void video.play(); setPlaying(true) } else { video.pause(); setPlaying(false) }
   }
   const formatTime = (value) => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`
-  return <div className={`pc-glass-video ${className}`}>
+  return <div className={`pc-glass-video ${controlsVisible ? 'controls-visible' : ''} ${className}`} onPointerMove={revealControls} onPointerLeave={() => { window.clearTimeout(controlsTimer.current); setControlsVisible(false) }}>
     <video ref={videoRef} src={src} loop playsInline preload="metadata" aria-label={label} onLoadedMetadata={(event) => setDuration(event.currentTarget.duration || 0)} onTimeUpdate={(event) => setProgress(event.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} muted={muted} />
-    <button type="button" className="pc-glass-video-play" onClick={togglePlayback} aria-label={playing ? 'Pausar vídeo' : 'Reproduzir vídeo'}>{playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}</button>
-    <div className="pc-glass-video-controls">
+    <div className="pc-glass-video-controls" aria-hidden={!controlsVisible}>
       <button type="button" onClick={togglePlayback} aria-label={playing ? 'Pausar vídeo' : 'Reproduzir vídeo'}>{playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}</button>
       <input type="range" min="0" max={duration || 0} step="0.01" value={Math.min(progress, duration || 0)} onChange={(event) => { const value = Number(event.target.value); if (videoRef.current) videoRef.current.currentTime = value; setProgress(value) }} aria-label="Progresso do vídeo" />
       <span>{formatTime(progress)} / {formatTime(duration)}</span>
