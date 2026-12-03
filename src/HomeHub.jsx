@@ -673,7 +673,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
       <div className="pc-friends-head">
         <span className="pc-friends-crumb"><Users size={14} /> Amigos</span>
         <div className="pc-friends-tabs"><button type="button" className={friendFilter === 'available' ? 'active' : ''} onClick={() => setFriendFilter('available')}>Disponível</button><button type="button" className={friendFilter === 'all' ? 'active' : ''} onClick={() => setFriendFilter('all')}>Todos</button></div>
-        {allPending.length > 0 && <button type="button" className="pc-friends-pending" onClick={() => setPendingOpen(true)}>Pendente <span>{allPending.length}</span></button>}
+        {allPending.length > 0 && <button type="button" className="pc-friends-pending" onClick={() => setPendingOpen(true)}>Pendente</button>}
         <button type="button" className="pc-friends-add" onClick={() => setAddFriendOpen(true)}>Adicionar amigo</button>
       </div>
       <SearchField placeholder="Buscar" aria-label="Buscar amigos" value={friendQuery} onValueChange={setFriendQuery} className="pc-friends-search" cancelLabel="Cancelar" />
