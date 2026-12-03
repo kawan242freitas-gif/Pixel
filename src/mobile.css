@@ -183,3 +183,17 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     .pc-composer { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
   }
 }
+
+@media (max-width: 820px) {
+  .pc-member-preview { position: fixed !important; left: 62px !important; right: 0 !important; top: 0 !important; bottom: 0 !important; width: auto !important; max-height: none; z-index: 80; border-radius: 18px 0 0 18px; }
+  .pc-public-profile { padding: 8px 10px calc(76px + env(safe-area-inset-bottom)); }
+  .pc-public-profile-back { margin-bottom: 8px; }
+  .pc-public-profile-card { margin-bottom: 14px; border-radius: 18px; }
+  .pc-public-profile-banner { height: 170px; }
+  .pc-public-profile-identity { gap: 10px; padding: 0 14px; margin-top: -44px; }
+  .pc-public-profile-identity h1 { margin-top: 38px; font-size: 22px; }
+  .pc-public-profile-stats { padding: 8px 10px; }
+  .pc-public-profile-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px; }
+  .pc-public-profile-actions button { min-width: 0; }
+  .pc-public-profile-posts { padding-inline: 2px; }
+}

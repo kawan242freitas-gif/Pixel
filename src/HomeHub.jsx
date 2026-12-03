@@ -37,7 +37,7 @@ function readPosts(profile) {
   catch { return seedPosts(profile) }
 }
 
-export default function HomeHub({ profile, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), blockedIds = new Set(), sentRequests = new Set(), incomingRequests = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onToggleBlock, onUnreadChange, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
+export default function HomeHub({ profile, profileDecoration = null, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), blockedIds = new Set(), sentRequests = new Set(), incomingRequests = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onToggleBlock, onUnreadChange, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
   const [dmProfiles, setDmProfiles] = useState([])
   const people = useMemo(() => {
     const seen = new Set(), rows = [profile, ...dmProfiles, ...(members || []).map((item) => item.profiles)].filter(Boolean)
@@ -485,14 +485,16 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     const person = selectedProfile
     const personPosts = visiblePosts.filter((post) => post.author?.id === person?.id || post.author_id === person?.id)
     const isSelf = person?.id === profile?.id
+    const decoration = isSelf ? profileDecoration : null
     const isFriend = friendIds.has(person?.id)
     const isPending = sentRequests.has(person?.id)
     const isBlocked = blockedIds.has(person?.id)
-    return <main className="pc-public-profile" aria-label={`Perfil de ${nameOf(person)}`}>
+    return <main className={`pc-public-profile ${decoration ? 'has-store-decoration' : ''}`} style={{ '--pc-profile-decoration': decoration ? `url("${decoration.assetUrl}")` : 'none', '--pc-profile-decoration-accent': decoration?.accent || '#c8d5ff' }} aria-label={`Perfil de ${nameOf(person)}`}>
       <button type="button" className="pc-public-profile-back" onClick={() => setSelectedProfile(null)}><ChevronLeft size={18} /> Voltar</button>
       <section className="pc-public-profile-card">
-        <div className="pc-public-profile-banner" style={{ backgroundImage: `url("${String(person?.banner_url || '/profile-banner-prisma.png').replaceAll('"', '%22')}")` }} />
-        <div className="pc-public-profile-identity"><Avatar person={person} size={96} showPresence /><div><h1>{nameOf(person)}</h1><p>@{person?.username || 'usuario'}{person?.profile_tag && <span className="pc-public-profile-tag">{person.profile_tag}</span>}</p></div><div className="pc-public-profile-stats"><b>{personPosts.length}</b><small>posts</small></div></div>
+        <div className="pc-public-profile-banner" style={{ backgroundImage: decoration?.type === 'banner' ? `url("${decoration.assetUrl}")` : `url("${String(person?.banner_url || '/profile-banner-prisma.png').replaceAll('"', '%22')}")` }} />
+        {decoration?.type === 'effect' && <img className="pc-public-profile-effect-decoration" src={decoration.assetUrl} alt="" aria-hidden="true" />}
+        <div className="pc-public-profile-identity"><span className="pc-public-profile-avatar-stage"><Avatar person={person} size={96} showPresence />{decoration && (decoration.type === 'avatar' || decoration.type === 'bundle') && <img src={decoration.assetUrl} alt="" aria-hidden="true" />}</span><div><h1>{nameOf(person)}</h1><p>@{person?.username || 'usuario'}{person?.profile_tag && <span className="pc-public-profile-tag">{person.profile_tag}</span>}</p></div><div className="pc-public-profile-stats"><b>{personPosts.length}</b><small>posts</small></div></div>
         {person?.custom_status && <div className="pc-public-profile-recado pc-recado-bubble">{person.custom_status_emoji && <span className="pc-recado-emoji">{person.custom_status_emoji}</span>}{person.custom_status}</div>}
         {person?.bio && <p className="pc-public-profile-bio">{person.bio}</p>}
         {!isSelf && <div className="pc-public-profile-actions"><button type="button" className="primary" disabled={isFriend || isPending} onClick={() => onSendFriendRequest?.(person.id)}>{isFriend ? 'Seguindo' : isPending ? 'Pendente' : 'Seguir'}</button><button type="button" onClick={() => { setSelectedProfile(null); setSelectedPerson(person) }}>Conversar</button><button type="button" className={isBlocked ? 'danger' : ''} onClick={() => onToggleBlock?.(person.id)}>Bloquear</button></div>}
