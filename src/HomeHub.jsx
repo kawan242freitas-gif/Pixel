@@ -477,7 +477,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     return <main className="pc-public-profile" aria-label={`Perfil de ${nameOf(person)}`}>
       <button type="button" className="pc-public-profile-back" onClick={() => setSelectedProfile(null)}><ChevronLeft size={18} /> Voltar</button>
       <section className="pc-public-profile-card">
-        <div className="pc-public-profile-banner" style={person?.banner_url ? { backgroundImage: `url("${String(person.banner_url).replaceAll('"', '%22')}")` } : undefined} />
+        <div className="pc-public-profile-banner" style={{ backgroundImage: `url("${String(person?.banner_url || '/profile-banner-prisma.png').replaceAll('"', '%22')}")` }} />
         <div className="pc-public-profile-identity"><Avatar person={person} size={96} showPresence /><div><h1>{nameOf(person)}</h1><p>@{person?.username || 'usuario'}{person?.profile_tag && <span className="pc-public-profile-tag">{person.profile_tag}</span>}</p></div><div className="pc-public-profile-stats"><b>{personPosts.length}</b><small>posts</small></div></div>
         {person?.custom_status && <div className="pc-public-profile-recado pc-recado-bubble">{person.custom_status_emoji && <span className="pc-recado-emoji">{person.custom_status_emoji}</span>}{person.custom_status}</div>}
         {person?.bio && <p className="pc-public-profile-bio">{person.bio}</p>}
