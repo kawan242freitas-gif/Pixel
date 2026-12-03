@@ -9,7 +9,6 @@ import UserDock from './UserDock.jsx'
 import { adjacentStory, readStoryInteractions, saveStoryInteractions, storyId } from './storyInteractions.js'
 import { useAvatarImage } from './avatarImage.js'
 import SearchField from './SearchField.jsx'
-import SearchBar from './SearchBar.jsx'
 import { autoResizeTextarea } from './autoResize.js'
 import './home-hub.css'
 import './friends.css'
@@ -46,7 +45,6 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
   const [section, setSection] = useState('feed')
   const [sectionMenuOpen, setSectionMenuOpen] = useState(false)
   const [mobilePublishOpen, setMobilePublishOpen] = useState(false)
-  const [messageQuery, setMessageQuery] = useState('')
   const [exploreQuery, setExploreQuery] = useState('')
   const [exploreSearchOpen, setExploreSearchOpen] = useState(false)
   const [selectedPerson, setSelectedPerson] = useState(null)
@@ -156,7 +154,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
     return () => { active = false }
   }, [directMessages, profile?.id, people])
 
-  const filteredPeople = people.filter((person) => person.id !== profile?.id && nameOf(person).toLocaleLowerCase('pt-BR').includes(messageQuery.toLocaleLowerCase('pt-BR')))
+  const filteredPeople = people.filter((person) => person.id !== profile?.id)
   const selectedMessages = selectedPerson ? directMessages.filter((item) =>
     (item.sender_id === profile?.id && item.recipient_id === selectedPerson.id)
     || (item.sender_id === selectedPerson.id && item.recipient_id === profile?.id)) : []
@@ -607,7 +605,6 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
 
     <div className={`pc-hub-layout ${selectedPerson ? 'chat-open' : ''}`}>
       <aside id="pc-hub-conversations" className="pc-hub-chats">
-        <label className="pc-hub-chat-search"><Search size={16} /><SearchBar icon={false} value={messageQuery} onValueChange={setMessageQuery} placeholder="Buscar conversas" /></label>
         <div className="pc-hub-chat-list">{filteredPeople.map((person) => {
           const latest = latestMessage(person)
           const unread = unreadByPerson[person.id] || 0
