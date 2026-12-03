@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, Box, Eye, Heart, Search, ShoppingBag, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Box, Check, Eye, Heart, Search, ShoppingBag, Sparkles } from 'lucide-react'
 
 const products = [
   { id: 'eclipse', name: 'Eclipse', type: 'avatar', label: 'Destaque', price: 'R$ 14,90', description: 'Um anel cósmico em prata e azul lunar.', accent: '#9fc6ff' },
@@ -11,6 +11,10 @@ const products = [
 ]
 
 const typeLabels = { avatar: 'Decoração de avatar', effect: 'Efeito de perfil', banner: 'Banner de perfil', bundle: 'Coleção' }
+const plans = [
+  { id: 'plus', name: 'Vision Plus', price: 'R$ 9,90', description: 'Para quem quer levar o perfil além do essencial.', features: ['Mais personalização para o seu perfil', 'Decorações e efeitos exclusivos', 'Recursos premium no Vision X', 'Benefícios para a comunidade'] },
+  { id: 'pro', name: 'Vision Pro', price: 'R$ 19,90', description: 'A experiência completa para quem quer tudo desbloqueado.', features: ['Personalização avançada e ilimitada', 'Acesso antecipado a novidades', 'Efeitos e coleções premium', 'Benefícios exclusivos do Vision Pro'] },
+]
 
 function ProductArt({ product }) {
   return <div className={`pc-store-art pc-store-art-${product.type}`} style={{ '--store-accent': product.accent }} aria-hidden="true">
@@ -24,6 +28,7 @@ export default function StoreView({ profile, onClose, onNotice }) {
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('featured')
+  const [showPlans, setShowPlans] = useState(false)
   const [wishlist, setWishlist] = useState(() => new Set())
   const [bag, setBag] = useState(() => new Set())
 
@@ -50,14 +55,20 @@ export default function StoreView({ profile, onClose, onNotice }) {
     onNotice?.(`${product.name} foi adicionado à sacola.`)
   }
 
+  const PlansView = () => <main className="pc-store-plans">
+    <button type="button" className="pc-store-plans-back" onClick={() => setShowPlans(false)}><ArrowLeft size={17} /> Voltar para a loja</button>
+    <div className="pc-store-plans-heading"><span className="pc-store-eyebrow"><i /> VISION X MEMBERSHIP</span><h1>Escolha sua experiência<span>.</span></h1><p>Desbloqueie mais possibilidades com um plano criado para o seu jeito de viver o Vision X.</p></div>
+    <div className="pc-store-plan-grid">{plans.map((plan, index) => <article className={`pc-store-plan-card ${index === 1 ? 'featured' : ''}`} key={plan.id}><span className="pc-store-plan-label">{index === 1 ? 'EXPERIÊNCIA COMPLETA' : 'PARA COMEÇAR'}</span><h2>{plan.name}</h2><p className="pc-store-plan-description">{plan.description}</p><div className="pc-store-plan-price"><strong>{plan.price}</strong><small>/ mês</small></div><ul>{plan.features.map((feature) => <li key={feature}><Check size={16} />{feature}</li>)}</ul><button type="button" className="pc-store-plan-cta" onClick={() => onNotice?.(`${plan.name} estará disponível em breve.`)}>Escolher plano <ArrowRight size={16} /></button></article>)}</div>
+  </main>
+
   return <div className="pc-store-shell" role="dialog" aria-modal="true" aria-label="Vision Store">
     <section className="pc-store-main">
       <header className="pc-store-header"><button type="button" className="pc-store-title-button" onClick={onClose} aria-label="Voltar para o Vision X">Vision X</button><label className="pc-store-search"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar na loja..." aria-label="Buscar na loja" /></label><div className="pc-store-header-actions"><button type="button" className="pc-store-header-button" aria-label="Lista de desejos" onClick={() => onNotice?.(`${wishlist.size} item(ns) na lista de desejos.`)}><Heart size={18} /></button><button type="button" className="pc-store-header-button pc-store-bag" aria-label="Sacola" onClick={() => onNotice?.(`${bag.size} item(ns) na sacola.`)}><ShoppingBag size={18} />{bag.size > 0 && <span>{bag.size}</span>}</button></div></header>
-      <main className="pc-store-content">
+      {showPlans ? <PlansView /> : <main className="pc-store-content">
         <div className="pc-store-intro"><div><span className="pc-store-eyebrow"><i /> PLANOS PARA VIVER O VISION X</span><h1>Escolha seu plano<span>.</span></h1><p>Tenha mais recursos, benefícios exclusivos e uma experiência completa no Vision X.</p></div><button className="pc-store-outline" onClick={() => onNotice?.('Sua coleção aparecerá aqui após adquirir um item.')}><Box size={16} /> Minha coleção</button></div>
-        <section className="pc-store-hero"><div className="pc-store-hero-copy"><span className="pc-store-hero-kicker"><Sparkles size={14} /> VISION X PLUS <i /> MEMBERSHIP</span><h2>Eleve sua<br /><em>experiência.</em></h2><p>Desbloqueie recursos premium, mais personalização e benefícios exclusivos dentro do Vision X.</p><button className="pc-store-primary" onClick={() => onNotice?.('O Vision X Plus estará disponível em breve.')} >Conhecer o Plus <ArrowRight size={16} /></button></div><div className="pc-store-hero-art"><span className="pc-store-hero-orb" /><span className="pc-store-hero-x">X</span><small>THE PREMIUM EXPERIENCE <b>01 / VX</b></small></div></section>
+        <section className="pc-store-hero"><div className="pc-store-hero-copy"><span className="pc-store-hero-kicker"><Sparkles size={14} /> VISION X PLUS <i /> MEMBERSHIP</span><h2>Eleve sua<br /><em>experiência.</em></h2><p>Desbloqueie recursos premium, mais personalização e benefícios exclusivos dentro do Vision X.</p><button className="pc-store-primary" onClick={() => setShowPlans(true)} >Ver mais <ArrowRight size={16} /></button></div><div className="pc-store-hero-art"><span className="pc-store-hero-orb" /><span className="pc-store-hero-x">X</span><small>THE PREMIUM EXPERIENCE <b>01 / VX</b></small></div></section>
         <section className="pc-store-catalog"><div className="pc-store-section-head"><div><span className="pc-store-eyebrow">CURADORIA VISION X</span><h2>{filter === 'all' ? 'Explore sua identidade' : typeLabels[filter]}</h2></div><select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Ordenar produtos"><option value="featured">Em destaque</option><option value="low">Menor preço</option><option value="high">Maior preço</option></select></div><div className="pc-store-filters"><button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Todos os itens</button><button className={filter === 'avatar' ? 'active' : ''} onClick={() => setFilter('avatar')}>Decorações</button><button className={filter === 'effect' ? 'active' : ''} onClick={() => setFilter('effect')}>Efeitos de perfil</button><button className={filter === 'banner' ? 'active' : ''} onClick={() => setFilter('banner')}>Banners</button><button className={filter === 'bundle' ? 'active' : ''} onClick={() => setFilter('bundle')}>Coleções</button></div><div className="pc-store-products">{visibleProducts.length ? visibleProducts.map((product) => <article className="pc-store-product" key={product.id}><ProductArt product={product} /><span className="pc-store-tag">{product.label}</span><button className={`pc-store-favorite ${wishlist.has(product.id) ? 'active' : ''}`} onClick={() => toggleWishlist(product.id)} aria-label={`${wishlist.has(product.id) ? 'Remover' : 'Adicionar'} ${product.name} dos favoritos`} aria-pressed={wishlist.has(product.id)}><Heart size={16} /></button><div className="pc-store-product-info"><span>{typeLabels[product.type]}</span><h3>{product.name}</h3><p>{product.description}</p><footer><strong>{product.price}<small>Compra única</small></strong><button onClick={() => addToBag(product)}><Eye size={15} /> Prévia</button></footer></div></article>) : <div className="pc-store-empty">Nenhum item encontrado nesta seção.</div>}</div></section>
-      </main>
+      </main>}
     </section>
   </div>
 }
