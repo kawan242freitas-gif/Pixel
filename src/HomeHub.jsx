@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import {
   Bell, Bookmark, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Compass, FileText, Film, Heart, Home, Image as ImageIcon,
-  ListChecks, MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Phone, Search, Send, Share2, Smile, Link2,
+  ListChecks, MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Phone, Search, Send, Share2, Smile,
   Users, Video, X,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
@@ -62,8 +62,9 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const [posts, setPosts] = useState(() => readPosts(profile, people))
   const [storyPerson, setStoryPerson] = useState(null)
   const [storyComposer, setStoryComposer] = useState(false)
-  const [storyLinkMode, setStoryLinkMode] = useState(false)
-  const [storyLink, setStoryLink] = useState('')
+  const [storyCreateMode, setStoryCreateMode] = useState('options')
+  const [storyPollQuestion, setStoryPollQuestion] = useState('')
+  const [storyPollOptions, setStoryPollOptions] = useState(['', ''])
   const storyFileRef = useRef(null)
   // No app desktop, os controles nativos da janela não aparecem durante os stories.
   useEffect(() => {
@@ -183,7 +184,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     const id = storyId(storyPerson)
     const row = dbStories.find((story) => story.user_id === id)
     const local = storyInteractions[id] || {}
-    return { ...local, media: row?.media_url || local.media || '', caption: row?.caption || local.caption || '' }
+    return { ...local, media: row?.media_url || local.media || '', caption: row?.caption || local.caption || '', kind: row?.kind || local.kind || 'image', pollOptions: row?.poll_options || local.pollOptions || [], pollVotes: row?.poll_votes || local.pollVotes || {}, storyId: row?.id || local.storyId }
   })() : { liked: false, comments: [], media: '', caption: '' }
   const visiblePosts = posts.filter((post) => {
     if (section === 'saved' && !post.saved) return false
@@ -203,7 +204,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     if (!hasSupabase || !supabase || !profile?.id) { setDbStories([]); return undefined }
     let active = true
     const loadStories = async () => {
-      const { data, error } = await supabase.from('stories').select('id,user_id,media_url,caption,created_at,expires_at,storage_path')
+      const { data, error } = await supabase.from('stories').select('id,user_id,media_url,caption,created_at,expires_at,storage_path,kind,poll_options,poll_votes')
         .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(100)
       if (!active || error) return
       const ids = [...new Set((data || []).map((item) => item.user_id))]
@@ -287,30 +288,31 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   function openStory(person) { setStoryPerson(person); setStoryComment('') }
   const myStoryId = storyId(profile)
   const myStory = dbStories.find((story) => story.user_id === myStoryId)
-  async function saveMyStory(media, storagePath = null) {
-    if (!media || !myStoryId || !hasSupabase || !supabase) return
-    const { error } = await supabase.from('stories').insert({ user_id: myStoryId, media_url: media, caption: '', storage_path: storagePath })
+  async function saveMyStory(media, storagePath = null, kind = 'image', pollOptions = [], caption = '') {
+    if ((!media && kind !== 'poll') || !myStoryId || !hasSupabase || !supabase) return
+    const { error } = await supabase.from('stories').insert({ user_id: myStoryId, media_url: media, caption, storage_path: storagePath, kind, poll_options: pollOptions, poll_votes: {} })
     if (error) { onNotice(error.message); return }
-    setDbStories((current) => [...current.filter((story) => story.user_id !== myStoryId), { id: crypto.randomUUID(), user_id: myStoryId, media_url: media, caption: '', storage_path: storagePath, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 86400000).toISOString(), profiles: profile || { id: myStoryId } }])
-    setStoryComposer(false); setStoryLinkMode(false); setStoryLink('')
+    setDbStories((current) => [...current.filter((story) => story.user_id !== myStoryId), { id: crypto.randomUUID(), user_id: myStoryId, media_url: media, caption, storage_path: storagePath, kind, poll_options: pollOptions, poll_votes: {}, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 86400000).toISOString(), profiles: profile || { id: myStoryId } }])
+    setStoryComposer(false); setStoryCreateMode('options'); setStoryPollQuestion(''); setStoryPollOptions(['', ''])
     onNotice('História publicada.')
   }
   async function chooseStoryFile(file) {
     if (!file) return
-    if (!file.type.startsWith('image/')) return onNotice('Use uma imagem para a história.')
+    if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) return onNotice('Use uma imagem ou vídeo para a história.')
     if (file.size > 12 * 1024 * 1024) return onNotice('Use uma imagem de até 12 MB.')
-    const path = `${myStoryId}/${crypto.randomUUID()}.${(file.name.split('.').pop() || 'png').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'png'}`
+    const kind = file.type.startsWith('video/') ? 'video' : 'image'
+    const path = `${myStoryId}/${crypto.randomUUID()}.${(file.name.split('.').pop() || (kind === 'video' ? 'mp4' : 'png')).replace(/[^a-z0-9]/gi, '').slice(0, 8) || (kind === 'video' ? 'mp4' : 'png')}`
     const { error: uploadError } = await supabase.storage.from('stories').upload(path, file, { contentType: file.type, upsert: false })
     if (uploadError) { onNotice(uploadError.message); return }
     const { data } = supabase.storage.from('stories').getPublicUrl(path)
-    await saveMyStory(data.publicUrl, path)
+    await saveMyStory(data.publicUrl, path, kind)
   }
-  async function chooseStoryLink() {
-    try {
-      const url = new URL(storyLink.trim())
-      if (!['http:', 'https:'].includes(url.protocol)) throw new Error()
-      await saveMyStory(url.href)
-    } catch { onNotice('Cole um link de imagem válido (http ou https).') }
+  async function savePollStory(event) {
+    event.preventDefault()
+    const question = storyPollQuestion.trim()
+    const options = storyPollOptions.map((option) => option.trim()).filter(Boolean)
+    if (!question || options.length < 2) return onNotice('A enquete precisa de uma pergunta e pelo menos duas opções.')
+    await saveMyStory('', null, 'poll', options, question)
   }
   async function removeMyStory() {
     if (!myStory || !supabase) return
@@ -321,8 +323,19 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     setStoryComposer(false)
     onNotice('História removida.')
   }
+  async function voteStory(optionIndex) {
+    const story = dbStories.find((item) => item.user_id === storyPerson?.id)
+    if (!story || optionIndex < 0 || optionIndex >= (story.poll_options || []).length || !profile?.id) return
+    if (!hasSupabase || !supabase) {
+      setDbStories((current) => current.map((item) => item.id === story.id ? { ...item, poll_votes: { ...(item.poll_votes || {}), [profile.id]: optionIndex } } : item))
+      return
+    }
+    const { error } = await supabase.rpc('vote_story', { target_story_id: story.id, selected_option: optionIndex })
+    if (error) { onNotice('Não foi possível registrar seu voto.'); return }
+    setDbStories((current) => current.map((item) => item.id === story.id ? { ...item, poll_votes: { ...(item.poll_votes || {}), [profile.id]: optionIndex } } : item))
+  }
   function createStory() {
-    setStoryComposer(true); setStoryLinkMode(false); setStoryLink('')
+    setStoryComposer(true); setStoryCreateMode('options'); setStoryPollQuestion(''); setStoryPollOptions(['', ''])
   }
   function moveStory(direction) {
     setStoryPerson((current) => adjacentStory(storyPeople, current, direction))
@@ -636,25 +649,32 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     </div>
     {storyComposer && <div className="pc-story-compose-backdrop" onClick={() => setStoryComposer(false)}><div className="pc-story-compose" role="dialog" aria-modal="true" aria-label="Adicionar história" onClick={(event) => event.stopPropagation()}>
       <header><h2>Adicionar história</h2><button type="button" aria-label="Fechar" onClick={() => setStoryComposer(false)}><X /></button></header>
-      {!storyLinkMode ? <div className="pc-story-compose-options">
-        <button type="button" onClick={() => storyFileRef.current?.click()}><ImageIcon size={22} /><span><b>Arquivo</b><small>Escolha uma imagem do seu dispositivo</small></span></button>
-        <button type="button" onClick={() => setStoryLinkMode(true)}><Link2 size={22} /><span><b>Link da imagem</b><small>Cole uma URL de imagem</small></span></button>
+      {storyCreateMode === 'options' && <div className="pc-story-compose-options">
+        <button type="button" onClick={() => { setStoryCreateMode('file'); if (storyFileRef.current) { storyFileRef.current.accept = 'image/*'; storyFileRef.current.click() } }}><ImageIcon size={22} /><span><b>Imagem</b><small>Escolha uma imagem do seu dispositivo</small></span></button>
+        <button type="button" onClick={() => { setStoryCreateMode('file'); if (storyFileRef.current) { storyFileRef.current.accept = 'video/*'; storyFileRef.current.click() } }}><Video size={22} /><span><b>Vídeo</b><small>Escolha um vídeo do seu dispositivo</small></span></button>
+        <button type="button" onClick={() => setStoryCreateMode('poll')}><ListChecks size={22} /><span><b>Enquete</b><small>Faça uma pergunta para seus amigos</small></span></button>
         <input ref={storyFileRef} type="file" accept="image/*" hidden onChange={(event) => { chooseStoryFile(event.target.files?.[0]); event.target.value = '' }} />
-      </div> : <form className="pc-story-compose-link" onSubmit={(event) => { event.preventDefault(); chooseStoryLink() }}>
-        <label>Link da imagem<input autoFocus value={storyLink} onChange={(event) => setStoryLink(event.target.value)} placeholder="https://exemplo.com/imagem.jpg" /></label>
-        <div><button type="button" onClick={() => setStoryLinkMode(false)}>Voltar</button><button type="submit" className="primary-button" disabled={!storyLink.trim()}>Adicionar</button></div>
+      </div>}
+      {storyCreateMode === 'poll' && <form className="pc-story-compose-link" onSubmit={savePollStory}>
+        <label>Pergunta<input autoFocus value={storyPollQuestion} onChange={(event) => setStoryPollQuestion(event.target.value)} placeholder="O que você prefere?" /></label>
+        {storyPollOptions.map((option, index) => <label key={index}>Opção {index + 1}<input value={option} onChange={(event) => setStoryPollOptions((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} placeholder={`Opção ${index + 1}`} /></label>)}
+        <div><button type="button" onClick={() => setStoryCreateMode('options')}>Voltar</button><button type="submit" className="primary-button" disabled={!storyPollQuestion.trim() || storyPollOptions.filter(Boolean).length < 2}>Publicar enquete</button></div>
       </form>}
       {myStory && <button type="button" className="pc-story-compose-remove" onClick={() => void removeMyStory()}>Remover história atual</button>}
     </div></div>}
-    {storyPerson && <StoryViewer person={storyPerson} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={replyStory} onLike={toggleStoryLike} onMove={moveStory} onFinish={finishStory} onClose={() => setStoryPerson(null)} />}
+    {storyPerson && <StoryViewer person={storyPerson} viewerId={profile?.id} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={replyStory} onLike={toggleStoryLike} onVote={voteStory} onMove={moveStory} onFinish={finishStory} onClose={() => setStoryPerson(null)} />}
   </section>
 }
 
 const STORY_DURATION_MS = 30000
 
-function StoryViewer({ person, people, interaction, comment, onCommentChange, onComment, onLike, onMove, onFinish, onClose }) {
-  const image = interaction.media || person?.avatar_url || ''
+function StoryViewer({ person, viewerId, people, interaction, comment, onCommentChange, onComment, onLike, onVote, onMove, onFinish, onClose }) {
+  const image = interaction.kind === 'poll' ? '' : interaction.media || person?.avatar_url || ''
   const caption = interaction.caption || person?.custom_status || person?.bio || ''
+  const pollOptions = Array.isArray(interaction.pollOptions) ? interaction.pollOptions : []
+  const pollVotes = interaction.pollVotes && typeof interaction.pollVotes === 'object' ? interaction.pollVotes : {}
+  const selectedPollOption = viewerId ? pollVotes[viewerId] : undefined
+  const pollCounts = pollOptions.map((_, index) => Object.values(pollVotes).filter((value) => Number(value) === index).length)
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
   const pausedRef = useRef(false)
@@ -685,7 +705,7 @@ function StoryViewer({ person, people, interaction, comment, onCommentChange, on
         <span><b>{nameOf(person)}</b><small>Agora</small></span>
         <button type="button" onClick={onClose} aria-label="Fechar status"><X /></button>
       </header>
-      <div className={`wa-story-visual ${image ? 'has-image' : ''}`} style={image ? { backgroundImage: `url("${image.replaceAll('"', '%22')}")` } : undefined}>{!image && <Avatar person={person} size={104} />}</div>
+      <div className={`wa-story-visual ${image ? 'has-image' : ''}`} style={image && interaction.kind !== 'video' ? { backgroundImage: `url("${image.replaceAll('"', '%22')}")` } : undefined}>{interaction.kind === 'video' && image ? <video src={image} autoPlay muted loop playsInline /> : interaction.kind === 'poll' ? <div className="wa-story-poll"><b>{interaction.caption || 'Enquete'}</b>{pollOptions.map((option, index) => <button type="button" key={option} className={selectedPollOption === index ? 'selected' : ''} onClick={() => onVote?.(index)} disabled={selectedPollOption !== undefined}><span>{option}</span><small>{pollCounts[index]} voto{pollCounts[index] === 1 ? '' : 's'}</small></button>)}</div> : !image && <Avatar person={person} size={104} />}</div>
       {caption && <p className="wa-story-caption">{caption}</p>}
       {people.length > 1 && <>
         <button type="button" className="wa-story-nav previous" onClick={() => { setProgress(0); onMove(-1) }} aria-label="Status anterior"><ChevronLeft /></button>
