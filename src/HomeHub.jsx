@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import {
   Bell, Bookmark, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Compass, FileText, Film, Heart, Home, Image as ImageIcon,
-  ListChecks, MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Phone, Search, Send, Share2, Smile,
+  ListChecks, MessageCircle, MoreHorizontal, Paperclip, Phone, Search, Send, Share2, Smile,
   Plus, Users, Video, X,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
@@ -49,7 +49,6 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
   const [messageQuery, setMessageQuery] = useState('')
   const [exploreQuery, setExploreQuery] = useState('')
   const [exploreSearchOpen, setExploreSearchOpen] = useState(false)
-  const [chatsCollapsed, setChatsCollapsed] = useState(false)
   const [selectedPerson, setSelectedPerson] = useState(null)
   const [selectedProfile, setSelectedProfile] = useState(null)
   const [directDraft, setDirectDraft] = useState('')
@@ -595,7 +594,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
     </main>
   }
 
-  return <section className={`pc-hub ${chatsCollapsed ? 'chats-collapsed' : ''} ${selectedPerson ? 'direct-open' : ''} ${section === 'feed' && !selectedPerson ? 'feed-open' : ''} ${section === 'friends' && !selectedPerson ? 'friends-open' : ''} ${section === 'discover' && !selectedPerson ? 'explore-open' : ''}`} aria-label="Home do Vision X">
+  return <section className={`pc-hub ${selectedPerson ? 'direct-open' : ''} ${section === 'feed' && !selectedPerson ? 'feed-open' : ''} ${section === 'friends' && !selectedPerson ? 'friends-open' : ''} ${section === 'discover' && !selectedPerson ? 'explore-open' : ''}`} aria-label="Home do Vision X">
     <header className="pc-hub-topbar" aria-hidden={!!selectedPerson} inert={selectedPerson ? '' : undefined}>
       <div className="pc-hub-section-switcher"><button type="button" className="pc-hub-brand" aria-haspopup="menu" aria-expanded={sectionMenuOpen} onClick={() => setSectionMenuOpen((open) => !open)}><strong key={section === 'friends' ? 'conversas' : 'feed'} className="pc-hub-brand-label">{section === 'friends' ? 'Conversas' : 'Feed'}</strong><ChevronDown size={24} aria-hidden="true" /></button>{sectionMenuOpen && <div className="pc-hub-section-menu" role="menu" aria-label="Selecionar seção"><button type="button" role="menuitem" className={section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')}><Home size={18} /><span><b>Feed</b><small>Publicações e novidades</small></span>{section === 'feed' && <Check size={16} />}</button><button type="button" role="menuitem" className={section === 'friends' ? 'active' : ''} onClick={() => openSection('friends')}><MessageCircle size={18} /><span><b>Conversas</b><small>Mensagens e amigos</small></span>{section === 'friends' && <Check size={16} />}</button></div>}</div>
       <nav className={`pc-hub-glass-tabs ${section === 'friends' ? 'friends-hidden' : ''} ${selectedPerson || tabIndex === undefined ? 'inactive' : ''}`} style={{ '--pc-tab-index': tabIndex ?? 0 }} aria-label="Navegação da Home">
@@ -608,7 +607,6 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
 
     <div className={`pc-hub-layout ${selectedPerson ? 'chat-open' : ''}`}>
       <aside id="pc-hub-conversations" className="pc-hub-chats">
-        <div className="pc-hub-chats-title"><h2>Conversas</h2><button type="button" className="pc-hub-chats-toggle" aria-controls="pc-hub-conversations" aria-expanded={!chatsCollapsed} aria-label={chatsCollapsed ? 'Expandir conversas' : 'Recolher conversas'} title={chatsCollapsed ? 'Expandir conversas' : 'Recolher conversas'} onClick={() => setChatsCollapsed((value) => !value)}>{chatsCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</button></div>
         <label className="pc-hub-chat-search"><Search size={16} /><SearchBar icon={false} value={messageQuery} onValueChange={setMessageQuery} placeholder="Buscar conversas" /></label>
         <div className="pc-hub-chat-list">{filteredPeople.map((person) => {
           const latest = latestMessage(person)

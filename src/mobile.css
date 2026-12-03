@@ -99,7 +99,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .pc-server, .pc-server-tile { width: 48px; height: 48px; }
   .pc-sidebar { width: min(350px, calc(100vw - 70px)); }
   .pc-sidebar button, .pc-hub-chat-list > button { min-height: 46px; font-size: 15px; }
-  .pc-sidebar h4, .pc-group-heading, .pc-hub-chats-title h2 { font-size: 13px; }
+  .pc-sidebar h4, .pc-group-heading { font-size: 13px; }
   .pc-chat-head { height: 60px; padding: 0 10px; gap: 8px; }
   .pc-chat-head b { font-size: 17px; }
   .pc-mobile-menu, .pc-chat-head .pc-icon { width: 46px; height: 46px; }
