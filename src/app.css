@@ -738,6 +738,7 @@ html[data-desktop] .pc-store-shell { top: 32px; }
 .pc-store-product { border-color: #2a2a2a; background: #111; }.pc-store-product:hover { border-color: #666; }
 .pc-store-art { --store-accent: #d7d7d7 !important; background: radial-gradient(ellipse at 50% 64%, #8885, transparent 62%), linear-gradient(145deg, #242424, #080808); filter: grayscale(1); }
 .pc-store-art-core { border-color: #ddd; color: #eee; background: #151515; box-shadow: 0 0 28px #fff3; }.pc-store-art-gem { background: #ddd; }.pc-store-star { background: #eee; box-shadow: 0 0 8px #fff; }
+.pc-store-art-real { background: radial-gradient(ellipse at 50% 55%, #555, transparent 62%), #101010; }.pc-store-art-real img { display: block; width: 100%; height: 100%; padding: 9px; object-fit: contain; object-position: center; }
 .pc-store-tag, .pc-store-favorite { border-color: #fff3; background: #080808c0; }.pc-store-favorite:hover, .pc-store-favorite.active { color: #fff; }.pc-store-favorite.active svg { fill: #fff; }
 .pc-store-product-info > span, .pc-store-product footer small, .pc-store-footer { color: #8d8d8d; }.pc-store-product footer { border-color: #2c2c2c; }.pc-store-product footer button { border-color: #444; background: #242424; }.pc-store-product footer button:hover { background: #363636; }
 .pc-store-bag span { color: #111; background: #eee; }.pc-store-close:hover, .pc-store-header-button:hover { background: #303030; }
