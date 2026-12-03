@@ -174,7 +174,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-channel.unread { color: #fff; font-weight: 700; }
 .pc-channel-end { margin-left: auto; }
 .pc-channel-hover-actions { position: absolute; z-index: 2; top: 50%; right: 6px; display: inline-flex; align-items: center; gap: 1px; opacity: 0; pointer-events: none; transform: translateY(-50%); transition: opacity 120ms ease; }
-.pc-channel-row:hover .pc-channel-hover-actions,.pc-channel-row:has(.pc-channel-hover-actions button:focus-visible) .pc-channel-hover-actions { opacity: 1; pointer-events: auto; }
+.pc-channel-row:hover .pc-channel-hover-actions,.pc-channel-row:has(.pc-channel-hover-actions button:focus-visible) .pc-channel-hover-actions,.pc-channel-row:has(.pc-channel.selected) .pc-channel-hover-actions { opacity: 1; pointer-events: auto; }
 .pc-channel-hover-actions button { width: 25px; height: 25px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #a7a7a7; }
 .pc-channel-hover-actions button:hover,.pc-channel-hover-actions button:focus-visible { background: #303030; color: #fff; }
 .pc-channel-hover-actions button svg { width: 16px; height: 16px; }
