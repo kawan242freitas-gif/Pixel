@@ -194,7 +194,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
     return people.filter((person) => person.id !== profile?.id && (!query || `${nameOf(person)} ${person.username || ''}`.toLocaleLowerCase('pt-BR').includes(query))).slice(0, 12)
   }, [exploreQuery, people, profile?.id])
   const friendPeople = people.filter((person) => person.id !== profile?.id && friendIds.has(person.id))
-  const matchesFriend = (person) => nameOf(person).toLocaleLowerCase('pt-BR').includes(friendQuery.toLocaleLowerCase('pt-BR'))
+  const matchesFriend = (person) => `${nameOf(person)} ${person.username || ''}`.toLocaleLowerCase('pt-BR').includes(friendQuery.toLocaleLowerCase('pt-BR'))
   const onlineFriends = friendPeople.filter((person) => person.status !== 'offline' && person.status !== 'invisible' && matchesFriend(person))
   const offlineFriends = friendPeople.filter((person) => (person.status === 'offline' || person.status === 'invisible') && matchesFriend(person))
 
@@ -565,11 +565,17 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
         {allPending.length > 0 && <button type="button" className="pc-friends-pending" onClick={() => setPendingOpen(true)}>Pendente <span>{allPending.length}</span></button>}
         <button type="button" className="pc-friends-add" onClick={() => setAddFriendOpen(true)}>Adicionar amigo</button>
       </div>
-      <SearchField placeholder="Buscar" aria-label="Buscar amigos" value={friendQuery} onValueChange={setFriendQuery} className="pc-friends-search" cancelLabel="Cancelar" suggestions={friendPeople.map((person) => ({ value: nameOf(person), label: nameOf(person) })).filter((item, index, list) => friendQuery.trim() && item.value.toLocaleLowerCase('pt-BR').includes(friendQuery.toLocaleLowerCase('pt-BR')) && list.findIndex((other) => other.value === item.value) === index).slice(0, 6)} onSuggestionSelect={setFriendQuery} />
+      <SearchField placeholder="Buscar" aria-label="Buscar amigos" value={friendQuery} onValueChange={setFriendQuery} className="pc-friends-search" cancelLabel="Cancelar" />
       <div className="pc-friends-scroll">
-        <h4>Online — {onlineFriends.length}</h4>{friendsRows(onlineFriends)}
-        {friendFilter === 'all' && <><h4>Offline — {offlineFriends.length}</h4>{friendsRows(offlineFriends)}</>}
-        {!onlineFriends.length && (!friendFilter || friendFilter !== 'all') && <p className="pc-hub-empty">Nenhum amigo encontrado.</p>}
+        {friendQuery.trim() ? <>
+          {onlineFriends.length > 0 && <><h4>Online — {onlineFriends.length}</h4>{friendsRows(onlineFriends)}</>}
+          {offlineFriends.length > 0 && <><h4>Offline — {offlineFriends.length}</h4>{friendsRows(offlineFriends)}</>}
+          {!onlineFriends.length && !offlineFriends.length && <p className="pc-hub-empty">Nenhum amigo encontrado.</p>}
+        </> : <>
+          <h4>Online — {onlineFriends.length}</h4>{friendsRows(onlineFriends)}
+          {friendFilter === 'all' && <><h4>Offline — {offlineFriends.length}</h4>{friendsRows(offlineFriends)}</>}
+          {!onlineFriends.length && friendFilter !== 'all' && <p className="pc-hub-empty">Nenhum amigo encontrado.</p>}
+        </>}
       </div>
     </main>
   }
