@@ -538,6 +538,7 @@ export default function App() {
     const recado = activeRecado(person, recadoNow)
     const activity = activeActivity(person, recadoNow)
     const isSelf = member.user_id === user?.id
+    const memberDecoration = isSelf ? profileAppearance.decoration : null
     const isFriend = friendIds.has(member.user_id)
     const isBlocked = blockedIds.has(member.user_id)
     const unavailable = !!person.is_unavailable
@@ -553,10 +554,11 @@ export default function App() {
       videoId: person.music_video_id, title: person.music_title, channel: person.music_channel,
       clipSeconds: person.music_clip_seconds, startSeconds: person.music_start_seconds, durationSeconds: person.music_duration_seconds,
     } : null
-    return <section className={`pc-member-preview ${embedded ? 'pc-member-preview-embedded' : ''}`} style={style} aria-label={`Perfil de ${displayName(person)}`} onClick={(event) => event.stopPropagation()}>
+    return <section className={`pc-member-preview ${embedded ? 'pc-member-preview-embedded' : ''} ${memberDecoration ? 'has-store-decoration' : ''}`} style={{ ...style, '--pc-profile-decoration': memberDecoration ? `url("${memberDecoration.assetUrl}")` : 'none', '--pc-profile-decoration-accent': memberDecoration?.accent || '#c8d5ff' }} aria-label={`Perfil de ${displayName(person)}`} onClick={(event) => event.stopPropagation()}>
       <div className="pc-member-preview-scroll">
-      <div className="pc-member-preview-banner" style={person.banner_url ? { backgroundImage: `url("${person.banner_url}")` } : undefined}>{onClose && <button type="button" aria-label="Fechar prévia do perfil" onClick={onClose}><X size={17} /></button>}</div>
-      <div className="pc-member-preview-body"><div className="pc-member-preview-identity-row"><Avatar profile={person} size={66} />{recado && <span className="pc-member-preview-recado-bubble pc-recado-bubble">{person.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{person.custom_status_emoji}</span>}{recado}</span>}</div><h2>{displayName(person)}</h2><p className="pc-member-preview-username"><span>@{person.username || 'usuario'}</span>{person.pronouns && <span className="pc-member-preview-pronouns"><span className="pc-profile-separator">•</span>{person.pronouns}</span>}{person.profile_tag && <span className="pc-member-preview-tag" style={tagStyle(serverTagInfo(person.profile_tag))}><span>{[serverTagInfo(person.profile_tag)?.tag_badge, person.profile_tag].filter(Boolean).join(' ')}</span></span>}</p>
+      <div className="pc-member-preview-banner" style={memberDecoration?.type === 'banner' ? { backgroundImage: `url("${memberDecoration.assetUrl}")` } : person.banner_url ? { backgroundImage: `url("${person.banner_url}")` } : undefined}>{onClose && <button type="button" aria-label="Fechar prévia do perfil" onClick={onClose}><X size={17} /></button>}</div>
+      {memberDecoration?.type === 'effect' && <img className="pc-member-preview-effect-decoration" src={memberDecoration.assetUrl} alt="" aria-hidden="true" />}
+      <div className="pc-member-preview-body"><div className="pc-member-preview-identity-row"><span className="pc-member-preview-avatar-stage"><Avatar profile={person} size={66} />{memberDecoration && (memberDecoration.type === 'avatar' || memberDecoration.type === 'bundle') && <img src={memberDecoration.assetUrl} alt="" aria-hidden="true" />}</span>{recado && <span className="pc-member-preview-recado-bubble pc-recado-bubble">{person.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{person.custom_status_emoji}</span>}{recado}</span>}</div><h2>{displayName(person)}</h2><p className="pc-member-preview-username"><span>@{person.username || 'usuario'}</span>{person.pronouns && <span className="pc-member-preview-pronouns"><span className="pc-profile-separator">•</span>{person.pronouns}</span>}{person.profile_tag && <span className="pc-member-preview-tag" style={tagStyle(serverTagInfo(person.profile_tag))}><span>{[serverTagInfo(person.profile_tag)?.tag_badge, person.profile_tag].filter(Boolean).join(' ')}</span></span>}</p>
         {person.bio && <div className="pc-member-preview-detail"><span>BIO</span><strong>{person.bio}</strong></div>}
         {activity && <div className="pc-member-preview-detail"><span>ATIVIDADE</span><ActivityCard activity={activity} compact /></div>}
         <div className={`pc-member-preview-actions ${isSelf ? 'is-empty' : ''} ${!isSelf && incomingRequests.has(member.user_id) ? 'has-request' : ''}`} aria-label={`Ações para ${displayName(person)}`}>
