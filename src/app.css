@@ -767,6 +767,14 @@ html[data-desktop] .pc-store-shell { top: 32px; }
 .pc-store-header-button:disabled:hover { background: #161616; }
 .pc-store-search.disabled input { cursor: not-allowed; }
 
+html[data-desktop] .pc-store-shell::before { position: fixed; z-index: 1301; top: 0; left: 50%; width: 190px; height: 32px; background: #000; content: ''; transform: translateX(-50%); pointer-events: none; }
+.pc-store-shell:has(.pc-store-plans) { overflow: hidden; }
+.pc-store-shell:has(.pc-store-plans) .pc-store-main { height: 100%; overflow: hidden; }
+.pc-store-shell:has(.pc-store-plans) .pc-store-plans { height: calc(100dvh - 72px); min-height: 0; overflow: hidden; }
+.pc-store-plan-card { background: linear-gradient(145deg, #ffffff0d 0%, #ffffff04 38%, #020304e8 100%); backdrop-filter: blur(22px) saturate(1.12); -webkit-backdrop-filter: blur(22px) saturate(1.12); }
+.pc-store-plan-card::before { opacity: .42; }
+.pc-store-plan-card::after { opacity: .32; }
+
 .pc-store-panel-items article > button[aria-label^="Aplicar"] { width: auto; min-width: 42px; height: 30px; padding: 0 9px; border: 1px solid #343434; border-radius: 7px; color: #eee; font-size: 11px; font-weight: 700; }
 .pc-store-panel-items article > button[aria-label^="Aplicar"]:hover { background: #292929; }
 .pc-profile-pop.has-store-decoration { isolation: isolate; overflow: hidden; border-color: color-mix(in srgb, var(--pc-profile-decoration-accent) 55%, #444); box-shadow: 0 18px 55px #000b, 0 0 28px color-mix(in srgb, var(--pc-profile-decoration-accent) 24%, transparent); }
