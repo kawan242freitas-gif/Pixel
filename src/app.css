@@ -355,7 +355,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-member-preview-banner button:hover { background: #000c; }
 .pc-member-preview-body { padding: 0 15px 16px; }
 .pc-member-preview-identity-row { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
-.pc-member-preview-identity-row > .pc-avatar { margin-top: -31px; border: 4px solid #0b0b0b; }
+.pc-member-preview-identity-row > .pc-member-preview-avatar-stage { margin-top: -33px; }
+.pc-member-preview-identity-row > .pc-member-preview-avatar-stage > .pc-avatar { border: 4px solid #0b0b0b; }
 .pc-member-preview-body h2 { margin: 5px 0 0; font: 800 20px var(--font-display); overflow-wrap: anywhere; }
 .pc-member-preview-username { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 2px 0 14px; color: #aaa; font-size: 13px; overflow-wrap: anywhere; }
 .pc-member-preview-pronouns { display: inline-flex; align-items: center; gap: 5px; }
