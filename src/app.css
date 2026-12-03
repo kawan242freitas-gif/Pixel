@@ -709,6 +709,7 @@ html[data-desktop] .pc-store-shell { top: 32px; }
 /* Vision Store: paleta monocromática */
 .pc-store-shell { --store-white: #f5f5f5; --store-light: #c9c9c9; --store-muted: #929292; --store-line: #2c2c2c; background: #080808; color: var(--store-white); }
 .pc-store-sidebar, .pc-store-header { background: #0d0d0d; border-color: var(--store-line); }
+.pc-store-header { background: #000; }
 .pc-store-brand-mark, .pc-store-workspace-icon { color: #111; background: linear-gradient(135deg, #fff, #bdbdbd); }
 .pc-store-workspace, .pc-store-search, .pc-store-header-button, .pc-store-close, .pc-store-outline { border-color: #333; background: #161616; }
 .pc-store-workspace small, .pc-store-breadcrumb span, .pc-store-search, .pc-store-eyebrow, .pc-store-intro p, .pc-store-hero p, .pc-store-product p { color: var(--store-muted); }
