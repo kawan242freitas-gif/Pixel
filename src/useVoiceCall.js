@@ -596,8 +596,13 @@ export function useVoiceCall(supabase, user, onError) {
   }
   function toggleMute() {
     if (serverMutedRef.current) return errorRef.current?.('Seu microfone foi silenciado pela moderação.')
-    mutedByDeafenRef.current = false
     const next = !mutedRef.current
+    if (!next && deafenedRef.current) {
+      // Reativar o microfone também reativa o áudio quando o fone estava mutado.
+      deafenedRef.current = false
+      setDeafened(false)
+    }
+    mutedByDeafenRef.current = false
     setLocalMute(next)
     publishPeerStatus()
     playCallSound(next ? 'mute' : 'unmute')
