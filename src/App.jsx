@@ -1224,6 +1224,8 @@ export default function App() {
   const [expressionPicker, setExpressionPicker] = useState(null)
   const [messageMenu, setMessageMenu] = useState(null)
   const messageMenuRef = useRef(null)
+  const messagePressTimerRef = useRef(null)
+  const messageSheetDragRef = useRef(null)
   const quickReactions = useMemo(() => quickReactionEmojis(messages, 4, recentEmojis), [messages, recentEmojis])
   const voiceParticipants = useMemo(() => {
     const grouped = {}
@@ -1326,6 +1328,29 @@ export default function App() {
     const y = above ? anchorTop - 8 : Math.min(anchorBottom + 8, window.innerHeight - 8)
     setMessageMenu({ x, y, above, item })
   }
+  function openMobileMessageMenu(item) {
+    setMessageMenu({ sheet: true, expanded: false, item })
+  }
+  function startMessagePress(event, item) {
+    if (event.pointerType !== 'touch') return
+    window.clearTimeout(messagePressTimerRef.current)
+    messagePressTimerRef.current = window.setTimeout(() => openMobileMessageMenu(item), 520)
+  }
+  function cancelMessagePress() {
+    window.clearTimeout(messagePressTimerRef.current)
+    messagePressTimerRef.current = null
+  }
+  function startMessageSheetDrag(event) {
+    if (!messageMenu?.sheet) return
+    messageSheetDragRef.current = { y: event.clientY }
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  }
+  function moveMessageSheetDrag(event) {
+    const drag = messageSheetDragRef.current
+    if (!drag || !messageMenu?.sheet) return
+    if (drag.y - event.clientY > 48) setMessageMenu((current) => current ? { ...current, expanded: true } : current)
+  }
+  function endMessageSheetDrag() { messageSheetDragRef.current = null }
   function openExpressionPicker(event, tab) {
     event.preventDefault()
     event.stopPropagation()
@@ -1375,7 +1400,7 @@ export default function App() {
   }, [expressionPicker])
 
   useEffect(() => {
-    if (!messageMenu || !messageMenuRef.current) return
+    if (!messageMenu || messageMenu.sheet || !messageMenuRef.current) return
     const header = document.querySelector('.pc-chat-head')?.getBoundingClientRect()
     const composer = document.querySelector('.pc-composer')?.getBoundingClientRect()
     const minTop = (header?.bottom ?? 32) + 8
@@ -1413,7 +1438,8 @@ export default function App() {
       { icon: <X size={16} />, label: 'Remover todas as reações', noop: true, danger: true },
       ...(own || can('manage_messages') ? [{ sep: true }, { icon: <Trash2 size={16} />, label: 'Excluir mensagem', action: () => deleteMessage(item), danger: true }] : []),
     ]
-    return <div ref={messageMenuRef} className="pc-message-menu" style={{ left: messageMenu.x, top: messageMenu.y, maxHeight: messageMenu.height, overflowY: 'auto', transform: undefined }} onPointerDown={(event) => event.stopPropagation()} role="menu" aria-label="Opções da mensagem">
+    return <div ref={messageMenuRef} className={`pc-message-menu ${messageMenu.sheet ? `pc-message-menu-sheet ${messageMenu.expanded ? 'expanded' : ''}` : ''}`} style={messageMenu.sheet ? undefined : { left: messageMenu.x, top: messageMenu.y, maxHeight: messageMenu.height, overflowY: 'auto', transform: undefined }} onPointerDown={(event) => { event.stopPropagation(); startMessageSheetDrag(event) }} onPointerMove={moveMessageSheetDrag} onPointerUp={endMessageSheetDrag} onPointerCancel={endMessageSheetDrag} role="menu" aria-label="Opções da mensagem">
+      {messageMenu.sheet && <div className="pc-message-sheet-grabber" aria-hidden="true" />}
       <div className="pc-message-menu-emojis">{quickReactions.map((emoji) => <button key={emoji} type="button" title={`Reagir com ${emoji}`} onClick={() => { void toggleMessageReaction(item, emoji); setMessageMenu(null) }}>{emoji}</button>)}</div>
       {rows.map((row, index) => row.sep ? <hr key={`sep-${index}`} /> : <button key={row.label} type="button" role="menuitem" className={`${row.danger ? 'danger' : ''} ${row.noop ? 'noop' : ''}`} onClick={() => { if (!row.noop) row.action?.(); setMessageMenu(null) }}>{row.icon}<span>{row.label}</span>{row.chevron && <ChevronRight size={15} className="pc-message-menu-chevron" />}</button>)}
     </div>
@@ -1903,7 +1929,7 @@ export default function App() {
               const isEmojiAttachment = item.attachment_kind === 'sticker' && item.attachment_name?.startsWith('emoji-')
               const defaultContent = item.attachment_kind === 'photo' ? 'Foto' : isEmojiAttachment ? 'Emoji' : item.attachment_kind === 'sticker' ? 'Figurinha' : item.attachment_name
               const reactionGroups = groupMessageReactions(item.reactions)
-              return <article key={item.id} className="msg pc-message" style={{ '--message-index': Math.min(index, 12) }} onContextMenu={(event) => { if (!item.attachment_kind && reactionGroups.length > 0) openMessageMenu(event, item) }}><button type="button" className="pc-message-author-avatar" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}><Avatar profile={item.profiles} size={38} showPresence={false} /></button><div><div className="pc-message-meta"><button type="button" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}>{displayName(item.profiles)}</button><time>{formatTime(item.created_at)}</time></div>
+              return <article key={item.id} className="msg pc-message" style={{ '--message-index': Math.min(index, 12) }} onPointerDown={(event) => startMessagePress(event, item)} onPointerUp={cancelMessagePress} onPointerCancel={cancelMessagePress} onPointerLeave={cancelMessagePress} onContextMenu={(event) => { if (!item.attachment_kind && reactionGroups.length > 0) openMessageMenu(event, item) }}><button type="button" className="pc-message-author-avatar" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}><Avatar profile={item.profiles} size={38} showPresence={false} /></button><div><div className="pc-message-meta"><button type="button" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}>{displayName(item.profiles)}</button><time>{formatTime(item.created_at)}</time></div>
                 {item.kind === 'poll' ? <div className="pc-poll"><strong>{item.content}</strong><div className="pc-poll-options">{(item.pollOptions || []).map((option) => { const count = votes.filter((vote) => vote.option_id === option.id).length; const percent = votes.length ? Math.round(count / votes.length * 100) : 0; return <button key={option.id} type="button" className={ownVote === option.id ? 'selected' : ''} aria-pressed={ownVote === option.id} disabled={votingPollId === item.id} onClick={() => votePoll(item.id, option.id, ownVote)}><span className="pc-poll-option-fill" style={{ width: `${percent}%` }} /><span className="pc-poll-option-label">{option.label}</span><span className="pc-poll-option-count">{percent}%</span></button> })}</div><small>{votes.length} {votes.length === 1 ? 'voto' : 'votos'} · Escolha uma opção para votar</small></div> : <>
                   {item.attachment_kind === 'sticker' && item.attachmentUrl && <img className={`pc-message-sticker ${isEmojiAttachment ? 'pc-message-emoji' : ''}`} src={item.attachmentUrl} alt={isEmojiAttachment ? item.attachment_name.slice(6) : item.attachment_name || 'Figurinha'} loading="lazy" />}
                   {item.attachment_kind === 'photo' && item.attachmentUrl && <a className="pc-message-photo" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><img src={item.attachmentUrl} alt={item.attachment_name || 'Foto enviada'} loading="lazy" /></a>}

@@ -125,6 +125,20 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .pc-composer, .pc-hub-direct-composer, .pc-hub-composer { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 }
 
+@media (max-width: 820px) {
+  .pc-composer { margin: 0 16px calc(12px + env(safe-area-inset-bottom)); padding: 6px 7px; min-height: 48px; gap: 4px; border-radius: 12px; }
+  .pc-composer > button, .pc-attachment-anchor > button { width: 34px; height: 34px; }
+  .pc-composer textarea { min-height: 34px; font-size: 15px; line-height: 20px; }
+  .pc-message-menu-sheet { position: fixed !important; z-index: 120 !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: 100% !important; max-width: none !important; max-height: 58dvh !important; overflow-y: auto !important; padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); border: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -18px 50px #000b; animation: pc-message-sheet-up .2s ease-out; }
+  .pc-message-menu-sheet.expanded { max-height: 92dvh !important; }
+  .pc-message-sheet-grabber { width: 42px; height: 4px; margin: 1px auto 10px; border-radius: 99px; background: #777; }
+  .pc-message-menu-sheet .pc-message-menu-emojis { padding-bottom: 10px; }
+  .pc-message-menu-sheet > button { min-height: 42px; padding: 0 10px; font-size: 14px; }
+  .pc-message-menu-sheet hr { margin: 8px 4px; }
+}
+
+@keyframes pc-message-sheet-up { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: translateY(0); } }
+
 /* ============================================================
    Vision X no iPhone 15 — modo app
    "Adicionar à Tela de Início" (Safari standalone): viewport
