@@ -92,9 +92,9 @@
 .pc-hub.feed-open .pc-hub-feed { grid-column: 1; margin: 14px; }
 .pc-hub.saved-open { grid-template-columns: minmax(0,1fr); }
 .pc-hub.saved-open .pc-hub-topbar { grid-column: 1; }
-.pc-hub.saved-open .pc-hub-layout { grid-column: 1; grid-template-columns: minmax(0,1fr); }
+.pc-hub.saved-open .pc-hub-layout { grid-column: 1; grid-row: 2; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
 .pc-hub.saved-open .pc-hub-chats { display: none; }
-.pc-hub.saved-open .pc-hub-saved { grid-column: 1; margin: 0; }
+.pc-hub.saved-open .pc-hub-saved { grid-column: 1; grid-row: 1; margin: 0; }
 .pc-hub.friends-open { grid-template-columns: var(--pc-hub-chats-width) minmax(0,1fr); grid-template-rows: 62px minmax(0,1fr); column-gap: 0; }
 .pc-hub.friends-open .pc-hub-topbar { grid-column: 1 / -1; grid-row: 1; }
 .pc-hub.friends-open .pc-hub-layout { grid-column: 1 / -1; grid-row: 2; grid-template-columns: var(--pc-hub-chats-width) minmax(340px,1fr); grid-template-rows: minmax(0,1fr); column-gap: 0; }
