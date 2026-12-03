@@ -10,6 +10,7 @@ import { adjacentStory, readStoryInteractions, saveStoryInteractions, storyId } 
 import { useAvatarImage } from './avatarImage.js'
 import SearchField from './SearchField.jsx'
 import { autoResizeTextarea } from './autoResize.js'
+import ExpressionPicker from './ExpressionPicker.jsx'
 import './home-hub.css'
 import './friends.css'
 
@@ -93,7 +94,7 @@ function readPosts(profile) {
   catch { return seedPosts(profile) }
 }
 
-export default function HomeHub({ profile, profileDecoration = null, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), blockedIds = new Set(), sentRequests = new Set(), incomingRequests = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onToggleBlock, onUnreadChange, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
+export default function HomeHub({ profile, profileDecoration = null, members, servers = [], messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), blockedIds = new Set(), sentRequests = new Set(), incomingRequests = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onToggleBlock, onUnreadChange, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
   const [dmProfiles, setDmProfiles] = useState([])
   const people = useMemo(() => {
     const seen = new Set(), rows = [profile, ...dmProfiles, ...(members || []).map((item) => item.profiles)].filter(Boolean)
@@ -110,6 +111,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
   const [selectedProfile, setSelectedProfile] = useState(null)
   const [selectedPostId, setSelectedPostId] = useState(null)
   const [directDraft, setDirectDraft] = useState('')
+  const [expressionPicker, setExpressionPicker] = useState(null)
   const [directMessages, setDirectMessages] = useState([])
   const [sendingDirect, setSendingDirect] = useState(false)
   const [draft, setDraft] = useState('')
@@ -367,6 +369,18 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
     updatePost(id, (post) => ({ comments: [...post.comments, { id: crypto.randomUUID(), author: profile, text }] }))
   }
   function openStory(person) { setStoryPerson(person); setStoryComment('') }
+  function openDirectExpressionPicker(event) {
+    event.preventDefault()
+    event.stopPropagation()
+    const rect = event.currentTarget?.getBoundingClientRect?.()
+    setExpressionPicker(rect ? { tab: 'emoji', left: Math.max(12, Math.min(rect.left - 180, window.innerWidth - 572)), bottom: window.innerHeight - rect.top + 10 } : { tab: 'emoji', left: 12, bottom: 60 })
+  }
+  function pickDirectExpression(item) {
+    if (!item) return
+    if (item.emoji) setDirectDraft((value) => `${value}${item.emoji}`)
+    else if (item.name) setDirectDraft((value) => `${value}${value ? ' ' : ''}:${item.name}:`)
+    setExpressionPicker(null)
+  }
   const myStoryId = storyId(profile)
   const myStory = dbStories.find((story) => story.user_id === myStoryId)
   async function saveMyStory(media, storagePath = null, kind = 'image', pollOptions = [], caption = '') {
@@ -785,7 +799,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
           })}
           <span ref={directEnd} />
         </div>
-        <form className="pc-hub-direct-composer" onSubmit={sendDirect}><button type="button" onClick={() => setDirectDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button><input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button disabled={!directDraft.trim() || sendingDirect} aria-label="Enviar mensagem"><Send /></button></form>
+        <form className="pc-hub-direct-composer" onSubmit={sendDirect}><button type="button" className="pc-hub-direct-expression-trigger" onClick={openDirectExpressionPicker} aria-label="Abrir emojis e figurinhas"><Smile /></button><input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button disabled={!directDraft.trim() || sendingDirect} aria-label="Enviar mensagem"><Send /></button></form>
       </main>{renderMemberProfileCard?.(selectedMember, { embedded: true, onClose: () => setSelectedPerson(null), onConversation: () => document.querySelector('.pc-hub-direct-composer input')?.focus(), onShowProfile: () => { setSelectedPerson(null); setSelectedProfile(selectedMember?.profiles || selectedPerson) } })}</div> : section === 'friends' ? FriendsView() : section === 'discover' ? ExploreView() : section === 'saved' ? SavedView() : <main className="pc-hub-feed">
         <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => myStory ? openStory(profile) : createStory()}><span className="pc-hub-story-ring own"><Avatar person={profile} size={44} />{!myStory && <i>+</i>}</span><small>Sua história</small></button>{storyPeople.filter((person) => storyId(person) !== myStoryId).slice(0, 7).map((person) => <button key={storyId(person)} onClick={() => openStory(person)} aria-label={`Ver história de ${nameOf(person)}`}><span className="pc-hub-story-ring"><Avatar person={person} size={44} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
 
@@ -814,6 +828,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
       </form>}
       {myStory && <button type="button" className="pc-story-compose-remove" onClick={() => void removeMyStory()}>Remover história atual</button>}
     </div></div>}
+    {expressionPicker && <ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickDirectExpression} onClose={() => setExpressionPicker(null)} />}
     {storyPerson && <StoryViewer person={storyPerson} viewerId={profile?.id} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={replyStory} onLike={toggleStoryLike} onVote={voteStory} onMove={moveStory} onFinish={finishStory} onClose={() => setStoryPerson(null)} />}
   </section>
 }
