@@ -575,7 +575,7 @@ export default function App() {
           {!memberRoleList.length && !canManageRoles && <span className="pc-member-preview-role">Membro</span>}
         </div>{roleMenuFor === member.user_id && <div className="pc-member-role-menu"><SearchBar icon={<Search size={14} />} placeholder="Cargo" value={roleSearch} onValueChange={setRoleSearch} />{availableRoles.length ? <div className="pc-member-role-options">{availableRoles.map((role) => <button type="button" key={role.id} className="pc-member-role-option" onClick={() => void changeMemberRole(member.user_id, role.id, false)}><i style={{ background: role.color || '#99aab5' }} />{role.name}</button>)}</div> : <p className="pc-member-role-empty">Nenhum cargo disponível.</p>}</div>}</div>}
         {person.created_at && <div className="pc-member-preview-detail"><span>MEMBRO DESDE</span><strong>{new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(person.created_at))}</strong></div>}
-        {onShowProfile && <button type="button" className="pc-member-preview-show-profile" onClick={onShowProfile}>Mostrar Perfil</button>}
+        {onShowProfile && <button type="button" className="pc-member-preview-show-profile" onClick={onShowProfile}>Ver no Pulse X</button>}
       </div>
       </div>
     </section>
