@@ -538,9 +538,9 @@ export default function App() {
   function renderMemberProfileCard(member, { embedded = false, style, onClose, onConversation, onShowProfile } = {}) {
     if (!member?.profiles) return null
     const person = member.profiles
-    const recado = activeRecado(person, recadoNow)
-    const activity = activeActivity(person, recadoNow)
     const isSelf = member.user_id === user?.id
+    const recado = activeRecado(person, recadoNow) || (isSelf ? profileAppearance.thought : '')
+    const activity = activeActivity(person, recadoNow)
     const memberDecoration = isSelf ? profileAppearance.decoration : null
     const isFriend = friendIds.has(member.user_id)
     const isBlocked = blockedIds.has(member.user_id)
