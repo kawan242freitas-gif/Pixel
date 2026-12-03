@@ -200,12 +200,6 @@
 .pc-hub-publish-chooser-card button { min-height: 104px; display: grid; place-items: center; gap: 8px; padding: 12px; border: 1px solid #30343d; border-radius: 12px; background: #1a1c21; color: #d8dae1; font-weight: 750; cursor: pointer; }
 .pc-hub-publish-chooser-card button:hover { border-color: #0a84ff; background: #20242c; color: #fff; }
 .pc-hub-publish-chooser-card button svg { width: 28px; height: 28px; color: #aeb5ff; }
-.pc-hub-composer.is-open .pc-attachment-preview-backdrop { position: absolute; z-index: 2; inset: 0; padding: 0; background: transparent; backdrop-filter: none; }
-.pc-hub-composer.is-open .pc-attachment-preview { width: 100%; max-height: none; height: 100%; border: 0; border-radius: 14px; box-shadow: none; }
-.pc-hub-composer.is-open:has(.pc-attachment-preview-backdrop) { top: 0; left: 0; width: 100vw; max-width: none; height: 100dvh; padding: 0; border: 0; border-radius: 0; transform: none; background: transparent; box-shadow: none; }
-.pc-hub-composer.is-open:has(.pc-attachment-preview-backdrop) > :not(.pc-attachment-preview-backdrop) { visibility: hidden; }
-.pc-hub-composer.is-open:has(.pc-attachment-preview-backdrop) .pc-attachment-preview-backdrop { display: grid; padding: 22px; background: #000a; backdrop-filter: blur(8px); }
-.pc-hub-composer.is-open:has(.pc-attachment-preview-backdrop) .pc-attachment-preview { width: min(560px, 100%); max-height: min(720px, calc(100dvh - 44px)); height: auto; border: 1px solid #3b3d46; border-radius: 16px; box-shadow: 0 24px 70px #000c; }
 .pc-hub-composer > div:first-child { display: flex; align-items: center; gap: 10px; }
 .pc-hub-composer textarea { flex: 1; min-width: 0; min-height: 38px; max-height: 55dvh; padding: 9px 12px; resize: none; field-sizing: content; overflow-y: hidden; border: 1px solid #2b2b2b; border-radius: 20px; outline: 0; background: var(--pc-hub-control); color: #eee; line-height: 18px; }
 .pc-hub-composer > div:first-child > button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: transparent; color: #aaa; }
@@ -220,10 +214,36 @@
 .pc-hub-composer footer .pc-hub-audience { color: #aeb5ff; }
 .pc-hub-composer footer .pc-hub-publish { padding: 0 14px; border: 1px solid #0a84ff; background: #0a84ff; color: #fff; box-shadow: 0 0 0 1px #0a84ff33, 0 4px 14px #0a84ff33; }
 .pc-hub-composer footer .pc-hub-publish:disabled { opacity: .45; }
-.pc-attachment-preview-backdrop { position: fixed; z-index: 90; inset: 0; display: grid; place-items: center; padding: 22px; background: #000a; backdrop-filter: blur(8px); }
+.pc-attachment-preview-backdrop { display: none; }
 .pc-attachment-preview { width: min(560px, 100%); max-height: min(720px, calc(100dvh - 44px)); overflow: hidden; border: 1px solid #3b3d46; border-radius: 16px; background: #111216; box-shadow: 0 24px 70px #000c; }
 .pc-attachment-preview > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 19px; border-bottom: 1px solid #292b32; }.pc-attachment-preview > header span { color: #8d92a0; font-size: 9px; font-weight: 800; letter-spacing: 1.3px; }.pc-attachment-preview > header h3 { margin: 3px 0 0; font-size: 18px; }.pc-attachment-preview > header button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; color: #a9acb5; background: transparent; font-size: 23px; }.pc-attachment-preview > header button:hover { background: #292b32; color: #fff; }
 .pc-attachment-preview-body { display: grid; place-items: center; min-height: 220px; max-height: 470px; overflow: auto; padding: 18px; background: #0b0c0f; }.pc-attachment-preview-body > img { display: block; width: 100%; max-height: 430px; object-fit: contain; border-radius: 10px; background: #050505; }.pc-attachment-preview-player { display: grid; width: 100%; padding: 10px; border: 1px solid #252a35; border-radius: 12px; background: #050609; box-shadow: inset 0 0 0 1px #ffffff08; }.pc-attachment-preview-player video { display: block; width: 100%; max-height: 430px; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 8px; background: #000; }.pc-attachment-preview-file { display: grid; justify-items: center; gap: 8px; padding: 30px; color: #a8acb8; text-align: center; }.pc-attachment-preview-file b { color: #f0f1f4; overflow-wrap: anywhere; }.pc-attachment-preview-file small { color: #858995; }.pc-attachment-preview-poll { display: grid; gap: 10px; width: min(430px, 100%); padding: 22px; border: 1px solid #3d414c; border-radius: 14px; background: #17191f; }.pc-attachment-preview-poll b { margin-bottom: 4px; color: #fff; font-size: 17px; }.pc-attachment-preview-poll span { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 11px; border: 1px solid #30343d; border-radius: 8px; color: #d4d7df; background: #20232a; font-size: 12px; }.pc-attachment-preview > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 18px; border-top: 1px solid #292b32; }.pc-attachment-preview > footer button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 8px; font-size: 12px; font-weight: 800; }.pc-attachment-cancel { color: #d1d3da; background: #292b32; }.pc-attachment-cancel:hover { background: #373a43; }.pc-attachment-publish { color: #fff; background: #0a84ff; box-shadow: 0 0 0 1px #0a84ff33, 0 4px 14px #0a84ff33; }.pc-attachment-publish:hover { background: #2b96ff; }
+.pc-create-preview-backdrop { position: fixed; z-index: 120; inset: 0; display: grid; place-items: center; padding: 18px; background: #000b; backdrop-filter: blur(8px); }
+.pc-create-preview { display: flex; flex-direction: column; width: min(980px, 100%); max-height: min(720px, calc(100dvh - 36px)); overflow: hidden; border: 1px solid #3b3d46; border-radius: 16px; background: #15171b; color: #f4f4f5; box-shadow: 0 24px 70px #000c; }
+.pc-create-preview-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 0 14px; border-bottom: 1px solid #292b32; background: #0e1115; }
+.pc-create-preview-header > button:first-child { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #e8ebf1; cursor: pointer; }
+.pc-create-preview-header > button:first-child:hover { background: #ffffff12; }
+.pc-create-preview-header h2 { margin: 0; font-size: 16px; }
+.pc-create-preview-share { min-height: 34px; padding: 0 10px; border: 0; background: transparent; color: #72a7ff; font-weight: 800; cursor: pointer; }
+.pc-create-preview-share:disabled { opacity: .45; cursor: default; }
+.pc-create-preview-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr); min-height: 0; flex: 1; }
+.pc-create-preview-media { min-width: 0; min-height: 300px; display: grid; place-items: center; overflow: auto; padding: 18px; background: #050609; }
+.pc-create-preview-media > img { display: block; width: 100%; max-height: 580px; object-fit: contain; border-radius: 8px; background: #000; }
+.pc-create-preview-media .pc-glass-video { width: 100%; max-height: 580px; }
+.pc-create-preview-details { display: flex; flex-direction: column; min-width: 0; padding: 18px; border-left: 1px solid #292b32; background: #202227; }
+.pc-create-preview-author { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.pc-create-preview-details textarea { min-height: 170px; flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: #e9ebf0; font-size: 15px; }
+.pc-create-preview-details textarea::placeholder { color: #aeb4bf; }
+.pc-create-preview-caption-tools { display: flex; align-items: center; justify-content: space-between; padding: 10px 0 14px; border-bottom: 1px solid #34373e; color: #9ea5b2; }
+.pc-create-preview-caption-tools button { border: 0; background: transparent; color: inherit; cursor: pointer; }
+.pc-create-preview-caption-tools span { font-size: 11px; }
+.pc-create-preview-setting { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0; border: 0; border-bottom: 1px solid #34373e; background: transparent; color: #e8eaf0; text-align: left; cursor: pointer; }
+.pc-create-preview-setting span { flex: 1; color: #d0d4de; }
+.pc-create-preview-setting strong { color: #aebcff; font-size: 12px; }
+.pc-create-preview-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid #292b32; background: #111317; }
+.pc-create-preview-footer > button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 8px; font-weight: 800; cursor: pointer; }
+.pc-create-preview-footer > button:first-child { background: #2b2e35; color: #d8dbe3; }
+.pc-create-preview-publish { background: #0a84ff; color: #fff; box-shadow: 0 0 0 1px #0a84ff33, 0 4px 14px #0a84ff33; }
 .pc-hub-feed-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 4px 8px; color: #ddd; font-weight: 800; }
 .pc-hub-feed-head small { color: #7e7e87; font-weight: 500; }
 .pc-hub-post { margin-bottom: 12px; padding: 15px; border-radius: 14px; }
@@ -503,4 +523,13 @@
 .pc-story-compose-link > div .primary-button { background: #0A84FF; color: #fff; }
 .pc-story-compose-link > div .primary-button:disabled { opacity: .45; }
 .pc-story-compose-remove { width: 100%; margin-top: 14px; color: #ff8585; background: transparent; }
+
+@media (max-width: 720px) {
+  .pc-create-preview-backdrop { padding: 8px; }
+  .pc-create-preview { max-height: calc(100dvh - 16px); }
+  .pc-create-preview-layout { grid-template-columns: 1fr; grid-template-rows: minmax(220px, 42%) minmax(0, 1fr); }
+  .pc-create-preview-media { min-height: 0; padding: 10px; }
+  .pc-create-preview-details { border-top: 1px solid #292b32; border-left: 0; padding: 14px; }
+  .pc-create-preview-details textarea { min-height: 100px; }
+}
 
