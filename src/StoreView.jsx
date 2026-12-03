@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, Box, Check, Heart, Search, ShoppingBag, Sparkles } from 'lucide-react'
+import { ArrowRight, Box, Check, Heart, Search, ShoppingBag, Sparkles } from 'lucide-react'
 
 const products = [
   { id: 'trapped-souls', name: 'Trapped Souls', type: 'effect', label: 'Night Terrors', price: 'Grátis', purchaseLabel: 'Download gratuito', description: 'Efeito de perfil animado com almas presas e loop contínuo.', accent: '#c8d5ff', assetUrl: 'https://cdn.discordapp.com/media/v1/collectibles-shop/e2813c660991d5673001a44e5ab7756439dc269531da642f4cf9aa9482e8b2b9', sourceUrl: 'https://alien-decorations.vercel.app/effects/1516560866609467452' },
@@ -101,7 +101,6 @@ export default function StoreView({ profile, onClose, onNotice, onAcquire }) {
   }
 
   const PlansView = () => <main className="pc-store-plans">
-    <button type="button" className="pc-store-plans-back" onClick={() => setShowPlans(false)}><ArrowLeft size={17} /> Voltar para a loja</button>
     <div className="pc-store-plans-heading"><span className="pc-store-eyebrow"><i /> VISION X MEMBERSHIP</span><h1>Escolha sua experiência<span>.</span></h1><p>Desbloqueie mais possibilidades com um plano criado para o seu jeito de viver o Vision X.</p></div>
     <div className="pc-store-plan-grid">{plans.map((plan, index) => <article className={`pc-store-plan-card ${index === 1 ? 'featured' : ''}`} key={plan.id}><span className="pc-store-plan-label">{index === 1 ? 'EXPERIÊNCIA COMPLETA' : 'PARA COMEÇAR'}</span><h2>{plan.name}</h2><p className="pc-store-plan-description">{plan.description}</p><div className="pc-store-plan-price"><strong>{plan.price}</strong><small>/ mês</small></div><ul>{plan.features.map((feature) => <li key={feature}><Check size={16} />{feature}</li>)}</ul><button type="button" className="pc-store-plan-cta" onClick={() => onNotice?.(`${plan.name} estará disponível em breve.`)}>Escolher plano <ArrowRight size={16} /></button></article>)}</div>
   </main>
