@@ -353,7 +353,7 @@
 
 @media (max-width: 600px) {
   .pc-hub { width: 100%; height: 100%; min-height: 0; border-radius: 0; }
-  .pc-hub-topbar { position: relative; z-index: 20; height: calc(58px + env(safe-area-inset-top)); min-height: calc(58px + env(safe-area-inset-top)); grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: env(safe-area-inset-top) 12px 0; }
+  .pc-hub-topbar { position: relative; z-index: 20; height: calc(58px + env(safe-area-inset-top)); min-height: calc(58px + env(safe-area-inset-top)); grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: env(safe-area-inset-top) 12px 0; transform: none; }
   .pc-hub-brand, .pc-hub-section-switcher .pc-hub-brand { visibility: visible; display: inline-flex; font-size: 18px; letter-spacing: -.35px; }
   .pc-hub-brand svg { width: 19px; height: 19px; }
   .pc-hub-glass-tabs { position: fixed; z-index: 50; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); justify-self: unset; max-width: calc(100vw - 76px); padding: 3px; transform: translateX(-50%); }
