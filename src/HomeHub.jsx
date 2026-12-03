@@ -45,6 +45,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
   const [section, setSection] = useState('feed')
   const [sectionMenuOpen, setSectionMenuOpen] = useState(false)
   const [mobilePublishOpen, setMobilePublishOpen] = useState(false)
+  const [publishStep, setPublishStep] = useState('choose')
   const [exploreQuery, setExploreQuery] = useState('')
   const [exploreSearchOpen, setExploreSearchOpen] = useState(false)
   const [selectedPerson, setSelectedPerson] = useState(null)
@@ -253,7 +254,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
     const text = draft.trim()
     if (!text && !attachment) return
     setPosts((current) => [{ id: crypto.randomUUID(), author: profile, text, time: 'Agora', likes: 0, liked: false, saved: false, comments: [], attachment }, ...current])
-    setDraft(''); setAttachment(null); setMobilePublishOpen(false); setSection('feed'); onNotice('Publicação criada')
+    setDraft(''); setAttachment(null); setMobilePublishOpen(false); setPublishStep('choose'); setSection('feed'); onNotice('Publicação criada')
   }
   function chooseFile(file) {
     if (!file) return
@@ -261,9 +262,9 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
     const kind = fileKind.current
     if ((kind === 'image' && file.type.startsWith('image/')) || (kind === 'video' && file.type.startsWith('video/'))) {
       const reader = new FileReader()
-      reader.onload = () => setAttachment({ kind, name: file.name, url: reader.result })
+      reader.onload = () => { setAttachment({ kind, name: file.name, url: reader.result }); setPublishStep('preview') }
       reader.readAsDataURL(file)
-    } else setAttachment({ kind, name: file.name })
+    } else { setAttachment({ kind, name: file.name }); setPublishStep('preview') }
   }
   function openPicker(kind) {
     if (!fileInput.current) return
@@ -277,6 +278,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
     const first = prompt('Primeira opção:')?.trim(), second = prompt('Segunda opção:')?.trim()
     if (!first || !second) return onNotice('A enquete precisa de duas opções.')
     setAttachment({ kind: 'poll', question, options: [{ label: first, votes: 0 }, { label: second, votes: 0 }] })
+    setPublishStep('preview')
   }
   function updatePost(id, change) { setPosts((current) => current.map((post) => post.id === id ? { ...post, ...change(post) } : post)) }
   function addComment(id, value) {
@@ -612,7 +614,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
       <div className="pc-hub-section-switcher"><button type="button" className="pc-hub-brand" aria-haspopup="menu" aria-expanded={sectionMenuOpen} onClick={() => setSectionMenuOpen((open) => !open)}><strong key={section === 'friends' ? 'conversas' : 'pulse-x'} className="pc-hub-brand-label">{section === 'friends' ? 'Conversas' : 'Pulse X'}</strong><ChevronDown size={24} aria-hidden="true" /></button>{sectionMenuOpen && <div className="pc-hub-section-menu" role="menu" aria-label="Selecionar seção"><button type="button" role="menuitem" className={section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')}><Home size={18} /><span><b>Pulse X</b><small>Publicações e novidades</small></span>{section === 'feed' && <Check size={16} />}</button><button type="button" role="menuitem" className={section === 'friends' ? 'active' : ''} onClick={() => openSection('friends')}><MessageCircle size={18} /><span><b>Conversas</b><small>Mensagens e amigos</small></span>{section === 'friends' && <Check size={16} />}</button></div>}</div>
       <nav className={`pc-hub-glass-tabs ${section === 'friends' ? 'friends-hidden' : ''} ${selectedPerson || tabIndex === undefined ? 'inactive' : ''}`} style={{ '--pc-tab-index': tabIndex ?? 0 }} aria-label="Navegação da Home">
         <button className={!selectedPerson && section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')} aria-label="Home"><Home /><span>Home</span></button>
-        <div className="pc-hub-mobile-publish"><button type="button" className="pc-hub-mobile-publish-trigger" onClick={() => setMobilePublishOpen((open) => !open)} aria-label="Publicar" aria-expanded={mobilePublishOpen}><Plus /><span>Publicar</span></button></div>
+        <div className="pc-hub-mobile-publish"><button type="button" className="pc-hub-mobile-publish-trigger" onClick={() => { if (mobilePublishOpen) { setMobilePublishOpen(false); return } setPublishStep('choose'); setAttachment(null); setMobilePublishOpen(true) }} aria-label="Publicar" aria-expanded={mobilePublishOpen}><Plus /><span>Publicar</span></button></div>
         <button className={!selectedPerson && section === 'discover' ? 'active' : ''} onClick={() => openSection('discover')} aria-label="Explorar"><Compass /><span>Explorar</span></button>
       </nav>
       <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button></div>
@@ -655,6 +657,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
 
         <section className={`pc-hub-composer ${mobilePublishOpen ? 'is-open' : ''}`} aria-label="Criar publicação"><div><Avatar person={profile} size={40} /><textarea ref={hubComposerRef} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Compartilhe alguma coisa..." rows={1} /><button onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile /></button></div><button type="button" className="pc-hub-composer-close" onClick={() => setMobilePublishOpen(false)} aria-label="Fechar publicação">×</button><footer><input ref={fileInput} type="file" hidden onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = '' }} /><button onClick={() => openPicker('image')}><ImageIcon />Imagem</button><button onClick={() => openPicker('video')}><Video />Vídeo</button><button onClick={addPoll}><ListChecks />Enquete</button><button onClick={() => openPicker('file')}><Paperclip />Anexo</button><span /><button className="pc-hub-audience" onClick={() => setAudience((value) => value === 'Público' ? 'Amigos' : 'Público')}>{audience}</button><button className="pc-hub-publish" disabled={!draft.trim() && !attachment} onClick={addPost}>Publicar</button></footer>{attachment && <div className="pc-attachment-preview-backdrop" role="presentation"><section className="pc-attachment-preview" role="dialog" aria-modal="true" aria-label="Pré-visualização da publicação"><header><div><span>PRÉ-VISUALIZAÇÃO</span><h3>Como sua publicação ficará</h3></div><button type="button" onClick={() => setAttachment(null)} aria-label="Cancelar anexo">×</button></header><div className="pc-attachment-preview-body">{attachment.kind === 'image' && attachment.url && <img src={attachment.url} alt="Pré-visualização da imagem" />}{attachment.kind === 'video' && attachment.url && <div className="pc-attachment-preview-player"><video src={attachment.url} controls playsInline preload="metadata" aria-label="Player de pré-visualização do vídeo" /></div>}{attachment.kind === 'poll' && <div className="pc-attachment-preview-poll"><b>{attachment.question}</b>{attachment.options.map((option) => <span key={option.label}><ListChecks size={15} />{option.label}</span>)}</div>}{!attachment.url && attachment.kind !== 'poll' && <div className="pc-attachment-preview-file"><Paperclip size={30} /><b>{attachment.name}</b><small>Arquivo anexado à publicação</small></div>}</div><footer><button type="button" className="pc-attachment-cancel" onClick={() => setAttachment(null)}>Cancelar</button><button type="button" className="pc-attachment-publish" onClick={addPost}>Publicar</button></footer></section></div>}</section>
 
+        {mobilePublishOpen && publishStep === 'choose' && <div className="pc-hub-publish-chooser-modal" role="dialog" aria-modal="true" aria-label="Escolher tipo de publicação" onClick={() => setMobilePublishOpen(false)}><div className="pc-hub-publish-chooser-card" onClick={(event) => event.stopPropagation()}><button type="button" className="pc-hub-publish-chooser-close" onClick={() => setMobilePublishOpen(false)} aria-label="Fechar publicação">×</button><b>O que você quer publicar?</b><div><button type="button" onClick={() => openPicker('image')}><ImageIcon /><span>Imagem</span></button><button type="button" onClick={() => openPicker('video')}><Video /><span>Vídeo</span></button><button type="button" onClick={addPoll}><ListChecks /><span>Enquete</span></button></div></div></div>}
         <div className="pc-hub-feed-head"><span>{sectionLabels[section]}</span><small>{visiblePosts.length} publicações</small></div>
         {section === 'events' ? <section className="pc-hub-events"><article><CalendarDays /><div><b>Encontro da comunidade</b><span>Hoje · 20:00</span></div><button onClick={() => onNotice('Presença confirmada')}>Participar</button></article><article><Film /><div><b>Noite de vídeos</b><span>Sábado · 21:30</span></div><button onClick={() => onNotice('Lembrete ativado')}>Lembrar</button></article></section>
           : visiblePosts.length ? visiblePosts.map((post) => <Post key={post.id} post={post} onLike={() => updatePost(post.id, (item) => ({ liked: !item.liked, likes: item.likes + (item.liked ? -1 : 1) }))} onSave={() => updatePost(post.id, (item) => ({ saved: !item.saved }))} onShare={() => share(post)} onComment={(value) => addComment(post.id, value)} onVote={(optionIndex) => updatePost(post.id, (item) => ({ attachment: { ...item.attachment, options: item.attachment.options.map((option, index) => index === optionIndex ? { ...option, votes: option.votes + 1 } : option) } }))} />) : <div className="pc-hub-empty"><Bookmark /><h3>Nada por aqui ainda</h3><p>Publique algo ou escolha outra seção.</p></div>}

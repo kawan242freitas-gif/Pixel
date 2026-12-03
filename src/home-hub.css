@@ -153,6 +153,17 @@
 .pc-hub-composer.is-open { position: fixed; z-index: 70; top: 50%; left: 50%; width: min(760px, calc(100vw - 32px)); margin: 0; transform: translate(-50%, -50%); box-shadow: 0 0 0 100vmax #0009, 0 24px 70px #000c; }
 .pc-hub-composer-close { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #aaa; font-size: 22px; cursor: pointer; }
 .pc-hub-composer-close:hover { background: #ffffff12; color: #fff; }
+.pc-hub-publish-chooser-modal { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; padding: 16px; background: #0009; backdrop-filter: blur(6px); }
+.pc-hub-publish-chooser-card { width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid #3b3d46; border-radius: 16px; background: #111216; box-shadow: 0 24px 70px #000c; }
+.pc-hub-publish-chooser-close { float: right; width: 30px; height: 30px; margin: -8px -8px 0 0; border: 0; border-radius: 8px; background: transparent; color: #aaa; font-size: 22px; cursor: pointer; }
+.pc-hub-publish-chooser-close:hover { background: #ffffff12; color: #fff; }
+.pc-hub-publish-chooser-card > b { display: block; margin-bottom: 18px; font-size: 19px; }
+.pc-hub-publish-chooser-card > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pc-hub-publish-chooser-card button { min-height: 104px; display: grid; place-items: center; gap: 8px; padding: 12px; border: 1px solid #30343d; border-radius: 12px; background: #1a1c21; color: #d8dae1; font-weight: 750; cursor: pointer; }
+.pc-hub-publish-chooser-card button:hover { border-color: #0a84ff; background: #20242c; color: #fff; }
+.pc-hub-publish-chooser-card button svg { width: 28px; height: 28px; color: #aeb5ff; }
+.pc-hub-composer.is-open .pc-attachment-preview-backdrop { position: absolute; z-index: 2; inset: 0; padding: 0; background: transparent; backdrop-filter: none; }
+.pc-hub-composer.is-open .pc-attachment-preview { width: 100%; max-height: none; height: 100%; border: 0; border-radius: 14px; box-shadow: none; }
 .pc-hub-composer > div:first-child { display: flex; align-items: center; gap: 10px; }
 .pc-hub-composer textarea { flex: 1; min-width: 0; min-height: 38px; max-height: 55dvh; padding: 9px 12px; resize: none; field-sizing: content; overflow-y: hidden; border: 1px solid #2b2b2b; border-radius: 20px; outline: 0; background: var(--pc-hub-control); color: #eee; line-height: 18px; }
 .pc-hub-composer > div:first-child > button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: transparent; color: #aaa; }
