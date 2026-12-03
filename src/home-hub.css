@@ -185,6 +185,8 @@
 .pc-hub-media.waves span { background: linear-gradient(135deg,#ff829f,#7c55e8); clip-path: polygon(0 0,100% 0,100% 70%,65% 54%,27% 85%,0 62%); }
 .pc-hub-media.waves span + span { background: linear-gradient(145deg,#31c3c8,#536ef7); clip-path: none; }
 .pc-hub-uploaded-image { display: block; width: 100%; max-height: 430px; object-fit: cover; border-radius: 12px; }
+.pc-hub-uploaded-video { overflow: hidden; border: 1px solid #252a35; border-radius: 12px; background: #050609; }
+.pc-hub-uploaded-video video { display: block; width: 100%; max-height: 520px; aspect-ratio: 16 / 9; object-fit: contain; background: #000; }
 .pc-hub-file { display: flex; align-items: center; gap: 9px; padding: 13px; border: 1px solid #2b2b2b; border-radius: 10px; background: var(--pc-hub-control); }
 .pc-hub-post-poll { display: grid; gap: 7px; padding: 12px; border-radius: 10px; background: var(--pc-hub-control); }
 .pc-hub-post-poll button { display: flex; justify-content: space-between; padding: 9px 10px; border: 1px solid #353535; border-radius: 8px; background: #232323; color: #ddd; }
