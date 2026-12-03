@@ -190,6 +190,23 @@
 .pc-hub-post > header b { font-size: 14px; }
 .pc-hub-post > header span { color: #85858e; font-size: 11px; }
 .pc-hub-post > header > button { margin-left: auto; border: 0; background: transparent; color: #92929b; }
+.pc-hub-post-menu-wrap { position: relative; margin-left: auto; }
+.pc-hub-post-menu-wrap > button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #92929b; cursor: pointer; }
+.pc-hub-post-menu-wrap > button:hover { background: #232323; color: #fff; }
+.pc-hub-post-menu { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; display: grid; gap: 3px; width: 190px; padding: 6px; border: 1px solid #383a43; border-radius: 10px; background: #18191e; box-shadow: 0 14px 35px #000b; }
+.pc-hub-post-menu > button { min-height: 34px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: #d8dae1; text-align: left; font-size: 12px; font-weight: 700; cursor: pointer; }
+.pc-hub-post-menu > button:hover { background: #292c34; color: #fff; }
+.pc-hub-post-menu > button.danger { color: #ff6b77; }
+.pc-hub-post-share { display: grid; gap: 7px; margin-top: 4px; padding-top: 7px; border-top: 1px solid #30323a; }
+.pc-hub-post-share > label { display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid #343741; border-radius: 7px; background: #111216; color: #9298a7; }
+.pc-hub-post-share input { width: 100%; min-width: 0; height: 30px; border: 0; outline: 0; background: transparent; color: #eee; font-size: 11px; }
+.pc-hub-post-share > div { display: grid; gap: 2px; max-height: 190px; overflow-y: auto; }
+.pc-hub-post-share > div > button { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px; border: 0; border-radius: 7px; background: transparent; color: #ddd; text-align: left; cursor: pointer; }
+.pc-hub-post-share > div > button:hover { background: #292c34; }
+.pc-hub-post-share > div > button > span { display: grid; min-width: 0; }
+.pc-hub-post-share b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.pc-hub-post-share small { color: #8e929c; font-size: 10px; }
+.pc-hub-post-share-empty { padding: 7px 4px; color: #8e929c; }
 .pc-hub-post > p { margin: 12px 2px; color: #e5e5e7; line-height: 1.45; overflow-wrap: anywhere; }
 .pc-hub-media { height: 230px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow: hidden; border-radius: 12px; }
 .pc-hub-media span { background: radial-gradient(circle at 72% 28%,#d8f4ff 0 10%,transparent 11%), radial-gradient(circle at 42% 60%,#b497ff 0 17%,transparent 18%), linear-gradient(145deg,#422963,#9a80ff 55%,#dfb9ff); }
