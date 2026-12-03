@@ -48,6 +48,7 @@ function ViewportAutoplayVideo({ src, label }) {
 
 function GlassVideoPlayer({ src, label = 'Vídeo', className = '', autoPlay = true }) {
   const shouldAutoplay = autoPlay && !label.toLowerCase().includes('pré-visualização')
+  const shouldLoop = !label.toLowerCase().includes('pré-visualização')
   const videoRef = useRef(null)
   const [playing, setPlaying] = useState(shouldAutoplay)
   const [muted, setMuted] = useState(shouldAutoplay)
@@ -69,7 +70,7 @@ function GlassVideoPlayer({ src, label = 'Vídeo', className = '', autoPlay = tr
   }
   const formatTime = (value) => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`
   return <div className={`pc-glass-video ${controlsVisible ? 'controls-visible' : ''} ${className}`} onPointerMove={revealControls} onPointerLeave={() => { window.clearTimeout(controlsTimer.current); setControlsVisible(false) }}>
-    <video ref={videoRef} src={src} autoPlay={shouldAutoplay} muted={shouldAutoplay || muted} loop playsInline preload="metadata" aria-label={label} onLoadedMetadata={(event) => setDuration(event.currentTarget.duration || 0)} onTimeUpdate={(event) => setProgress(event.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
+    <video ref={videoRef} src={src} autoPlay={shouldAutoplay} muted={shouldAutoplay || muted} loop={shouldLoop} playsInline preload="metadata" aria-label={label} onLoadedMetadata={(event) => setDuration(event.currentTarget.duration || 0)} onTimeUpdate={(event) => setProgress(event.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
     <div className="pc-glass-video-controls" aria-hidden={!controlsVisible}>
       <button type="button" onClick={togglePlayback} aria-label={playing ? 'Pausar vídeo' : 'Reproduzir vídeo'}>{playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}</button>
       <input type="range" min="0" max={duration || 0} step="0.01" value={Math.min(progress, duration || 0)} onChange={(event) => { const value = Number(event.target.value); if (videoRef.current) videoRef.current.currentTime = value; setProgress(value) }} aria-label="Progresso do vídeo" />
