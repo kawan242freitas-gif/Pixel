@@ -770,7 +770,7 @@ html[data-desktop] .pc-store-shell { top: 32px; }
 @media (max-width: 600px) {
   .pc-topline { display: none; }
   .pc-app { height: 100dvh; }
-  .pc-app.home-open { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
-  .pc-app.home-open > .pc-rail { display: none; }
-  .pc-app.home-open > .pc-hub { grid-column: 1; }
+  .pc-app.home-open { grid-template-columns: 52px minmax(0, 1fr); gap: 4px; padding: 2px; }
+  .pc-app.home-open > .pc-rail { display: flex; width: 52px; }
+  .pc-app.home-open > .pc-hub { grid-column: 2; }
 }

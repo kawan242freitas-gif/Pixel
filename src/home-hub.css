@@ -355,12 +355,12 @@
   .pc-hub-topbar { position: relative; z-index: 20; height: calc(58px + env(safe-area-inset-top)); min-height: calc(58px + env(safe-area-inset-top)); grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: env(safe-area-inset-top) 12px 0; }
   .pc-hub-brand, .pc-hub-section-switcher .pc-hub-brand { visibility: visible; display: inline-flex; font-size: 18px; letter-spacing: -.35px; }
   .pc-hub-brand svg { width: 19px; height: 19px; }
-  .pc-hub-glass-tabs { justify-self: end; max-width: 100%; padding: 3px; }
+  .pc-hub-glass-tabs { position: fixed; z-index: 50; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); justify-self: unset; max-width: calc(100vw - 76px); padding: 3px; transform: translateX(-50%); }
   .pc-hub-glass-tabs::before { top: 3px; left: 3px; width: 78px; height: 36px; transform: translateX(calc(var(--pc-tab-index) * 80px)); }
   .pc-hub-topbar nav button { width: 78px; height: 36px; gap: 5px; }
   .pc-hub-topbar nav button span { font-size: 11px; }
   .pc-hub-top-actions { display: none; }
-  .pc-hub-layout { height: calc(100% - 58px - env(safe-area-inset-top)); min-height: 0; padding: 8px 10px max(14px, env(safe-area-inset-bottom)); }
+  .pc-hub-layout { height: calc(100% - 58px - env(safe-area-inset-top)); min-height: 0; padding: 8px 10px calc(78px + env(safe-area-inset-bottom)); }
   .pc-hub.feed-open .pc-hub-layout, .pc-hub.explore-open .pc-hub-layout { height: calc(100% - 58px - env(safe-area-inset-top)); }
   .pc-hub-feed { min-height: 0; padding: 0 1px 24px; }
   .pc-hub-stories { min-height: 92px; gap: 10px; padding: 10px 12px; border-radius: 12px; }
