@@ -44,6 +44,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
   }, [profile, members, dmProfiles])
   const [section, setSection] = useState('feed')
   const [sectionMenuOpen, setSectionMenuOpen] = useState(false)
+  const [topMenuOpen, setTopMenuOpen] = useState(null)
   const [mobilePublishOpen, setMobilePublishOpen] = useState(false)
   const [publishStep, setPublishStep] = useState('choose')
   const [exploreQuery, setExploreQuery] = useState('')
@@ -461,6 +462,14 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape) }
   }, [sectionMenuOpen])
   useEffect(() => {
+    if (!topMenuOpen) return undefined
+    const close = (event) => { if (!(event.target instanceof Element) || !event.target.closest('.pc-hub-top-action-menu')) setTopMenuOpen(null) }
+    const escape = (event) => { if (event.key === 'Escape') setTopMenuOpen(null) }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape) }
+  }, [topMenuOpen])
+  useEffect(() => {
     if (requestedSection?.section === 'direct') {
       const person = people.find((item) => item.id === requestedSection.personId)
       if (person) {
@@ -631,7 +640,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
         <div className="pc-hub-mobile-publish"><button type="button" className="pc-hub-mobile-publish-trigger" onClick={() => { if (mobilePublishOpen) { setMobilePublishOpen(false); return } setPublishStep('choose'); setAttachment(null); setMobilePublishOpen(true) }} aria-label="Publicar" aria-expanded={mobilePublishOpen}><Plus /><span>Publicar</span></button></div>
         <button className={!selectedPerson && section === 'discover' ? 'active' : ''} onClick={() => openSection('discover')} aria-label="Explorar"><Compass /><span>Explorar</span></button>
       </nav>
-      <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button></div>
+      <div className="pc-hub-top-actions"><div className="pc-hub-top-action-menu"><button type="button" className={topMenuOpen === 'notifications' ? 'active' : ''} onClick={() => setTopMenuOpen((value) => value === 'notifications' ? null : 'notifications')} aria-label="Notificações" aria-expanded={topMenuOpen === 'notifications'}><Bell /></button>{topMenuOpen === 'notifications' && <div className="pc-hub-top-dropdown pc-hub-notifications-dropdown" role="menu"><b>Notificações</b>{unreadDirectCount || pendingRequests.length ? <>{unreadDirectCount > 0 && <button type="button" onClick={() => { setTopMenuOpen(null); openSection('friends') }}><MessageCircle size={16} /><span><strong>{unreadDirectCount} mensagem{unreadDirectCount === 1 ? '' : 'ns'} não lida{unreadDirectCount === 1 ? '' : 's'}</strong><small>Confira suas conversas</small></span></button>}{pendingRequests.length > 0 && <button type="button" onClick={() => { setTopMenuOpen(null); openSection('friends') }}><Users size={16} /><span><strong>{pendingRequests.length} pedido{pendingRequests.length === 1 ? '' : 's'} de amizade</strong><small>Veja quem quer se conectar</small></span></button>}</> : <p>Nenhuma notificação nova.</p>}</div>}</div><div className="pc-hub-top-action-menu"><button type="button" className={topMenuOpen === 'saved' ? 'active' : ''} onClick={() => setTopMenuOpen((value) => value === 'saved' ? null : 'saved')} aria-label="Publicações salvas" aria-expanded={topMenuOpen === 'saved'}><Bookmark /></button>{topMenuOpen === 'saved' && <div className="pc-hub-top-dropdown pc-hub-saved-dropdown" role="menu"><b>Publicações salvas</b>{posts.filter((post) => post.saved).slice(0, 6).length ? posts.filter((post) => post.saved).slice(0, 6).map((post) => <button type="button" key={post.id} onClick={() => { setTopMenuOpen(null); openSection('saved') }}><Bookmark size={15} /><span><strong>{nameOf(post.author)}</strong><small>{post.text || (post.attachment ? 'Publicação com anexo' : 'Publicação salva')}</small></span></button>) : <p>Nenhuma publicação salva.</p>}<button type="button" className="pc-hub-dropdown-link" onClick={() => { setTopMenuOpen(null); openSection('saved') }}>Ver todas</button></div>}</div></div>
     </header>
 
     <div className={`pc-hub-layout ${selectedPerson ? 'chat-open' : ''}`}>

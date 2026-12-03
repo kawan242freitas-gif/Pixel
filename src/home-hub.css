@@ -40,6 +40,17 @@
 .pc-hub-mobile-publish-trigger:hover { color: #fff; background: #ffffff12; }
 .pc-hub-mobile-publish-trigger svg { width: 18px; height: 18px; }
 .pc-hub-top-actions { justify-self: end; display: flex; align-items: center; gap: 5px; }
+.pc-hub-top-action-menu { position: relative; }
+.pc-hub-top-actions > .pc-hub-top-action-menu > button.active { color: #fff; background: #ffffff12; }
+.pc-hub-top-dropdown { position: absolute; z-index: 50; top: calc(100% + 8px); right: 0; display: grid; gap: 5px; width: 260px; padding: 10px; border: 1px solid #373941; border-radius: 12px; background: #1a1b20; box-shadow: 0 16px 36px #000b; }
+.pc-hub-top-dropdown > b { padding: 3px 5px 7px; color: #f4f4f6; font-size: 13px; }
+.pc-hub-top-dropdown > p { margin: 0; padding: 14px 6px; color: #999da8; font-size: 12px; }
+.pc-hub-top-dropdown > button { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 7px; border: 0; border-radius: 8px; background: transparent; color: #d9dbe2; text-align: left; cursor: pointer; }
+.pc-hub-top-dropdown > button:hover { background: #292c34; color: #fff; }
+.pc-hub-top-dropdown > button > span { display: grid; min-width: 0; gap: 2px; }
+.pc-hub-top-dropdown strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.pc-hub-top-dropdown small { overflow: hidden; color: #9498a4; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
+.pc-hub-top-dropdown .pc-hub-dropdown-link { justify-content: center; margin-top: 3px; border-top: 1px solid #30323a; border-radius: 0; color: #aeb5ff; font-weight: 750; }
 .pc-hub-avatar { flex: none; position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: linear-gradient(145deg,#727dff,#da58ac); color: #fff; font-weight: 800; font-size: 12px; }
 .pc-hub-avatar { overflow: visible; }
 .pc-hub-avatar img { display: block; width: 100% !important; height: 100% !important; max-width: 100%; max-height: 100%; border-radius: 50%; object-fit: cover; object-position: center; }
