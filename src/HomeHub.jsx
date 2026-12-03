@@ -557,7 +557,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     </main>
   }
 
-  return <section className={`pc-hub ${chatsCollapsed ? 'chats-collapsed' : ''} ${selectedPerson ? 'direct-open' : ''} ${section === 'feed' && !selectedPerson ? 'feed-open' : ''} ${section === 'discover' && !selectedPerson ? 'explore-open' : ''}`} aria-label="Home do Vision X">
+  return <section className={`pc-hub ${chatsCollapsed ? 'chats-collapsed' : ''} ${selectedPerson ? 'direct-open' : ''} ${section === 'feed' && !selectedPerson ? 'feed-open' : ''} ${section === 'friends' && !selectedPerson ? 'friends-open' : ''} ${section === 'discover' && !selectedPerson ? 'explore-open' : ''}`} aria-label="Home do Vision X">
     <header className="pc-hub-topbar" aria-hidden={!!selectedPerson} inert={selectedPerson ? '' : undefined}>
       <div className="pc-hub-section-switcher"><button type="button" className="pc-hub-brand" aria-haspopup="menu" aria-expanded={sectionMenuOpen} onClick={() => setSectionMenuOpen((open) => !open)}><strong>Feed</strong><ChevronDown size={24} aria-hidden="true" /></button>{sectionMenuOpen && <div className="pc-hub-section-menu" role="menu" aria-label="Selecionar seção"><button type="button" role="menuitem" className="active" onClick={() => openSection('feed')}><Home size={18} /><span><b>Feed</b><small>Publicações e novidades</small></span><Check size={16} /></button></div>}</div>
       <nav className={`pc-hub-glass-tabs ${selectedPerson || tabIndex === undefined ? 'inactive' : ''}`} style={{ '--pc-tab-index': tabIndex ?? 0 }} aria-label="Navegação da Home">
