@@ -386,7 +386,7 @@ export function useVoiceCall(supabase, user, onError) {
       let inputStream = null
       let micDenied = false
       try {
-        inputStream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: preferences.microphoneId ? { ideal: preferences.microphoneId } : undefined, echoCancellation: preferences.echoCancellation !== false, noiseSuppression: preferences.noiseSuppression !== false, autoGainControl: preferences.autoGain !== false }, video: false })
+        inputStream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: preferences.microphoneId ? { ideal: preferences.microphoneId } : undefined, echoCancellation: preferences.echoCancellation !== false, noiseSuppression: false, autoGainControl: preferences.autoGain !== false }, video: false })
       } catch (error) {
         if (['NotAllowedError', 'SecurityError', 'NotFoundError', 'OverconstrainedError'].includes(error.name)) micDenied = true
         else throw error

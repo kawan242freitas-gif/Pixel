@@ -13,6 +13,7 @@ class RNNoiseProcessor extends AudioWorkletProcessor {
     this.inBuf = this.module._malloc(FRAME_SIZE * 4)
     this.outBuf = this.module._malloc(FRAME_SIZE * 4)
     this.pending = new Float32Array(0)
+    this.output = new Float32Array(0)
     this.port.onmessage = (event) => {
       if (event.data?.type === 'enabled') this.enabled = !!event.data.value
     }
@@ -44,9 +45,16 @@ class RNNoiseProcessor extends AudioWorkletProcessor {
       }
       offset += FRAME_SIZE
     }
-    this.pending = samples.subarray(offset)
-    const remaining = samples.subarray(frames * FRAME_SIZE)
-    output.set(remaining.length >= output.length ? remaining.subarray(0, output.length) : new Float32Array(output.length))
+    this.pending = samples.slice(offset)
+    if (frames > 0) {
+      const processed = samples.slice(0, offset)
+      const nextOutput = new Float32Array(this.output.length + processed.length)
+      nextOutput.set(this.output)
+      nextOutput.set(processed, this.output.length)
+      this.output = nextOutput
+    }
+    output.set(this.output.length >= output.length ? this.output.subarray(0, output.length) : this.output)
+    this.output = this.output.slice(Math.min(output.length, this.output.length))
     return true
   }
 }

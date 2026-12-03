@@ -61,7 +61,7 @@ function MicPanel({ onNotice }) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: {
         deviceId: settings.microphoneId ? { ideal: settings.microphoneId } : undefined,
         echoCancellation: settings.echoCancellation,
-        noiseSuppression: settings.noiseSuppression,
+        noiseSuppression: false,
         autoGainControl: settings.autoGain,
       } })
       const context = new AudioContext()
@@ -102,7 +102,7 @@ function MicPanel({ onNotice }) {
     <div className="cc-toggles">
       <Toggle label="Tratamento de voz" checked={settings.autoGain} onChange={(value) => change('autoGain', value)} />
       <Toggle label="Cancelamento de eco" checked={settings.echoCancellation} onChange={(value) => change('echoCancellation', value)} />
-      <Toggle label="Supressão de ruído" checked={settings.noiseSuppression} onChange={(value) => change('noiseSuppression', value)} />
+      <Toggle label="RNNoise" checked={settings.noiseSuppression} onChange={(value) => change('noiseSuppression', value)} />
     </div>
   </>
 }
