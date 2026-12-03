@@ -379,6 +379,7 @@ grant select, insert, update, delete on public.profiles, public.user_devices, pu
 grant select, insert, delete on public.message_reactions to authenticated;
 grant select, insert, delete on public.friendships to authenticated;
 grant select, insert, delete on public.user_blocks to authenticated;
+grant select, insert, delete on public.stories to authenticated;
 revoke all on public.call_moderation from public, anon, authenticated;
 grant select on public.call_moderation to authenticated;
 grant usage on sequence public.call_signals_id_seq to authenticated;
