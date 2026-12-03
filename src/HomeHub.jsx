@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, useEffect } from 'react'
 import {
   Bell, Bookmark, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Compass, FileText, Film, Heart, Home, Image as ImageIcon,
   ListChecks, MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Paperclip, Phone, Search, Send, Share2, Smile,
-  Users, Video, X,
+  Plus, Users, Video, X,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
 import UserDock from './UserDock.jsx'
@@ -45,6 +45,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   }, [profile, members, dmProfiles])
   const [section, setSection] = useState('feed')
   const [sectionMenuOpen, setSectionMenuOpen] = useState(false)
+  const [mobilePublishOpen, setMobilePublishOpen] = useState(false)
   const [messageQuery, setMessageQuery] = useState('')
   const [exploreQuery, setExploreQuery] = useState('')
   const [exploreSearchOpen, setExploreSearchOpen] = useState(false)
@@ -597,6 +598,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
       <div className="pc-hub-section-switcher"><button type="button" className="pc-hub-brand" aria-haspopup="menu" aria-expanded={sectionMenuOpen} onClick={() => setSectionMenuOpen((open) => !open)}><strong>Feed</strong><ChevronDown size={24} aria-hidden="true" /></button>{sectionMenuOpen && <div className="pc-hub-section-menu" role="menu" aria-label="Selecionar seção"><button type="button" role="menuitem" className={section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')}><Home size={18} /><span><b>Feed</b><small>Publicações e novidades</small></span>{section === 'feed' && <Check size={16} />}</button><button type="button" role="menuitem" className={section === 'friends' ? 'active' : ''} onClick={() => openSection('friends')}><MessageCircle size={18} /><span><b>Conversas</b><small>Mensagens e amigos</small></span>{section === 'friends' && <Check size={16} />}</button></div>}</div>
       <nav className={`pc-hub-glass-tabs ${selectedPerson || tabIndex === undefined ? 'inactive' : ''}`} style={{ '--pc-tab-index': tabIndex ?? 0 }} aria-label="Navegação da Home">
         <button className={!selectedPerson && section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')} aria-label="Home"><Home /><span>Home</span></button>
+        <div className="pc-hub-mobile-publish"><button type="button" className="pc-hub-mobile-publish-trigger" onClick={() => setMobilePublishOpen((open) => !open)} aria-label="Criar publicação" aria-expanded={mobilePublishOpen}><Plus /></button>{mobilePublishOpen && <div className="pc-hub-mobile-publish-menu" role="menu" aria-label="Criar publicação"><button type="button" role="menuitem" onClick={() => { setMobilePublishOpen(false); openPicker('image') }}><ImageIcon /><span>Imagem</span></button><button type="button" role="menuitem" onClick={() => { setMobilePublishOpen(false); openPicker('video') }}><Video /><span>Vídeo</span></button><button type="button" role="menuitem" onClick={() => { setMobilePublishOpen(false); addPoll() }}><ListChecks /><span>Enquete</span></button></div>}</div>
         <button className={!selectedPerson && section === 'discover' ? 'active' : ''} onClick={() => openSection('discover')} aria-label="Explorar"><Compass /><span>Explorar</span></button>
       </nav>
       <div className="pc-hub-top-actions"><button onClick={() => onNotice('Você está em dia com as notificações.')} aria-label="Notificações"><Bell /></button><button onClick={() => openSection('saved')} aria-label="Salvos"><Bookmark /></button></div>

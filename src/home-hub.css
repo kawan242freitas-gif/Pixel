@@ -33,6 +33,7 @@
 .pc-hub-topbar nav button.active { color: #fff; }
 .pc-hub-topbar nav svg, .pc-hub-top-actions svg { width: 20px; height: 20px; }
 .pc-hub-topbar nav button span { white-space: nowrap; font-size: 12px; font-weight: 750; }
+.pc-hub-mobile-publish { display: none; }
 .pc-hub-top-actions { justify-self: end; display: flex; align-items: center; gap: 5px; }
 .pc-hub-avatar { flex: none; position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: linear-gradient(145deg,#727dff,#da58ac); color: #fff; font-weight: 800; font-size: 12px; }
 .pc-hub-avatar { overflow: visible; }
@@ -356,9 +357,17 @@
   .pc-hub-brand, .pc-hub-section-switcher .pc-hub-brand { visibility: visible; display: inline-flex; font-size: 18px; letter-spacing: -.35px; }
   .pc-hub-brand svg { width: 19px; height: 19px; }
   .pc-hub-glass-tabs { position: fixed; z-index: 50; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); justify-self: unset; max-width: calc(100vw - 76px); padding: 3px; transform: translateX(-50%); }
-  .pc-hub-glass-tabs::before { top: 3px; left: 3px; width: 78px; height: 36px; transform: translateX(calc(var(--pc-tab-index) * 80px)); }
+  .pc-hub-glass-tabs::before { top: 3px; left: 3px; width: 78px; height: 36px; transform: translateX(calc(var(--pc-tab-index) * 136px)); }
   .pc-hub-topbar nav button { width: 78px; height: 36px; gap: 5px; }
   .pc-hub-topbar nav button span { font-size: 11px; }
+  .pc-hub-topbar nav button span { display: none; }
+  .pc-hub-mobile-publish { position: relative; display: flex; align-items: center; justify-content: center; width: 54px; height: 44px; }
+  .pc-hub-mobile-publish-trigger { width: 42px !important; height: 42px !important; border: 1px solid #ffffff2e !important; border-radius: 50% !important; background: #f4f4f5 !important; color: #111 !important; box-shadow: 0 4px 14px #0008, inset 0 1px 0 #fff; }
+  .pc-hub-mobile-publish-trigger svg { width: 22px; height: 22px; }
+  .pc-hub-mobile-publish-menu { position: absolute; right: 50%; bottom: 50px; display: grid; gap: 5px; min-width: 126px; padding: 6px; border: 1px solid #383838; border-radius: 12px; background: #1b1b1b; box-shadow: 0 12px 30px #000b; transform: translateX(50%); }
+  .pc-hub-mobile-publish-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; color: #eee; font-size: 12px; font-weight: 700; text-align: left; }
+  .pc-hub-mobile-publish-menu button:hover { background: #303030; }
+  .pc-hub-mobile-publish-menu svg { width: 16px; height: 16px; color: #bfc3ff; }
   .pc-hub-top-actions { display: none; }
   .pc-hub-layout { height: calc(100% - 58px - env(safe-area-inset-top)); min-height: 0; padding: 8px 10px calc(78px + env(safe-area-inset-bottom)); }
   .pc-hub.feed-open .pc-hub-layout, .pc-hub.explore-open .pc-hub-layout { height: calc(100% - 58px - env(safe-area-inset-top)); }
