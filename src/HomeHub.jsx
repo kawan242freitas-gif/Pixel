@@ -242,13 +242,13 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
   const selectedMember = selectedPerson ? members.find((item) => item.user_id === selectedPerson.id) || { user_id: selectedPerson.id, role: 'member', profiles: selectedPerson } : null
   const storyPeople = useMemo(() => {
     const seen = new Set()
-    return dbStories.map((story) => story.profiles).filter((person) => {
+    return dbStories.filter((story) => story.user_id === profile?.id || friendIds.has(story.user_id)).map((story) => story.profiles).filter((person) => {
       const id = storyId(person)
       if (!id || seen.has(id)) return false
       seen.add(id)
       return true
     })
-  }, [dbStories])
+  }, [dbStories, friendIds, profile?.id])
   const currentStory = storyPerson ? (() => {
     const id = storyId(storyPerson)
     const row = dbStories.find((story) => story.user_id === id)
@@ -276,7 +276,10 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
     let active = true
     const loadStories = async () => {
       void supabase.rpc('cleanup_expired_stories')
+      const allowedStoryOwners = [...new Set([profile.id, ...friendIds].filter(Boolean))]
+      if (!allowedStoryOwners.length) { setDbStories([]); return }
       const { data, error } = await supabase.from('stories').select('id,user_id,media_url,caption,created_at,expires_at,storage_path,kind,poll_options,poll_votes')
+        .in('user_id', allowedStoryOwners)
         .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(100)
       if (!active || error) return
       const ids = [...new Set((data || []).map((item) => item.user_id))]
@@ -289,7 +292,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
       .on('postgres_changes', { event: '*', schema: 'public', table: 'stories' }, () => void loadStories())
       .subscribe()
     return () => { active = false; void supabase.removeChannel(channel) }
-  }, [profile?.id])
+  }, [profile?.id, friendIds])
 
   useEffect(() => {
     if (!hasSupabase || !addFriendOpen || addQuery.trim().length < 2) { setAddResults([]); return undefined }
