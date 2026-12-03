@@ -1,19 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
-  Bell, Bookmark, Check, ChevronDown, ChevronRight, Compass, Gamepad2, Gem, Hash, Image as ImageIcon,
+  Bell, Bookmark, Check, ChevronDown, ChevronRight, Compass, Gem, Hash, Image as ImageIcon,
   Link, MessageCircle, MoreHorizontal, Pencil, Shield, Smile, Sparkles, Trash2, UserPlus, Users, X,
 } from 'lucide-react'
 import { supabase } from './supabase'
 import Roles from './Roles.jsx'
 import { hasPermission } from './permissions.js'
-import SearchBar from './SearchBar.jsx'
 import { dataUrlToFile, renderCrop } from './imageCrop.js'
 import './server-settings.css'
 
 const COLORS = ['#1e1f24', '#ff2e93', '#f23c2d', '#ff8a1f', '#ffd439', '#a239d6', '#2196f3', '#20d0a8', '#5a9e2d', '#3a3a3a']
 const BADGES = ['🌿', '⚔️', '💗', '🔥', '💧', '💀', '🌙', '⚡', '💎', '🏆']
 const BADGE_COLORS = ['#8b5cf6', '#d97706', '#dc2626', '#2563eb', '#059669', '#7c3aed', '#0891b2', '#e11d48', '#4f46e5', '#334155']
-const GAME_OPTIONS = ['Rust', 'VALORANT', 'Fortnite', 'ROBLOX', 'Minecraft', 'Counter-Strike', 'League of Legends', 'GTA V', 'Free Fire', 'Call of Duty']
 const DEFAULT_FEATURES = ['😀', '😀', '😀', '😀', '😀']
 
 const NAV = [
@@ -50,7 +48,6 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
   const [iconUrl, setIconUrl] = useState(server?.icon_url || '')
   const [features, setFeatures] = useState(() => Array.isArray(server?.features) && server.features.length ? [...server.features, ...DEFAULT_FEATURES].slice(0, 5) : [...DEFAULT_FEATURES])
   const [games, setGames] = useState(() => Array.isArray(server?.games) ? server.games : [])
-  const [gameQuery, setGameQuery] = useState('')
   const [privateProfile, setPrivateProfile] = useState(!!server?.private_profile)
   const [color, setColor] = useState(server?.icon_color || COLORS[0])
   const [tag, setTag] = useState(server?.tag || '')
@@ -271,7 +268,6 @@ export default function ServerSettings({ server, canManage, perms = {}, roleEdit
     await loadEmojis()
   }
 
-  const filteredGames = useMemo(() => GAME_OPTIONS.filter((item) => item.toLocaleLowerCase('pt-BR').includes(gameQuery.toLocaleLowerCase('pt-BR')) && !games.includes(item)), [gameQuery, games])
   const preview = { ...server, name, icon_color: color, description, tag, tag_badge: tagBadge, tag_color: tagColor, private_profile: privateProfile }
 
   function Section() {
