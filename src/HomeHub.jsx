@@ -44,6 +44,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
     return rows.filter((person) => { const key = person.id || person.username || nameOf(person); if (seen.has(key)) return false; seen.add(key); return true })
   }, [profile, members, dmProfiles])
   const [section, setSection] = useState('feed')
+  const [sectionMenuOpen, setSectionMenuOpen] = useState(false)
   const [messageQuery, setMessageQuery] = useState('')
   const [exploreQuery, setExploreQuery] = useState('')
   const [exploreSearchOpen, setExploreSearchOpen] = useState(false)
@@ -418,8 +419,17 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
 
   function openSection(nextSection) {
     setSelectedPerson(null)
+    setSectionMenuOpen(false)
     setSection(nextSection)
   }
+  useEffect(() => {
+    if (!sectionMenuOpen) return undefined
+    const close = (event) => { if (!(event.target instanceof Element) || !event.target.closest('.pc-hub-section-switcher')) setSectionMenuOpen(false) }
+    const escape = (event) => { if (event.key === 'Escape') setSectionMenuOpen(false) }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape) }
+  }, [sectionMenuOpen])
   useEffect(() => {
     if (requestedSection?.section === 'direct') {
       const person = people.find((item) => item.id === requestedSection.personId)
@@ -549,7 +559,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
 
   return <section className={`pc-hub ${chatsCollapsed ? 'chats-collapsed' : ''} ${selectedPerson ? 'direct-open' : ''} ${section === 'discover' && !selectedPerson ? 'explore-open' : ''}`} aria-label="Home do Vision X">
     <header className="pc-hub-topbar" aria-hidden={!!selectedPerson} inert={selectedPerson ? '' : undefined}>
-      <span className="pc-hub-brand"><strong>Feed</strong><ChevronDown size={24} aria-hidden="true" /></span>
+      <div className="pc-hub-section-switcher"><button type="button" className="pc-hub-brand" aria-haspopup="menu" aria-expanded={sectionMenuOpen} onClick={() => setSectionMenuOpen((open) => !open)}><strong>Feed</strong><ChevronDown size={24} aria-hidden="true" /></button>{sectionMenuOpen && <div className="pc-hub-section-menu" role="menu" aria-label="Selecionar seção"><button type="button" role="menuitem" className={section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')}><Home size={18} /><span><b>Feed</b><small>Publicações e novidades</small></span>{section === 'feed' && <Check size={16} />}</button><button type="button" role="menuitem" className={section === 'friends' ? 'active' : ''} onClick={() => openSection('friends')}><MessageCircle size={18} /><span><b>Conversas</b><small>Mensagens e amigos</small></span>{section === 'friends' && <Check size={16} />}</button></div>}</div>
       <nav className={`pc-hub-glass-tabs ${selectedPerson || tabIndex === undefined ? 'inactive' : ''}`} style={{ '--pc-tab-index': tabIndex ?? 0 }} aria-label="Navegação da Home">
         <button className={!selectedPerson && section === 'feed' ? 'active' : ''} onClick={() => openSection('feed')} aria-label="Home"><Home /><span>Home</span></button>
         <button className={!selectedPerson && section === 'discover' ? 'active' : ''} onClick={() => openSection('discover')} aria-label="Explorar"><Compass /><span>Explorar</span></button>
