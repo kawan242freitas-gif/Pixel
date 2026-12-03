@@ -766,3 +766,11 @@ html[data-desktop] .pc-store-shell { top: 32px; }
 .pc-store-header-button:disabled, .pc-store-search.disabled { opacity: .42; cursor: not-allowed; }
 .pc-store-header-button:disabled:hover { background: #161616; }
 .pc-store-search.disabled input { cursor: not-allowed; }
+
+@media (max-width: 600px) {
+  .pc-topline { display: none; }
+  .pc-app { height: 100dvh; }
+  .pc-app.home-open { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .pc-app.home-open > .pc-rail { display: none; }
+  .pc-app.home-open > .pc-hub { grid-column: 1; }
+}

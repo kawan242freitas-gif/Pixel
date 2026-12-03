@@ -349,6 +349,32 @@
 @media (prefers-reduced-motion: reduce) {
   .pc-story-backdrop, .pc-story-viewer { animation: none; }
 }
+
+@media (max-width: 600px) {
+  .pc-hub { width: 100%; height: 100%; min-height: 0; border-radius: 0; }
+  .pc-hub-topbar { position: relative; z-index: 20; height: calc(58px + env(safe-area-inset-top)); min-height: calc(58px + env(safe-area-inset-top)); grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: env(safe-area-inset-top) 12px 0; }
+  .pc-hub-brand, .pc-hub-section-switcher .pc-hub-brand { visibility: visible; display: inline-flex; font-size: 18px; letter-spacing: -.35px; }
+  .pc-hub-brand svg { width: 19px; height: 19px; }
+  .pc-hub-glass-tabs { justify-self: end; max-width: 100%; padding: 3px; }
+  .pc-hub-glass-tabs::before { top: 3px; left: 3px; width: 78px; height: 36px; transform: translateX(calc(var(--pc-tab-index) * 80px)); }
+  .pc-hub-topbar nav button { width: 78px; height: 36px; gap: 5px; }
+  .pc-hub-topbar nav button span { font-size: 11px; }
+  .pc-hub-top-actions { display: none; }
+  .pc-hub-layout { height: calc(100% - 58px - env(safe-area-inset-top)); min-height: 0; padding: 8px 10px max(14px, env(safe-area-inset-bottom)); }
+  .pc-hub.feed-open .pc-hub-layout, .pc-hub.explore-open .pc-hub-layout { height: calc(100% - 58px - env(safe-area-inset-top)); }
+  .pc-hub-feed { min-height: 0; padding: 0 1px 24px; }
+  .pc-hub-stories { min-height: 92px; gap: 10px; padding: 10px 12px; border-radius: 12px; }
+  .pc-hub-stories button { width: 58px; }
+  .pc-hub-story-ring { width: 46px; height: 46px; }
+  .pc-hub-composer { margin-top: 8px; padding: 11px; border-radius: 12px; }
+  .pc-hub-composer footer { gap: 3px; margin-top: 8px; padding-top: 8px; }
+  .pc-hub-composer footer button { min-height: 32px; padding: 0 6px; }
+  .pc-hub-composer footer .pc-hub-publish { padding: 0 11px; }
+  .pc-hub-feed-head { padding: 14px 2px 8px; }
+  .pc-hub-empty { min-height: 260px; padding-inline: 12px; text-align: center; }
+  .pc-hub-empty h3 { font-size: 25px; }
+  .pc-hub-empty p { font-size: 13px; }
+}
 .pc-hub-story-reply-card{display:grid;gap:6px;margin-top:4px;padding:8px 10px;border-radius:10px;background:#2b2b2b;border-left:3px solid #00a884;max-width:320px}.pc-hub-story-reply-card.own{margin-left:auto;background:#075e54;border-left:0;border-right:3px solid #00a884}.pc-hub-story-reply-head{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#cfcfcf;font-size:12px}.pc-hub-story-reply-card.own .pc-hub-story-reply-head{color:#d8fff2}.pc-hub-story-reply-head b{font-weight:800}.pc-hub-story-reply-head i{width:46px;height:46px;flex:none;border-radius:6px;background-color:#3a3a3a;background-size:cover;background-position:center}.pc-hub-story-reply-card p{margin:0;color:#eee;font-size:14px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Criador de hist�ria: arquivo ou link */
