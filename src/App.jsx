@@ -141,12 +141,15 @@ function cleanAppearance(value = {}) {
         startSeconds: Math.max(0, Math.min(86400, Math.floor(Number(value.music.startSeconds) || 0))),
         durationSeconds: Number(value.music.durationSeconds) > 0 ? Math.min(86400, Math.floor(Number(value.music.durationSeconds))) : null,
         lyricsOverride: text(value.music.lyricsOverride, 12000) } : null
+  const decoration = value.decoration && typeof value.decoration === 'object' && /^https?:\/\//i.test(value.decoration.assetUrl || '')
+    ? { id: text(value.decoration.id, 80), name: text(value.decoration.name, 100), type: ['avatar', 'effect', 'banner', 'bundle'].includes(value.decoration.type) ? value.decoration.type : 'effect', assetUrl: value.decoration.assetUrl, accent: color(value.decoration.accent, '#c8d5ff') }
+    : null
   return {
     pronouns: text(value.pronouns, 32), region: text(value.region, 12), bio: text(value.bio, 300),
     style: ['bold', 'normal', 'italic', 'spaced'].includes(value.style) ? value.style : 'bold',
     theme: color(value.theme, '#080808'), banner: color(value.banner, '#292b33'), thought: text(value.thought, 100),
     activity: Array.isArray(value.activity) ? value.activity.slice(0, 20).map((item) => ({ name: text(item?.name, 100), date: text(item?.date, 32) })).filter((item) => item.name) : [],
-    music,
+    music, decoration,
   }
 }
 function savedAppearance(accountId) {
@@ -753,6 +756,15 @@ export default function App() {
     notify('Prévia visual: conecte um projeto Supabase para salvar alterações.')
     return false
   }
+  function applyStoreDecoration(product) {
+    const decoration = cleanAppearance({ decoration: product }).decoration
+    if (!decoration || !profile?.id) return
+    setProfileAppearance((current) => {
+      const next = cleanAppearance({ ...current, decoration })
+      localStorage.setItem(`polcord.profile-editor.${profile.id}`, JSON.stringify(next))
+      return next
+    })
+  }
 
   useEffect(() => {
     if (!profileEditorOpen) return
@@ -770,7 +782,7 @@ export default function App() {
       if (event.data?.type === 'polcord-profile-avatar-remove') { await removeProfileImage('avatar'); return }
       if (event.data?.type === 'polcord-profile-banner-remove') { await removeProfileImage('banner'); return }
       if (event.data?.type === 'polcord-profile-appearance-update') {
-        const appearance = cleanAppearance(event.data.appearance)
+        const appearance = cleanAppearance({ ...profileAppearance, ...event.data.appearance })
         const changes = { pronouns: appearance.pronouns || null, profile_tag: appearance.region || null, bio: appearance.bio || null }
         setProfileAppearance(appearance)
         if (supabase && user?.id) {
@@ -1858,7 +1870,7 @@ export default function App() {
         <button className="pc-rail-action" aria-label="Loja" title="Loja" onClick={() => setStoreOpen(true)}><Store size={20} /></button>
       </nav>
 
-      {storeOpen && <StoreView profile={profile} onClose={() => setStoreOpen(false)} onNotice={notify} />}
+      {storeOpen && <StoreView profile={profile} onClose={() => setStoreOpen(false)} onNotice={notify} onAcquire={applyStoreDecoration} />}
 
       {homeOpen && <HomeHub profile={profile} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} friendIds={friendIds} blockedIds={blockedIds} sentRequests={sentRequests} incomingRequests={incomingRequests} pendingRequests={pendingRequests.map((request) => ({ ...request, profile: pendingProfiles[request.requester_id] }))} onSendFriendRequest={sendFriendRequest} onRespondFriendRequest={respondFriendRequest} onCancelFriendRequest={cancelFriendRequest} onToggleBlock={toggleBlock} onUnreadChange={handleHomeUnread} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => { setMobileNav(false); setShowMembers(false); setProfileOpen((open) => !open) }} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} />}
 
@@ -1955,10 +1967,11 @@ export default function App() {
 
     {previewMember && renderMemberProfileCard(previewMember, { style: { left: memberPreview.left, top: memberPreview.top }, onClose: () => setMemberPreview(null) })}
 
-    {profileOpen && <div className="pc-profile-pop" style={{ '--profile-pop-bg': profileAppearance.theme, '--profile-pop-banner': profileAppearance.banner }} onClick={(event) => event.stopPropagation()}>
+    {profileOpen && <div className={`pc-profile-pop ${profileAppearance.decoration ? 'has-store-decoration' : ''}`} style={{ '--profile-pop-bg': profileAppearance.theme, '--profile-pop-banner': profileAppearance.banner, '--pc-profile-decoration': profileAppearance.decoration ? `url("${profileAppearance.decoration.assetUrl}")` : 'none', '--pc-profile-decoration-accent': profileAppearance.decoration?.accent || '#c8d5ff' }} onClick={(event) => event.stopPropagation()}>
       <div className="pc-profile-pop-scroll">
-      <div className="pc-profile-banner" style={profile?.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined} />
-      <div className="pc-profile-body"><div className="pc-profile-avatar-row"><Avatar profile={profile} size={72} showPresence={false} freezeGif={false} />{recadoEnabled ? <button type="button" className={`pc-profile-recado pc-recado-bubble ${currentRecado || profileAppearance.thought ? 'has-recado' : ''}`} onClick={() => setRecadoOpen(true)}>{currentRecado ? profile?.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{profile.custom_status_emoji}</span> : profileAppearance.thought ? null : <span className="pc-recado-plus"><Plus size={12} /></span>}<span className="pc-recado-text">{currentRecado || profileAppearance.thought || 'Adicionar recado'}</span></button> : profileAppearance.thought && <div className="pc-profile-recado pc-recado-bubble has-recado"><span className="pc-recado-text">{profileAppearance.thought}</span></div>}</div><div className="pc-profile-name-row"><h2 style={{ fontWeight: profileAppearance.style === 'normal' ? 500 : 800, fontStyle: profileAppearance.style === 'italic' ? 'italic' : 'normal', letterSpacing: profileAppearance.style === 'spaced' ? '2px' : undefined }}>{displayName(profile)}</h2></div><p className="pc-profile-username"><span>{profile?.username || ''}</span>{profileAppearance.pronouns && <span className="pc-profile-pronouns"><span className="pc-profile-separator">•</span>{profileAppearance.pronouns}</span>}{profileAppearance.region && <button type="button" className="pc-profile-tag" style={tagStyle(serverTagInfo(profileAppearance.region))} aria-label={`Editar tag ${profileAppearance.region}`} onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><span>{[serverTagInfo(profileAppearance.region)?.tag_badge, profileAppearance.region].filter(Boolean).join(' ')}</span></button>}</p>
+      <div className="pc-profile-banner" style={profileAppearance.decoration?.type === 'banner' ? { backgroundImage: `url("${profileAppearance.decoration.assetUrl}")` } : profile?.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined} />
+      {profileAppearance.decoration && profileAppearance.decoration.type === 'effect' && <img className="pc-profile-effect-decoration" src={profileAppearance.decoration.assetUrl} alt="" aria-hidden="true" />}
+      <div className="pc-profile-body"><div className="pc-profile-avatar-row"><span className="pc-profile-avatar-stage"><Avatar profile={profile} size={72} showPresence={false} freezeGif={false} />{profileAppearance.decoration && (profileAppearance.decoration.type === 'avatar' || profileAppearance.decoration.type === 'bundle') && <img src={profileAppearance.decoration.assetUrl} alt="" aria-hidden="true" />}</span>{recadoEnabled ? <button type="button" className={`pc-profile-recado pc-recado-bubble ${currentRecado || profileAppearance.thought ? 'has-recado' : ''}`} onClick={() => setRecadoOpen(true)}>{currentRecado ? profile?.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{profile.custom_status_emoji}</span> : profileAppearance.thought ? null : <span className="pc-recado-plus"><Plus size={12} /></span>}<span className="pc-recado-text">{currentRecado || profileAppearance.thought || 'Adicionar recado'}</span></button> : profileAppearance.thought && <div className="pc-profile-recado pc-recado-bubble has-recado"><span className="pc-recado-text">{profileAppearance.thought}</span></div>}</div><div className="pc-profile-name-row"><h2 style={{ fontWeight: profileAppearance.style === 'normal' ? 500 : 800, fontStyle: profileAppearance.style === 'italic' ? 'italic' : 'normal', letterSpacing: profileAppearance.style === 'spaced' ? '2px' : undefined }}>{displayName(profile)}</h2></div><p className="pc-profile-username"><span>{profile?.username || ''}</span>{profileAppearance.pronouns && <span className="pc-profile-pronouns"><span className="pc-profile-separator">•</span>{profileAppearance.pronouns}</span>}{profileAppearance.region && <button type="button" className="pc-profile-tag" style={tagStyle(serverTagInfo(profileAppearance.region))} aria-label={`Editar tag ${profileAppearance.region}`} onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><span>{[serverTagInfo(profileAppearance.region)?.tag_badge, profileAppearance.region].filter(Boolean).join(' ')}</span></button>}</p>
         {profileAppearance.bio && <div className="pc-profile-detail"><strong>Bio</strong><p>{profileAppearance.bio}</p></div>}
         {activeActivity(profile, recadoNow) && <div className="pc-profile-detail"><strong>Atividade</strong><ActivityCard activity={activeActivity(profile, recadoNow)} /></div>}
         {profileAppearance.music && <div className="pc-profile-detail pc-profile-music"><strong>Música</strong><ProfileMusicPlayer key={profileAppearance.music.videoId} music={profileAppearance.music} ownerName={displayName(profile)} /></div>}
