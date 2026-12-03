@@ -455,10 +455,14 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
     event?.preventDefault()
     const text = storyComment.trim(), person = storyPerson
     if (!text || !person?.id || !profile?.id || sendingDirect) return
+    const story = dbStories.find((item) => item.user_id === storyId(person))
+    const storyMedia = story?.media_url || storyInteractions[storyId(person)]?.media || ''
     const story_reply = {
       owner_id: storyId(person),
       name: nameOf(person),
-      image: person.banner_url || person.avatar_url || '',
+      image: storyMedia,
+      kind: story?.kind || storyInteractions[storyId(person)]?.kind || 'image',
+      caption: story?.caption || storyInteractions[storyId(person)]?.caption || '',
     }
     addStoryComment({ preventDefault() {} })
     setStoryComment('')
