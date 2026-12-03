@@ -13,7 +13,7 @@
 .pc-friends-search { flex: none; width: 100%; }
 .pc-friends-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: #ffffff2b transparent; }
 .pc-friends-scroll h4, .pc-pending-list h3 { margin: 14px 0 4px; color: #9d8fa8; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
-.pc-friend-row { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 8px; border-radius: 10px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.pc-friend-row { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 8px; border-radius: 0; border-bottom: 1px solid rgba(255,255,255,.06); }
 .pc-friend-row:hover { background: rgba(255,255,255,.045); }
 .pc-friend-identity { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .pc-friend-identity .pc-friend-identity-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }

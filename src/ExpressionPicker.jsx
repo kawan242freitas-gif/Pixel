@@ -58,6 +58,9 @@ export default function ExpressionPicker({ servers = [], initialTab = 'emoji', p
     const ids = new Set(rows.map((row) => row.server_id))
     return servers.filter((server) => ids.has(server.id))
   }, [rows, servers])
+  useEffect(() => {
+    if (isSticker && !group && serversWithItems[0]) setGroup(serversWithItems[0].id)
+  }, [group, isSticker, serversWithItems])
   const visible = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('pt-BR')
     if (!group) return []
@@ -76,16 +79,16 @@ export default function ExpressionPicker({ servers = [], initialTab = 'emoji', p
     <div className="xp-body">
       <div className="xp-side">
         {!isSticker && recent.length > 0 && <button type="button" className={group === 'recent' ? 'active' : ''} onClick={() => setGroup('recent')}><Clock3 size={16} /> Utilizados com frequência <ChevronDown size={13} /></button>}
-        {serversWithItems.map((server) => <button type="button" key={server.id} className={group === server.id ? 'active' : ''} onClick={() => setGroup(server.id)}><span className="xp-server-icon" style={{ background: server.icon_color || '#5865f2' }}>{server.icon_url ? <img src={server.icon_url} alt="" /> : (server.name || '?')[0].toUpperCase()}</span>{server.name}</button>)}
+        {serversWithItems.map((server) => <button type="button" key={server.id} title={server.name} aria-label={server.name} className={group === server.id ? 'active' : ''} onClick={() => setGroup(server.id)}><span className="xp-server-icon" style={{ background: server.icon_color || '#5865f2' }}>{server.icon_url ? <img src={server.icon_url} alt="" /> : (server.name || '?')[0].toUpperCase()}</span></button>)}
         {!serversWithItems.length && (!isSticker || !recent.length) && <p className="xp-empty-side">Nenhum servidor com {isSticker ? 'figurinhas' : 'emojis'}.</p>}
       </div>
       <div className="xp-main">
         <div className="xp-search"><SearchBar icon={false} value={query} onValueChange={setQuery} placeholder="Pesquisar" aria-label="Pesquisar emoji ou figurinha" /></div>
         <div className="xp-grid-wrap">
           <div className="xp-section-title">{group === 'recent' ? 'Utilizados com frequência' : servers.find((server) => server.id === group)?.name || 'Emojis'}</div>
-          {visible.map((item) => <button type="button" key={item.id} className="xp-item" title={`:${item.name}:`} aria-label={`:${item.name}:`} onMouseEnter={() => setPreview(item)} onFocus={() => setPreview(item)} onClick={() => choose(item)}>
+          <div className="xp-items-grid">{visible.map((item) => <button type="button" key={item.id} className="xp-item" title={`:${item.name}:`} aria-label={`:${item.name}:`} onMouseEnter={() => setPreview(item)} onFocus={() => setPreview(item)} onClick={() => choose(item)}>
             {item.emoji ? <span className="xp-unicode">{item.emoji}</span> : urls[item.id] ? <img src={urls[item.id]} alt={item.name} /> : <span className="xp-placeholder">?</span>}
-          </button>)}
+          </button>)}</div>
           {!visible.length && <p className="xp-empty">{query ? 'Nenhum resultado.' : isSticker ? 'Nenhuma figurinha neste servidor.' : 'Nenhum emoji neste servidor.'}</p>}
         </div>
         <div className="xp-footer">

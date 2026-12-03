@@ -141,7 +141,7 @@ function cleanAppearance(value = {}) {
         startSeconds: Math.max(0, Math.min(86400, Math.floor(Number(value.music.startSeconds) || 0))),
         durationSeconds: Number(value.music.durationSeconds) > 0 ? Math.min(86400, Math.floor(Number(value.music.durationSeconds))) : null,
         lyricsOverride: text(value.music.lyricsOverride, 12000) } : null
-  const decoration = value.decoration && typeof value.decoration === 'object' && /^https?:\/\//i.test(value.decoration.assetUrl || '')
+  const decoration = value.decoration && typeof value.decoration === 'object' && /^(https?:\/\/|\/)/i.test(value.decoration.assetUrl || '')
     ? { id: text(value.decoration.id, 80), name: text(value.decoration.name, 100), type: ['avatar', 'effect', 'banner', 'bundle'].includes(value.decoration.type) ? value.decoration.type : 'effect', assetUrl: value.decoration.assetUrl, accent: color(value.decoration.accent, '#c8d5ff') }
     : null
   return {
@@ -227,6 +227,8 @@ export default function App() {
   const [voiceModeration, setVoiceModeration] = useState({})
   const [channelId, setChannelId] = useState(hasSupabase ? routeChannel?.[2] || null : 'general')
   const [messages, setMessages] = useState(hasSupabase ? [] : demoMessages)
+  const [pinnedMessageIds, setPinnedMessageIds] = useState([])
+  const [pinnedPanelOpen, setPinnedPanelOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false)
   const [myRolePerms, setMyRolePerms] = useState({})
@@ -1070,12 +1072,18 @@ export default function App() {
       const { data: signed, error: signError } = await supabase.storage.from('chat-attachments').createSignedUrl(item.attachment_path, 1800)
       return { ...item, pollOptions, pollVotes, reactions, attachmentUrl: signError ? null : signed.signedUrl }
     }))
-    if (version === messageLoadVersionRef.current) setMessages(enriched)
+    if (version === messageLoadVersionRef.current) {
+      setMessages(enriched)
+      const pinsResult = await supabase.from('message_pins').select('message_id').eq('channel_id', id).order('created_at', { ascending: false })
+      if (!pinsResult.error) setPinnedMessageIds((pinsResult.data || []).map((pin) => pin.message_id))
+    }
   }, [notify])
   useEffect(() => {
-    if (!supabase) { setMessages(demoMessages.filter((item) => item.channel_id === channelId)); return }
+    if (!supabase) { setMessages(demoMessages.filter((item) => item.channel_id === channelId)); setPinnedMessageIds([]); return }
     if (!channelId) return
     setMessages([])
+    setPinnedMessageIds([])
+    setPinnedPanelOpen(false)
     loadMessages(channelId)
     const subscription = supabase.channel(`messages:${channelId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `channel_id=eq.${channelId}` }, ({ eventType, new: row }) => {
@@ -1090,6 +1098,7 @@ export default function App() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'message_poll_options' }, () => loadMessages(channelId))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'message_poll_votes' }, () => loadMessages(channelId))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions' }, () => loadMessages(channelId))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'message_pins', filter: `channel_id=eq.${channelId}` }, () => loadMessages(channelId))
       .subscribe()
     const refreshLinks = window.setInterval(() => loadMessages(channelId), 20 * 60 * 1000)
     return () => { window.clearInterval(refreshLinks); void supabase.removeChannel(subscription) }
@@ -1445,7 +1454,7 @@ export default function App() {
       { icon: <Forward size={16} />, label: 'Encaminhar', noop: true },
       { sep: true },
       { icon: <Copy size={16} />, label: 'Copiar texto', action: () => navigator.clipboard?.writeText(item.content || '') },
-      { icon: <Pin size={16} />, label: 'Fixar mensagem', noop: true },
+      { icon: <Pin size={16} />, label: pinnedMessageIds.includes(item.id) ? 'Desafixar mensagem' : 'Fixar mensagem', action: () => togglePinnedMessage(item) },
       { icon: <BellOff size={16} />, label: 'Marcar como não lido', noop: true },
       { icon: <Link2 size={16} />, label: 'Copiar link da mensagem', noop: true },
       { sep: true },
@@ -1453,11 +1462,24 @@ export default function App() {
       { icon: <X size={16} />, label: 'Remover todas as reações', noop: true, danger: true },
       ...(own || can('manage_messages') ? [{ sep: true }, { icon: <Trash2 size={16} />, label: 'Excluir mensagem', action: () => deleteMessage(item), danger: true }] : []),
     ]
-    return <div ref={messageMenuRef} className={`pc-message-menu ${messageMenu.sheet ? `pc-message-menu-sheet ${messageMenu.expanded ? 'expanded' : ''}` : ''}`} style={messageMenu.sheet ? undefined : { left: messageMenu.x, top: messageMenu.y, maxHeight: messageMenu.height, overflowY: 'auto', transform: undefined }} onPointerDown={(event) => { event.stopPropagation(); startMessageSheetDrag(event) }} onPointerMove={moveMessageSheetDrag} onPointerUp={endMessageSheetDrag} onPointerCancel={endMessageSheetDrag} role="menu" aria-label="Opções da mensagem">
+    return <div ref={messageMenuRef} className={`pc-message-menu ${messageMenu.sheet ? `pc-message-menu-sheet ${messageMenu.expanded ? 'expanded' : ''}` : ''}`} style={messageMenu.sheet ? undefined : { left: messageMenu.x, top: messageMenu.y, maxHeight: messageMenu.height, overflowY: 'hidden', transform: undefined }} onPointerDown={(event) => { event.stopPropagation(); startMessageSheetDrag(event) }} onPointerMove={moveMessageSheetDrag} onPointerUp={endMessageSheetDrag} onPointerCancel={endMessageSheetDrag} role="menu" aria-label="Opções da mensagem">
       {messageMenu.sheet && <div className="pc-message-sheet-grabber" aria-hidden="true" />}
       <div className="pc-message-menu-emojis">{quickReactions.map((emoji) => <button key={emoji} type="button" title={`Reagir com ${emoji}`} onClick={() => { void toggleMessageReaction(item, emoji); setMessageMenu(null) }}>{emoji}</button>)}</div>
       {rows.map((row, index) => row.sep ? <hr key={`sep-${index}`} /> : <button key={row.label} type="button" role="menuitem" className={`${row.danger ? 'danger' : ''} ${row.noop ? 'noop' : ''}`} onClick={() => { if (!row.noop) row.action?.(); setMessageMenu(null) }}>{row.icon}<span>{row.label}</span>{row.chevron && <ChevronRight size={15} className="pc-message-menu-chevron" />}</button>)}
     </div>
+  }
+  async function togglePinnedMessage(item) {
+    if (!hasSupabase) {
+      setPinnedMessageIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [item.id, ...current])
+      return
+    }
+    if (!can('pin_messages')) return notify('Você não tem permissão para fixar mensagens neste canal.')
+    const pinned = pinnedMessageIds.includes(item.id)
+    const result = pinned
+      ? await supabase.from('message_pins').delete().eq('message_id', item.id).eq('channel_id', channelId)
+      : await supabase.from('message_pins').insert({ message_id: item.id, channel_id: channelId, pinned_by: user.id })
+    if (result.error) notify(result.error.message)
+    else setPinnedMessageIds((current) => pinned ? current.filter((id) => id !== item.id) : [item.id, ...current])
   }
   async function deleteMessage(item) {
     if (!requireBackend()) return
@@ -1855,7 +1877,7 @@ export default function App() {
   }
 
   return <div className="pc-shell" onClick={() => { if (context) setContext(null); if (callModerationMenu) setCallModerationMenu(null); if (serverMenu) setServerMenu(false); if (attachmentMenuOpen) setAttachmentMenuOpen(false); if (memberPreview) setMemberPreview(null); if (profileOpen) { setProfileOpen(false); setStatusMenuOpen(false) } }}>
-    <header className="pc-topline">{!homeOpen && <><span className="pc-top-mark"><img src="/vision-x-logo.svg" alt="" /></span><span className="pc-top-title"><strong>Pulse X</strong><ChevronDown size={24} aria-hidden="true" /></span></>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
+    <header className="pc-topline">{!homeOpen && server && <span className="pc-top-server"><span className="pc-top-server-icon" style={{ background: validServerColor(server.icon_color) }}>{server.icon_url ? <img src={server.icon_url} alt="" /> : initials(server.name)}</span><strong>{server.name}</strong></span>}<span className="pc-top-spacer" />{!hasSupabase && <span className="pc-demo-tag">Prévia sem Supabase</span>}</header>
     <div className={`app pc-app ${showMembers && !callViewOpen ? '' : 'members-hidden'} ${homeOpen ? 'home-open' : ''}`}>
       <nav className="rail pc-rail" aria-label="Servidores">
         <div className="rail-list">
@@ -1937,14 +1959,14 @@ export default function App() {
           </div>
           {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><CallControls call={call} onChange={onCallTabChange} onNotice={notify} /><button className="pc-call-hangup" onClick={() => void call.leave()} title="Encerrar chamada" aria-label="Encerrar chamada"><span className="pc-hangup-icon" aria-hidden="true" /></button></div>}
         </div>{voiceChatOpen && VoiceChatPanel()}</div>
-          : <div className="chat pc-chat"><div className="chat-head pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Hash size={21} /><b className="chat-title">{channel?.name || 'Selecione um canal'}</b><span className="chat-topic">{server?.name}</span><div className="pc-head-spacer" /><button className="pc-icon" title="Notificações" onClick={() => notify('Configurações de notificação disponíveis por canal.')}><Bell size={19} /></button><button className="pc-icon" title="Membros" aria-pressed={showMembers} onClick={() => setShowMembers(!showMembers)}><Users size={19} /></button><div className="pc-search"><Search size={16} /><SearchBar icon={false} placeholder={`Buscar em ${server?.name || 'Vision X'}`} value={search} onValueChange={setSearch} /></div></div>
+          : <div className="chat pc-chat"><div className="chat-head pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Hash size={21} /><b className="chat-title">{channel?.name || 'Selecione um canal'}</b><span className="chat-topic">{server?.name}</span><div className="pc-head-spacer" /><button className="pc-icon" title="Notificações" onClick={() => notify('Configurações de notificação disponíveis por canal.')}><Bell size={19} /></button><button className={`pc-icon ${pinnedPanelOpen ? 'active' : ''}`} title="Mensagens fixadas" aria-label="Mensagens fixadas" aria-pressed={pinnedPanelOpen} onClick={() => setPinnedPanelOpen((open) => !open)}><Pin size={19} /></button><button className="pc-icon" title="Membros" aria-pressed={showMembers} onClick={() => setShowMembers(!showMembers)}><Users size={19} /></button><div className="pc-search"><Search size={16} /><SearchBar icon={false} placeholder={`Buscar em ${server?.name || 'Vision X'}`} value={search} onValueChange={setSearch} /></div>{pinnedPanelOpen && <div className="pc-pinned-panel"><header><Pin size={16} /><strong>Mensagens fixadas</strong></header>{pinnedMessageIds.length ? pinnedMessageIds.map((id) => { const pinned = messages.find((item) => item.id === id); return pinned ? <button type="button" key={id} onClick={() => { setPinnedPanelOpen(false); document.getElementById(`message-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}><span>{displayName(pinned.profiles)}</span><small>{pinned.content || pinned.attachment_name || 'Mensagem com anexo'}</small></button> : null }) : <p>Este canal não tem mensagens fixadas.</p>}</div>}</div>
             <div key={channelId || 'empty-channel'} className="messages pc-messages"><div className="pc-chat-intro"><div className="pc-intro-symbol"><Hash size={27} /></div><h1>Bem-vindo a #{channel?.name || 'geral'}!</h1><p>Este é o começo deste canal.</p></div><div className={`pc-messages-content ${filteredMessages.length ? 'has-content' : ''}`}>{filteredMessages.map((item, index) => {
               const votes = item.pollVotes || []
               const ownVote = votes.find((vote) => vote.user_id === user?.id)?.option_id
               const isEmojiAttachment = item.attachment_kind === 'sticker' && item.attachment_name?.startsWith('emoji-')
               const defaultContent = item.attachment_kind === 'photo' ? 'Foto' : isEmojiAttachment ? 'Emoji' : item.attachment_kind === 'sticker' ? 'Figurinha' : item.attachment_name
               const reactionGroups = groupMessageReactions(item.reactions)
-              return <article key={item.id} className="msg pc-message" style={{ '--message-index': Math.min(index, 12) }} onPointerDown={(event) => startMessagePress(event, item)} onPointerUp={cancelMessagePress} onPointerCancel={cancelMessagePress} onPointerLeave={cancelMessagePress} onContextMenu={(event) => { if (!item.attachment_kind && reactionGroups.length > 0) openMessageMenu(event, item) }}><button type="button" className="pc-message-author-avatar" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}><Avatar profile={item.profiles} size={38} showPresence={false} /></button><div><div className="pc-message-meta"><button type="button" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}>{displayName(item.profiles)}</button><time>{formatTime(item.created_at)}</time></div>
+              return <article id={`message-${item.id}`} key={item.id} className={`msg pc-message ${pinnedMessageIds.includes(item.id) ? 'is-pinned' : ''}`} style={{ '--message-index': Math.min(index, 12) }} onPointerDown={(event) => startMessagePress(event, item)} onPointerUp={cancelMessagePress} onPointerCancel={cancelMessagePress} onPointerLeave={cancelMessagePress} onContextMenu={(event) => { if (!item.attachment_kind && reactionGroups.length > 0) openMessageMenu(event, item) }}><button type="button" className="pc-message-author-avatar" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}><Avatar profile={item.profiles} size={38} showPresence={false} /></button><div><div className="pc-message-meta"><button type="button" aria-label={`Abrir perfil de ${displayName(item.profiles)}`} onClick={(event) => toggleMemberPreview(event, item.author_id)}>{displayName(item.profiles)}</button>{pinnedMessageIds.includes(item.id) && <Pin size={12} title="Mensagem fixada" />}<time>{formatTime(item.created_at)}</time></div>
                 {item.kind === 'poll' ? <div className="pc-poll"><strong>{item.content}</strong><div className="pc-poll-options">{(item.pollOptions || []).map((option) => { const count = votes.filter((vote) => vote.option_id === option.id).length; const percent = votes.length ? Math.round(count / votes.length * 100) : 0; return <button key={option.id} type="button" className={ownVote === option.id ? 'selected' : ''} aria-pressed={ownVote === option.id} disabled={votingPollId === item.id} onClick={() => votePoll(item.id, option.id, ownVote)}><span className="pc-poll-option-fill" style={{ width: `${percent}%` }} /><span className="pc-poll-option-label">{option.label}</span><span className="pc-poll-option-count">{percent}%</span></button> })}</div><small>{votes.length} {votes.length === 1 ? 'voto' : 'votos'} · Escolha uma opção para votar</small></div> : <>
                   {item.attachment_kind === 'sticker' && item.attachmentUrl && <img className={`pc-message-sticker ${isEmojiAttachment ? 'pc-message-emoji' : ''}`} src={item.attachmentUrl} alt={isEmojiAttachment ? item.attachment_name.slice(6) : item.attachment_name || 'Figurinha'} loading="lazy" />}
                   {item.attachment_kind === 'photo' && item.attachmentUrl && <a className="pc-message-photo" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><img src={item.attachmentUrl} alt={item.attachment_name || 'Foto enviada'} loading="lazy" /></a>}

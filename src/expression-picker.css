@@ -4,21 +4,22 @@
 .xp-tabs button:hover:not(:disabled) { background: #ffffff10; color: #eee; }
 .xp-tabs button.active { background: #2e2e35; color: #fff; }
 .xp-tabs button:disabled { opacity: .45; cursor: default; }
-.xp-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 190px minmax(0, 1fr); }
-.xp-side { min-height: 0; overflow-y: auto; padding: 8px; border-right: 1px solid #ffffff10; background: #131317; scrollbar-width: thin; }
-.xp-side button { width: 100%; min-height: 34px; display: flex; align-items: center; gap: 7px; padding: 5px 7px; border: 0; border-radius: 8px; background: transparent; color: #bfb9c5; font-size: 11px; font-weight: 700; text-align: left; cursor: pointer; }
+.xp-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 58px minmax(0, 1fr); }
+.xp-side { min-height: 0; overflow-y: auto; padding: 8px 7px; border-right: 1px solid #ffffff10; background: #131317; scrollbar-width: thin; }
+.xp-side button { width: 42px; min-height: 42px; display: grid; place-items: center; margin: 0 auto 5px; padding: 4px; border: 0; border-radius: 8px; background: transparent; color: #bfb9c5; font-size: 11px; font-weight: 700; text-align: left; cursor: pointer; }
 .xp-side button:hover, .xp-side button.active { background: #ffffff12; color: #fff; }
 .xp-side button > svg:last-child { margin-left: auto; color: #88828f; }
-.xp-server-icon { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 8px; color: #fff; font-size: 11px; font-weight: 800; overflow: hidden; }
+.xp-server-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 9px; color: #fff; font-size: 11px; font-weight: 800; overflow: hidden; }
 .xp-server-icon img { width: 100%; height: 100%; object-fit: cover; }
 .xp-empty-side { margin: 10px 6px; color: #7f7986; font-size: 11px; line-height: 1.4; }
 .xp-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .xp-search { flex: none; height: 40px; display: flex; align-items: center; gap: 7px; margin: 10px; padding: 0 11px; border: 1px solid #ffffff22; border-radius: 9px; color: #8d8793; }
 .xp-grid-wrap { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 12px; scrollbar-width: thin; }
 .xp-section-title { position: sticky; top: 0; z-index: 1; padding: 6px 2px 8px; background: #17171b; color: #b9b3c0; font-size: 11px; font-weight: 800; }
-.xp-grid-wrap button.xp-item { width: 40px; height: 40px; display: grid; place-items: center; margin: 0 4px 4px 0; border: 1px solid transparent; border-radius: 9px; background: #ffffff08; vertical-align: top; cursor: pointer; }
+.xp-items-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.xp-grid-wrap button.xp-item { width: 100%; aspect-ratio: 1; display: grid; place-items: center; border: 1px solid transparent; border-radius: 9px; background: #ffffff08; cursor: pointer; }
 .xp-grid-wrap button.xp-item:hover { border-color: #5865f2; background: #5865f222; }
-.xp-item img { width: 32px; height: 32px; object-fit: contain; }
+.xp-item img { width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
 .xp-unicode { font-size: 24px; line-height: 1; }
 .xp-placeholder { color: #777; font-size: 14px; }
 .xp-empty { margin: 16px 4px; color: #8d8793; font-size: 12px; }
