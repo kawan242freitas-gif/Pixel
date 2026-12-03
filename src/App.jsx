@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   AtSign, Bell, BellOff, Bookmark, CalendarDays, Camera, Check, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
   Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, Minus, MoreHorizontal, ArrowLeftRight,
@@ -1426,9 +1427,10 @@ export default function App() {
   useEffect(() => {
     if (!messageMenu || messageMenu.sheet || !messageMenuRef.current) return
     const header = document.querySelector('.pc-chat-head')?.getBoundingClientRect()
-    const composer = document.querySelector('.pc-composer')?.getBoundingClientRect()
     const minTop = (header?.bottom ?? 32) + 8
-    const maxTop = (composer?.top ?? window.innerHeight) - 8
+    // O menu é global e pode sobrepor as mensagens, mas nunca invade o cabeçalho.
+    // Limitar pelo composer fazia o menu ser cortado quando a mensagem estava perto do topo.
+    const maxTop = window.innerHeight - 8
     const height = Math.min(messageMenuRef.current.scrollHeight, Math.max(80, maxTop - minTop))
     const top = Math.min(Math.max(messageMenu.y, minTop), Math.max(minTop, maxTop - height))
     if (top !== messageMenu.y || height !== messageMenu.height) setMessageMenu((current) => current ? { ...current, y: top, height } : current)
@@ -1462,11 +1464,11 @@ export default function App() {
       { icon: <X size={16} />, label: 'Remover todas as reações', noop: true, danger: true },
       ...(own || can('manage_messages') ? [{ sep: true }, { icon: <Trash2 size={16} />, label: 'Excluir mensagem', action: () => deleteMessage(item), danger: true }] : []),
     ]
-    return <div ref={messageMenuRef} className={`pc-message-menu ${messageMenu.sheet ? `pc-message-menu-sheet ${messageMenu.expanded ? 'expanded' : ''}` : ''}`} style={messageMenu.sheet ? undefined : { left: messageMenu.x, top: messageMenu.y, maxHeight: messageMenu.height, overflowY: 'hidden', transform: undefined }} onPointerDown={(event) => { event.stopPropagation(); startMessageSheetDrag(event) }} onPointerMove={moveMessageSheetDrag} onPointerUp={endMessageSheetDrag} onPointerCancel={endMessageSheetDrag} role="menu" aria-label="Opções da mensagem">
+    return createPortal(<div ref={messageMenuRef} className={`pc-message-menu ${messageMenu.sheet ? `pc-message-menu-sheet ${messageMenu.expanded ? 'expanded' : ''}` : ''}`} style={messageMenu.sheet ? undefined : { left: messageMenu.x, top: messageMenu.y, height: messageMenu.height, maxHeight: messageMenu.height, overflowY: 'auto', transform: undefined }} onPointerDown={(event) => { event.stopPropagation(); startMessageSheetDrag(event) }} onPointerMove={moveMessageSheetDrag} onPointerUp={endMessageSheetDrag} onPointerCancel={endMessageSheetDrag} role="menu" aria-label="Opções da mensagem">
       {messageMenu.sheet && <div className="pc-message-sheet-grabber" aria-hidden="true" />}
       <div className="pc-message-menu-emojis">{quickReactions.map((emoji) => <button key={emoji} type="button" title={`Reagir com ${emoji}`} onClick={() => { void toggleMessageReaction(item, emoji); setMessageMenu(null) }}>{emoji}</button>)}</div>
       {rows.map((row, index) => row.sep ? <hr key={`sep-${index}`} /> : <button key={row.label} type="button" role="menuitem" className={`${row.danger ? 'danger' : ''} ${row.noop ? 'noop' : ''}`} onClick={() => { if (!row.noop) row.action?.(); setMessageMenu(null) }}>{row.icon}<span>{row.label}</span>{row.chevron && <ChevronRight size={15} className="pc-message-menu-chevron" />}</button>)}
-    </div>
+    </div>, document.body)
   }
   async function togglePinnedMessage(item) {
     if (!hasSupabase) {
