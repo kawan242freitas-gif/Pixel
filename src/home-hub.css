@@ -14,6 +14,10 @@
 .pc-hub-brand { display: inline-flex; align-items: center; gap: 2px; flex: none; padding: 0; border: 0; background: transparent; font: 900 22px var(--font-display); letter-spacing: -.5px; cursor: pointer; }
 .pc-hub-section-switcher .pc-hub-brand { font: 900 22px var(--font-display); }
 .pc-hub-brand svg { flex: none; }
+.pc-hub-brand-label { display: inline-block; animation: pc-hub-brand-label-in .24s ease-out; }
+.pc-hub-glass-tabs { transition: opacity .22s ease, transform .22s ease, visibility .22s ease, background .22s ease; }
+.pc-hub-glass-tabs.friends-hidden { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-8px) scale(.96); }
+@keyframes pc-hub-brand-label-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 .pc-hub-section-menu { position: absolute; z-index: 30; top: calc(100% + 12px); left: -10px; display: grid; gap: 4px; width: 240px; padding: 8px; border: 1px solid #373737; border-radius: 12px; background: #1b1b1b; box-shadow: 0 14px 35px #000a; }
 .pc-hub-section-menu::before { position: absolute; top: -6px; left: 24px; width: 10px; height: 10px; border-top: 1px solid #373737; border-left: 1px solid #373737; background: #1b1b1b; content: ''; transform: rotate(45deg); }
 .pc-hub-section-menu > button { position: relative; z-index: 1; display: grid; grid-template-columns: 22px minmax(0,1fr) 18px; align-items: center; gap: 10px; width: 100%; padding: 10px 9px; border: 0; border-radius: 8px; background: transparent; color: #d7d7d7; text-align: left; cursor: pointer; }
@@ -357,6 +361,7 @@
   .pc-hub-brand, .pc-hub-section-switcher .pc-hub-brand { visibility: visible; display: inline-flex; font-size: 18px; letter-spacing: -.35px; }
   .pc-hub-brand svg { width: 19px; height: 19px; }
   .pc-hub-glass-tabs { position: fixed; z-index: 50; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); justify-self: unset; max-width: calc(100vw - 76px); min-height: 54px; padding: 4px; transform: translateX(-50%); }
+  .pc-hub-glass-tabs.friends-hidden { transform: translateX(-50%) translateY(-8px) scale(.96); }
   .pc-hub-glass-tabs::before { top: 4px; left: 4px; width: 86px; height: 44px; transform: translateX(calc(var(--pc-tab-index) * 150px)); }
   .pc-hub-topbar nav button { width: 86px; height: 44px; gap: 5px; }
   .pc-hub-topbar nav button span { font-size: 11px; }
