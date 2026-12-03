@@ -37,7 +37,7 @@ function readPosts(profile) {
   catch { return seedPosts(profile) }
 }
 
-export default function HomeHub({ profile, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), sentRequests = new Set(), incomingRequests = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onUnreadChange, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
+export default function HomeHub({ profile, members, messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), blockedIds = new Set(), sentRequests = new Set(), incomingRequests = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onToggleBlock, onUnreadChange, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
   const [dmProfiles, setDmProfiles] = useState([])
   const people = useMemo(() => {
     const seen = new Set(), rows = [profile, ...dmProfiles, ...(members || []).map((item) => item.profiles)].filter(Boolean)
@@ -50,6 +50,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
   const [exploreSearchOpen, setExploreSearchOpen] = useState(false)
   const [chatsCollapsed, setChatsCollapsed] = useState(false)
   const [selectedPerson, setSelectedPerson] = useState(null)
+  const [selectedProfile, setSelectedProfile] = useState(null)
   const [directDraft, setDirectDraft] = useState('')
   const [directMessages, setDirectMessages] = useState([])
   const [sendingDirect, setSendingDirect] = useState(false)
@@ -419,6 +420,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
 
   function openSection(nextSection) {
     setSelectedPerson(null)
+    setSelectedProfile(null)
     setSectionMenuOpen(false)
     setSection(nextSection)
   }
@@ -463,6 +465,26 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
       setDirectDraft('')
     }
     setSendingDirect(false)
+  }
+
+  function PublicProfileView() {
+    const person = selectedProfile
+    const personPosts = visiblePosts.filter((post) => post.author?.id === person?.id || post.author_id === person?.id)
+    const isSelf = person?.id === profile?.id
+    const isFriend = friendIds.has(person?.id)
+    const isPending = sentRequests.has(person?.id)
+    const isBlocked = blockedIds.has(person?.id)
+    return <main className="pc-public-profile" aria-label={`Perfil de ${nameOf(person)}`}>
+      <button type="button" className="pc-public-profile-back" onClick={() => setSelectedProfile(null)}><ChevronLeft size={18} /> Voltar</button>
+      <section className="pc-public-profile-card">
+        <div className="pc-public-profile-banner" style={person?.banner_url ? { backgroundImage: `url("${String(person.banner_url).replaceAll('"', '%22')}")` } : undefined} />
+        <div className="pc-public-profile-identity"><Avatar person={person} size={96} showPresence /><div><h1>{nameOf(person)}</h1><p>@{person?.username || 'usuario'}{person?.profile_tag && <span className="pc-public-profile-tag">{person.profile_tag}</span>}</p></div><div className="pc-public-profile-stats"><b>{personPosts.length}</b><small>posts</small></div></div>
+        {person?.custom_status && <div className="pc-public-profile-recado pc-recado-bubble">{person.custom_status_emoji && <span className="pc-recado-emoji">{person.custom_status_emoji}</span>}{person.custom_status}</div>}
+        {person?.bio && <p className="pc-public-profile-bio">{person.bio}</p>}
+        {!isSelf && <div className="pc-public-profile-actions"><button type="button" className="primary" disabled={isFriend || isPending} onClick={() => onSendFriendRequest?.(person.id)}>{isFriend ? 'Seguindo' : isPending ? 'Pendente' : 'Seguir'}</button><button type="button" onClick={() => { setSelectedProfile(null); setSelectedPerson(person) }}>Conversar</button><button type="button" className={isBlocked ? 'danger' : ''} onClick={() => onToggleBlock?.(person.id)}>Bloquear</button></div>}
+      </section>
+      <section className="pc-public-profile-posts"><header><h2>Publicações de {nameOf(person).split(' ')[0]}</h2><span>{personPosts.length} posts</span></header>{personPosts.length ? personPosts.map((post) => <Post key={post.id} post={post} onLike={() => updatePost(post.id, (item) => ({ liked: !item.liked, likes: item.likes + (item.liked ? -1 : 1) }))} onSave={() => updatePost(post.id, (item) => ({ saved: !item.saved }))} onShare={() => share(post)} onComment={(value) => addComment(post.id, value)} onVote={(optionIndex) => updatePost(post.id, (item) => ({ attachment: { ...item.attachment, options: item.attachment.options.map((option, index) => index === optionIndex ? { ...option, votes: option.votes + 1 } : option) } }))} />) : <div className="pc-hub-empty"><Bookmark /><h3>Nenhuma publicação ainda</h3><p>As publicações desse perfil aparecerão aqui.</p></div>}</section>
+    </main>
   }
 
   function FriendsView() {
@@ -549,7 +571,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
       </div>
       {searching ? <section className="pc-explore-users" aria-label="Usuários sugeridos">
         <div className="pc-explore-section-head"><h2>{exploreQuery.trim() ? 'Resultados' : 'Sugestões para você'}</h2>{exploreQuery.trim() && <small>{explorePeople.length} usuários</small>}</div>
-        {explorePeople.length ? <div className="pc-explore-user-list">{explorePeople.map((person) => <button type="button" className="pc-explore-user" key={person.id || person.username} onClick={() => setSelectedPerson(person)}><Avatar person={person} size={48} showPresence /><span><b>{nameOf(person)}</b><small>@{person.username || 'usuario'}{person.custom_status ? ` · ${person.custom_status}` : ''}</small></span><ChevronRight size={18} /></button>)}</div> : <div className="pc-hub-empty"><Users /><h3>Nenhum usuário encontrado</h3><p>Tente outro nome ou username.</p></div>}
+        {explorePeople.length ? <div className="pc-explore-user-list">{explorePeople.map((person) => <button type="button" className="pc-explore-user" key={person.id || person.username} onClick={() => { setSelectedPerson(null); setSelectedProfile(person) }}><Avatar person={person} size={48} showPresence /><span><b>{nameOf(person)}</b><small>@{person.username || 'usuario'}{person.custom_status ? ` · ${person.custom_status}` : ''}</small></span><ChevronRight size={18} /></button>)}</div> : <div className="pc-hub-empty"><Users /><h3>Nenhum usuário encontrado</h3><p>Tente outro nome ou username.</p></div>}
       </section> : <section className="pc-explore-content" aria-label="Conteúdos recentes">
         <div className="pc-explore-section-head"><h2>Explorar</h2><small>{explorePosts.length} publicações</small></div>
         {explorePosts.length ? <div className="pc-explore-grid">{explorePosts.map((post) => <button type="button" className="pc-explore-card" key={post.id} onClick={() => onNotice('Abra a publicação pelo Feed para interagir.')}><span className="pc-explore-card-media" style={post.attachment?.kind === 'image' && post.attachment.url ? { backgroundImage: `url("${String(post.attachment.url).replaceAll('"', '%22')}")` } : undefined}>{post.attachment?.kind === 'image' ? null : <>{post.media && <span className={`pc-explore-card-art ${post.media}`} />}{!post.media && <strong>{post.text || 'Publicação'}</strong>}</>}</span><span className="pc-explore-card-meta"><Avatar person={post.author} size={24} /><b>{nameOf(post.author)}</b></span></button>)}</div> : <div className="pc-hub-empty"><Bookmark /><h3>Nada por aqui ainda</h3><p>As publicações da comunidade aparecerão aqui.</p></div>}
@@ -580,7 +602,7 @@ export default function HomeHub({ profile, members, messages, requestedSection, 
         <UserDock profile={profile} avatar={<Avatar person={profile} size={36} showPresence />} call={call} channelName={callChannelName} onOpenCall={onOpenCall} onOpenProfile={onOpenProfile} onOpenSettings={onOpenSettings} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={onToggleSoundboard} />
       </aside>
 
-      {selectedPerson ? <div className="pc-hub-direct-area"><main className="pc-hub-direct-view">
+      {selectedProfile ? PublicProfileView() : selectedPerson ? <div className="pc-hub-direct-area"><main className="pc-hub-direct-view">
         <header><button className="pc-hub-direct-back" onClick={() => setSelectedPerson(null)} aria-label={unreadPeopleCount ? `Voltar ao feed, ${unreadPeopleCount} ${unreadPeopleCount === 1 ? 'pessoa' : 'pessoas'} com mensagens não lidas` : 'Voltar ao feed'}><ChevronLeft />{unreadPeopleCount > 0 && <span className="pc-badge pc-badge-people" aria-hidden="true">{unreadPeopleCount > 99 ? '99+' : unreadPeopleCount}</span>}</button><Avatar person={selectedPerson} size={42} /><span><b>{nameOf(selectedPerson)}</b><small>@{selectedPerson.username || 'usuario'}</small></span><div className="pc-hub-direct-actions"><span className="pc-hub-call-actions" role="group" aria-label="Chamadas"><button onClick={() => onNotice(`Chamada de voz com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de voz com ${nameOf(selectedPerson)}`} title="Chamada de voz"><Phone /></button><button onClick={() => onNotice(`Chamada de vídeo com ${nameOf(selectedPerson)} estará disponível em breve.`)} aria-label={`Iniciar chamada de vídeo com ${nameOf(selectedPerson)}`} title="Chamada de vídeo"><Video /></button></span><button onClick={() => onNotice('Mais opções da conversa estarão disponíveis em breve.')} aria-label="Mais opções" title="Mais opções"><MoreHorizontal /></button></div></header>
         <div className="pc-hub-direct-messages">
           {!selectedMessages.length && <div className="pc-hub-direct-empty"><Avatar person={selectedPerson} size={68} /><h2>{nameOf(selectedPerson)}</h2><p>Este é o começo da conversa entre vocês.</p></div>}

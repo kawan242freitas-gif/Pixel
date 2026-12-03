@@ -55,3 +55,18 @@
 .pc-add-result button.is-done { background: #1e3b2c; color: #86d6a6; }
 .pc-add-friend-send:disabled { opacity: .55; cursor: default; }
 .pc-add-selected{flex:1;min-width:0;display:flex;align-items:center;gap:9px;height:46px;padding:5px 8px;border:1px solid #ffffff1c;border-radius:999px;background:rgba(255,255,255,.05)}.pc-add-selected .pc-hub-avatar{flex:none;width:34px;height:34px;overflow:visible}.pc-add-selected>span{flex:1;min-width:0;display:grid;gap:1px;color:#f4eff7;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc-add-selected small{color:#a99caf;font-size:10px;font-weight:500}.pc-add-selected>button{width:26px;height:26px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:#a99caf;cursor:pointer}.pc-add-selected>button:hover{background:#ffffff14;color:#fff}
+.pc-public-profile { grid-column: 1 / -1; grid-row: 2; min-width: 0; min-height: 0; overflow-y: auto; padding: 18px clamp(18px, 6vw, 90px) 40px; scrollbar-width: thin; scrollbar-color: #343740 transparent; }
+.pc-public-profile-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 14px; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: #a9a9b3; font-size: 12px; font-weight: 700; }
+.pc-public-profile-back:hover { background: #1d1d21; color: #fff; }
+.pc-public-profile-card { max-width: 980px; margin: 0 auto 22px; overflow: hidden; border: 1px solid #292b34; border-radius: 16px; background: #111216; }
+.pc-public-profile-banner { height: 190px; background: linear-gradient(135deg, #222734, #5b6070 48%, #17181d); background-position: center; background-size: cover; }
+.pc-public-profile-identity { display: flex; align-items: center; gap: 16px; padding: 0 22px; margin-top: -48px; }
+.pc-public-profile-identity > .pc-hub-avatar { flex: none; border: 5px solid #111216; box-shadow: 0 4px 18px #0008; }
+.pc-public-profile-identity h1 { margin: 42px 0 2px; font-size: 24px; }
+.pc-public-profile-identity p { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0; color: #9699a4; font-size: 13px; }
+.pc-public-profile-tag { padding: 3px 7px; border-radius: 6px; background: #292c35; color: #e3e5eb; font-size: 10px; font-weight: 800; }
+.pc-public-profile-stats { display: grid; gap: 2px; margin-left: auto; padding: 12px 18px; border-left: 1px solid #2c2e36; text-align: center; }
+.pc-public-profile-stats b { font-size: 18px; }.pc-public-profile-stats small { color: #898c96; font-size: 11px; }
+.pc-public-profile-recado { margin: 18px 22px 0; }.pc-public-profile-bio { margin: 18px 22px 0; color: #c5c6cc; font-size: 13px; line-height: 1.5; }
+.pc-public-profile-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 18px 22px 22px; }.pc-public-profile-actions button { min-width: 110px; height: 36px; padding: 0 14px; border: 1px solid #343741; border-radius: 8px; background: #1b1d23; color: #ececf0; font-size: 12px; font-weight: 800; }.pc-public-profile-actions button:hover { background: #2b2e37; }.pc-public-profile-actions button.primary { border-color: #5865f2; background: #5865f2; color: #fff; }.pc-public-profile-actions button.primary:hover { background: #6a77ff; }.pc-public-profile-actions button.danger { border-color: #6b3035; color: #ff9ba1; }
+.pc-public-profile-posts { max-width: 980px; margin: 0 auto; }.pc-public-profile-posts > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }.pc-public-profile-posts h2 { font-size: 19px; }.pc-public-profile-posts > header span { color: #858892; font-size: 11px; }
