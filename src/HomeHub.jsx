@@ -23,14 +23,39 @@ function Avatar({ person, size = 40, showPresence = false }) {
   const imageUrl = useAvatarImage(person?.avatar_url)
   return <span className="pc-hub-avatar" style={{ width: size, height: size }}>{imageUrl ? <img src={imageUrl} alt="" /> : initials(person)}{showPresence && person?.status && <i className={`pc-hub-presence ${person.status}`} />}</span>
 }
-function GlassVideoPlayer({ src, label = 'Vídeo', className = '' }) {
+function useViewportAutoplay(videoRef, enabled) {
+  useEffect(() => {
+    if (!enabled || !videoRef.current || typeof IntersectionObserver === 'undefined') return undefined
+    const video = videoRef.current
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+        video.muted = true
+        void video.play().catch(() => {})
+      } else {
+        video.pause()
+      }
+    }, { threshold: [0, 0.5, 1] })
+    observer.observe(video)
+    return () => { observer.disconnect(); video.pause() }
+  }, [videoRef, enabled])
+}
+
+function ViewportAutoplayVideo({ src, label }) {
   const videoRef = useRef(null)
-  const [playing, setPlaying] = useState(false)
-  const [muted, setMuted] = useState(false)
+  useViewportAutoplay(videoRef, true)
+  return <video ref={videoRef} src={src} autoPlay muted loop playsInline preload="metadata" aria-label={label} />
+}
+
+function GlassVideoPlayer({ src, label = 'Vídeo', className = '', autoPlay = true }) {
+  const shouldAutoplay = autoPlay && !label.toLowerCase().includes('pré-visualização')
+  const videoRef = useRef(null)
+  const [playing, setPlaying] = useState(shouldAutoplay)
+  const [muted, setMuted] = useState(shouldAutoplay)
   const [progress, setProgress] = useState(0)
   const [duration, setDuration] = useState(0)
   const [controlsVisible, setControlsVisible] = useState(false)
   const controlsTimer = useRef(null)
+  useViewportAutoplay(videoRef, shouldAutoplay)
   const revealControls = () => {
     setControlsVisible(true)
     window.clearTimeout(controlsTimer.current)
@@ -44,7 +69,7 @@ function GlassVideoPlayer({ src, label = 'Vídeo', className = '' }) {
   }
   const formatTime = (value) => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`
   return <div className={`pc-glass-video ${controlsVisible ? 'controls-visible' : ''} ${className}`} onPointerMove={revealControls} onPointerLeave={() => { window.clearTimeout(controlsTimer.current); setControlsVisible(false) }}>
-    <video ref={videoRef} src={src} loop playsInline preload="metadata" aria-label={label} onLoadedMetadata={(event) => setDuration(event.currentTarget.duration || 0)} onTimeUpdate={(event) => setProgress(event.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} muted={muted} />
+    <video ref={videoRef} src={src} autoPlay={shouldAutoplay} muted={shouldAutoplay || muted} loop playsInline preload="metadata" aria-label={label} onLoadedMetadata={(event) => setDuration(event.currentTarget.duration || 0)} onTimeUpdate={(event) => setProgress(event.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
     <div className="pc-glass-video-controls" aria-hidden={!controlsVisible}>
       <button type="button" onClick={togglePlayback} aria-label={playing ? 'Pausar vídeo' : 'Reproduzir vídeo'}>{playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}</button>
       <input type="range" min="0" max={duration || 0} step="0.01" value={Math.min(progress, duration || 0)} onChange={(event) => { const value = Number(event.target.value); if (videoRef.current) videoRef.current.currentTime = value; setProgress(value) }} aria-label="Progresso do vídeo" />
@@ -92,6 +117,17 @@ export default function HomeHub({ profile, profileDecoration = null, members, me
   const [audience, setAudience] = useState('Público')
   const [attachment, setAttachment] = useState(null)
   const [posts, setPosts] = useState(() => readPosts(profile, people))
+  useEffect(() => {
+    const videos = [...document.querySelectorAll('.pc-explore-grid video, .pc-saved-grid video')]
+    if (!videos.length || typeof IntersectionObserver === 'undefined') return undefined
+    const observer = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting, intersectionRatio }) => {
+      target.muted = true
+      if (isIntersecting && intersectionRatio >= 0.5) void target.play().catch(() => {})
+      else target.pause()
+    }), { threshold: [0, 0.5, 1] })
+    videos.forEach((video) => { video.muted = true; video.loop = true; video.playsInline = true; observer.observe(video) })
+    return () => { observer.disconnect(); videos.forEach((video) => video.pause()) }
+  }, [posts, section])
   const [storyPerson, setStoryPerson] = useState(null)
   const [storyComposer, setStoryComposer] = useState(false)
   const [storyCreateMode, setStoryCreateMode] = useState('options')
