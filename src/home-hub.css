@@ -204,6 +204,12 @@
 .pc-hub-post { margin-bottom: 12px; padding: 15px; border-radius: 14px; }
 .pc-hub-post > header { display: flex; align-items: center; gap: 10px; }
 .pc-hub-post > header > div { display: grid; gap: 2px; }
+.pc-hub-post-author { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.pc-hub-post-author:hover { color: #fff; }
+.pc-hub-post-author > span { display: grid; min-width: 0; gap: 2px; }
+.pc-hub-post-author b, .pc-hub-post-author small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-hub-post-author b { font-size: 14px; }
+.pc-hub-post-author small { color: #85858e; font-size: 11px; }
 .pc-hub-post > header b { font-size: 14px; }
 .pc-hub-post > header span { color: #85858e; font-size: 11px; }
 .pc-hub-post > header > button { margin-left: auto; border: 0; background: transparent; color: #92929b; }
