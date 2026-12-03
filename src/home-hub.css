@@ -66,7 +66,7 @@
 .pc-hub-chats { width: var(--pc-hub-chats-width); min-height: 0; grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; transition: width .28s cubic-bezier(.4,0,.2,1); }
 .pc-hub-feed, .pc-hub-direct-area { grid-column: 2; grid-row: 2; margin: 14px 14px 14px 0; }
 .pc-hub-layout.chat-open .pc-hub-direct-area { margin-block: 0; }
-.pc-hub-chat-list { min-height: 0; flex: 1; overflow-y: auto; padding: 0 7px 8px; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+.pc-hub-chat-list { min-height: 0; flex: 1; overflow-y: auto; padding: 8px 7px 8px; scrollbar-width: thin; scrollbar-color: #333 transparent; }
 .pc-hub-chat-list > button { width: 100%; display: grid; grid-template-columns: 39px minmax(0,1fr) auto; align-items: center; gap: 9px; padding: 8px; border: 0; border-radius: 9px; background: transparent; text-align: left; }
 .pc-hub-chat-list > button > .pc-badge { justify-self: end; }
 .pc-hub-chats-title .pc-badge { margin-right: auto; }
