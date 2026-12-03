@@ -22,7 +22,7 @@ export default function ExpressionPicker({ servers = [], initialTab = 'emoji', p
   const [preview, setPreview] = useState(null)
 
   const recent = useMemo(() => readRecentEmojis(), [])
-  useEffect(() => { setGroup(tab === 'emoji' && recent.length ? 'recent' : '') }, [tab, recent])
+  useEffect(() => { setGroup('') }, [tab])
 
   useEffect(() => {
     if (!supabase) return undefined
@@ -59,8 +59,9 @@ export default function ExpressionPicker({ servers = [], initialTab = 'emoji', p
     return servers.filter((server) => ids.has(server.id))
   }, [rows, servers])
   useEffect(() => {
-    if (isSticker && !group && serversWithItems[0]) setGroup(serversWithItems[0].id)
-  }, [group, isSticker, serversWithItems])
+    if (!group && serversWithItems[0]) setGroup(serversWithItems[0].id)
+    else if (!group && tab === 'emoji' && recent.length) setGroup('recent')
+  }, [group, recent.length, serversWithItems, tab])
   const visible = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('pt-BR')
     if (!group) return []
@@ -86,7 +87,7 @@ export default function ExpressionPicker({ servers = [], initialTab = 'emoji', p
         <div className="xp-search"><SearchBar icon={false} value={query} onValueChange={setQuery} placeholder="Pesquisar" aria-label="Pesquisar emoji ou figurinha" /></div>
         <div className="xp-grid-wrap">
           <div className="xp-section-title">{group === 'recent' ? 'Utilizados com frequência' : servers.find((server) => server.id === group)?.name || 'Emojis'}</div>
-          <div className="xp-items-grid">{visible.map((item) => <button type="button" key={item.id} className="xp-item" title={`:${item.name}:`} aria-label={`:${item.name}:`} onMouseEnter={() => setPreview(item)} onFocus={() => setPreview(item)} onClick={() => choose(item)}>
+          <div className={`xp-items-grid ${isSticker ? 'is-sticker' : 'is-emoji'}`}>{visible.map((item) => <button type="button" key={item.id} className="xp-item" title={`:${item.name}:`} aria-label={`:${item.name}:`} onMouseEnter={() => setPreview(item)} onFocus={() => setPreview(item)} onClick={() => choose(item)}>
             {item.emoji ? <span className="xp-unicode">{item.emoji}</span> : urls[item.id] ? <img src={urls[item.id]} alt={item.name} /> : <span className="xp-placeholder">?</span>}
           </button>)}</div>
           {!visible.length && <p className="xp-empty">{query ? 'Nenhum resultado.' : isSticker ? 'Nenhuma figurinha neste servidor.' : 'Nenhum emoji neste servidor.'}</p>}

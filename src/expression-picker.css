@@ -16,11 +16,13 @@
 .xp-search { flex: none; height: 40px; display: flex; align-items: center; gap: 7px; margin: 10px; padding: 0 11px; border: 1px solid #ffffff22; border-radius: 9px; color: #8d8793; }
 .xp-grid-wrap { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 12px; scrollbar-width: thin; }
 .xp-section-title { position: sticky; top: 0; z-index: 1; padding: 6px 2px 8px; background: #17171b; color: #b9b3c0; font-size: 11px; font-weight: 800; }
-.xp-items-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.xp-items-grid { display: grid; gap: 4px; }
+.xp-items-grid.is-sticker { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.xp-items-grid.is-emoji { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .xp-grid-wrap button.xp-item { width: 100%; aspect-ratio: 1; display: grid; place-items: center; border: 1px solid transparent; border-radius: 9px; background: #ffffff08; cursor: pointer; }
 .xp-grid-wrap button.xp-item:hover { border-color: #5865f2; background: #5865f222; }
 .xp-item img { width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
-.xp-unicode { font-size: 24px; line-height: 1; }
+.xp-unicode { font-size: 30px; line-height: 1; }
 .xp-placeholder { color: #777; font-size: 14px; }
 .xp-empty { margin: 16px 4px; color: #8d8793; font-size: 12px; }
 .xp-footer { height: 42px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-top: 1px solid #ffffff12; color: #b9b3c0; font-size: 12px; }
