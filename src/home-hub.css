@@ -237,7 +237,7 @@
 .pc-hub-post-author small { color: #85858e; font-size: 11px; }
 .pc-hub-post > header b { font-size: 14px; }
 .pc-hub-post > header span { color: #85858e; font-size: 11px; }
-.pc-hub-post > header > button { margin-left: auto; border: 0; background: transparent; color: #92929b; }
+.pc-hub-post > header > .pc-hub-post-menu-wrap > button { border: 0; background: transparent; color: #92929b; }
 .pc-hub-post-menu-wrap { position: relative; margin-left: auto; }
 .pc-hub-post-menu-wrap > button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #92929b; cursor: pointer; }
 .pc-hub-post-menu-wrap > button:hover { background: #232323; color: #fff; }
