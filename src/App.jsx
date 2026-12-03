@@ -532,7 +532,7 @@ export default function App() {
     setHomeSectionRequest({ id: Date.now(), section: 'direct', personId: targetId })
   }
 
-  function renderMemberProfileCard(member, { embedded = false, style, onClose, onConversation } = {}) {
+  function renderMemberProfileCard(member, { embedded = false, style, onClose, onConversation, onShowProfile } = {}) {
     if (!member?.profiles) return null
     const person = member.profiles
     const recado = activeRecado(person, recadoNow)
@@ -572,6 +572,7 @@ export default function App() {
           {!memberRoleList.length && !canManageRoles && <span className="pc-member-preview-role">Membro</span>}
         </div>{roleMenuFor === member.user_id && <div className="pc-member-role-menu"><SearchBar icon={<Search size={14} />} placeholder="Cargo" value={roleSearch} onValueChange={setRoleSearch} />{availableRoles.length ? <div className="pc-member-role-options">{availableRoles.map((role) => <button type="button" key={role.id} className="pc-member-role-option" onClick={() => void changeMemberRole(member.user_id, role.id, false)}><i style={{ background: role.color || '#99aab5' }} />{role.name}</button>)}</div> : <p className="pc-member-role-empty">Nenhum cargo disponível.</p>}</div>}</div>}
         {person.created_at && <div className="pc-member-preview-detail"><span>MEMBRO DESDE</span><strong>{new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(person.created_at))}</strong></div>}
+        {onShowProfile && <button type="button" className="pc-member-preview-show-profile" onClick={onShowProfile}>Mostrar Perfil</button>}
       </div>
       </div>
     </section>
@@ -1967,7 +1968,7 @@ export default function App() {
       {showMembers && !callViewOpen && <aside className={`members pc-members ${showMembers ? 'mobile-open' : ''}`}><h3>MEMBROS — {activeMembers.length}</h3>{activeMembers.map((item) => <button key={item.user_id} className={`pc-member ${memberPreview?.fromMembers && memberPreview?.userId === item.user_id ? 'selected' : ''}`} aria-expanded={memberPreview?.fromMembers && memberPreview?.userId === item.user_id} onClick={(event) => toggleMemberPreview(event, item.user_id, 'left')}><Avatar profile={item.profiles} size={33} /><span><b>{displayName(item.profiles)}</b><small className="pc-member-recado">{activeActivity(item.profiles, recadoNow)?.details || (activeRecado(item.profiles, recadoNow) ? `${item.profiles?.custom_status_emoji || ''} ${activeRecado(item.profiles, recadoNow)}`.trim() : item.profiles?.status === 'idle' ? 'Ausente' : item.profiles?.status === 'dnd' ? 'Não perturbe' : item.profiles?.status === 'invisible' ? 'Invisível' : 'Disponível')}</small></span></button>)}</aside>}
     </div>
 
-    {previewMember && renderMemberProfileCard(previewMember, { style: { left: memberPreview.left, top: memberPreview.top }, onClose: () => setMemberPreview(null) })}
+    {previewMember && renderMemberProfileCard(previewMember, { style: { left: memberPreview.left, top: memberPreview.top }, onClose: () => setMemberPreview(null), onShowProfile: () => { setMemberPreview(null); setHomeOpen(true); setHomeSectionRequest({ id: Date.now(), section: 'profile', personId: previewMember.user_id }) } })}
 
     {profileOpen && <div className={`pc-profile-pop ${profileAppearance.decoration ? 'has-store-decoration' : ''}`} style={{ '--profile-pop-bg': profileAppearance.theme, '--profile-pop-banner': profileAppearance.banner, '--pc-profile-decoration': profileAppearance.decoration ? `url("${profileAppearance.decoration.assetUrl}")` : 'none', '--pc-profile-decoration-accent': profileAppearance.decoration?.accent || '#c8d5ff' }} onClick={(event) => event.stopPropagation()}>
       <div className="pc-profile-pop-scroll">
