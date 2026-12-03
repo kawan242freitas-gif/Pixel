@@ -35,7 +35,10 @@
 .pc-hub-topbar nav button.active { color: #fff; }
 .pc-hub-topbar nav svg, .pc-hub-top-actions svg { width: 20px; height: 20px; }
 .pc-hub-topbar nav button span { white-space: nowrap; font-size: 12px; font-weight: 750; }
-.pc-hub-mobile-publish { display: none; }
+.pc-hub-mobile-publish { display: flex; align-items: center; justify-content: center; }
+.pc-hub-mobile-publish-trigger { width: 90px; height: 38px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 999px; background: transparent; color: #8f8f99; font-size: 12px; font-weight: 750; cursor: pointer; }
+.pc-hub-mobile-publish-trigger:hover { color: #fff; background: #ffffff12; }
+.pc-hub-mobile-publish-trigger svg { width: 18px; height: 18px; }
 .pc-hub-top-actions { justify-self: end; display: flex; align-items: center; gap: 5px; }
 .pc-hub-avatar { flex: none; position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: linear-gradient(145deg,#727dff,#da58ac); color: #fff; font-weight: 800; font-size: 12px; }
 .pc-hub-avatar { overflow: visible; }
@@ -146,6 +149,10 @@
 @media (max-width: 520px) { .wa-story { width: 100vw; height: 100dvh; } }
 
 .pc-hub-composer { margin-top: 12px; padding: 14px; border-radius: 14px; }
+.pc-hub.feed-open .pc-hub-composer:not(.is-open) { display: none; }
+.pc-hub-composer.is-open { position: fixed; z-index: 70; top: 50%; left: 50%; width: min(760px, calc(100vw - 32px)); margin: 0; transform: translate(-50%, -50%); box-shadow: 0 0 0 100vmax #0009, 0 24px 70px #000c; }
+.pc-hub-composer-close { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #aaa; font-size: 22px; cursor: pointer; }
+.pc-hub-composer-close:hover { background: #ffffff12; color: #fff; }
 .pc-hub-composer > div:first-child { display: flex; align-items: center; gap: 10px; }
 .pc-hub-composer textarea { flex: 1; min-width: 0; min-height: 38px; max-height: 55dvh; padding: 9px 12px; resize: none; field-sizing: content; overflow-y: hidden; border: 1px solid #2b2b2b; border-radius: 20px; outline: 0; background: var(--pc-hub-control); color: #eee; line-height: 18px; }
 .pc-hub-composer > div:first-child > button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: transparent; color: #aaa; }
@@ -356,11 +363,10 @@
   .pc-hub-mobile-publish { position: relative; display: flex; align-items: center; justify-content: center; width: 60px; height: 50px; }
   .pc-hub-mobile-publish-trigger { width: 48px !important; height: 48px !important; border: 1px solid #ffffff2e !important; border-radius: 50% !important; background: #f4f4f5 !important; color: #111 !important; box-shadow: 0 4px 14px #0008, inset 0 1px 0 #fff; }
   .pc-hub-mobile-publish-trigger svg { width: 24px; height: 24px; }
-  .pc-hub-mobile-publish-menu { position: absolute; right: 50%; bottom: 56px; display: grid; gap: 5px; min-width: 126px; padding: 6px; border: 1px solid #383838; border-radius: 12px; background: #1b1b1b; box-shadow: 0 12px 30px #000b; transform: translateX(50%); }
-  .pc-hub-mobile-publish-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; color: #eee; font-size: 12px; font-weight: 700; text-align: left; }
-  .pc-hub-mobile-publish-menu button:hover { background: #303030; }
-  .pc-hub-mobile-publish-menu svg { width: 16px; height: 16px; color: #bfc3ff; }
+  .pc-hub-mobile-publish-trigger span { display: none; }
   .pc-hub-composer > footer { display: none; }
+  .pc-hub-composer.is-open { width: calc(100vw - 20px); max-width: none; }
+  .pc-hub-composer.is-open > footer { display: flex; }
   .pc-hub-top-actions { display: none; }
   .pc-hub-layout { height: calc(100% - 58px - env(safe-area-inset-top)); min-height: 0; padding: 8px 10px calc(78px + env(safe-area-inset-bottom)); }
   .pc-hub.feed-open .pc-hub-layout, .pc-hub.explore-open .pc-hub-layout { height: calc(100% - 58px - env(safe-area-inset-top)); }
