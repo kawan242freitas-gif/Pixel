@@ -121,6 +121,7 @@
 .pc-explore-section-head small { color: #858b96; }
 .pc-explore-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; overflow: hidden; border-radius: 14px; background: #0a0b0e; }
 .pc-explore-card { min-width: 0; min-height: 220px; position: relative; display: flex; flex-direction: column; justify-content: flex-end; padding: 0; overflow: hidden; border: 0; background: #171a20; color: #fff; text-align: left; cursor: pointer; aspect-ratio: 1 / 1.08; }
+.pc-explore-card:focus, .pc-explore-card:focus-visible { outline: 0; box-shadow: none; }
 .pc-explore-card:hover .pc-explore-card-media { transform: scale(1.045); filter: brightness(.78); }
 .pc-explore-card-media { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; background: #111214; background-position: center; background-size: cover; transition: transform .22s ease, filter .22s ease; }
 .pc-explore-card-media.has-video { padding: 0; background: #050505; }
