@@ -390,7 +390,7 @@
 .pc-hub-direct-row.own .pc-hub-direct-meta { justify-content: flex-end; }
 .pc-hub-direct-row.own .pc-hub-direct-text { text-align: right; }
 .pc-hub-direct-row.own .pc-hub-direct-expression { margin-left: auto; justify-items: end; }
-.pc-hub-direct-composer { min-height: 52px; flex: none; display: flex; align-items: center; gap: 8px; margin: 0 14px 6px; padding: 8px; border: 1px solid #2b2b2b; border-radius: 12px; background: var(--pc-hub-control); }
+.pc-hub-direct-composer { min-height: 52px; flex: none; display: flex; align-items: center; gap: 8px; margin: 0 14px; padding: 8px; border: 1px solid #2b2b2b; border-radius: 12px; background: var(--pc-hub-control); }
 .pc-hub-direct-composer input, .pc-hub-direct-composer input:focus, .pc-hub-direct-composer input:focus-visible { min-width: 0; flex: 1; border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important; color: #eee; appearance: none; }
 .pc-hub-direct-composer button { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: #a0a0aa; }
 .pc-hub-direct-composer button:last-child { background: #5865f2; color: #fff; }
