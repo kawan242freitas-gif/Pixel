@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, Clock3, Smile, Sticker, X } from 'lucide-react'
+import { Clock3, Smile, Sticker, X } from 'lucide-react'
 import { supabase } from './supabase'
 import { readRecentEmojis } from './messageReactions.js'
 import SearchBar from './SearchBar.jsx'
@@ -81,7 +81,7 @@ export default function ExpressionPicker({ servers = [], initialTab = 'emoji', p
     <div className="xp-tabs">{TABS.map((item) => <button type="button" key={item.id} className={tab === item.id ? 'active' : ''} disabled={item.disabled} onClick={() => { setTab(item.id); setQuery(''); setPreview(null) }}>{item.label}</button>)}</div>
     <div className="xp-body">
       <div className="xp-side">
-        {!isSticker && recent.length > 0 && <button type="button" className={group === 'recent' ? 'active' : ''} onClick={() => setGroup('recent')}><Clock3 size={16} /> Utilizados com frequência <ChevronDown size={13} /></button>}
+        {!isSticker && recent.length > 0 && <button type="button" className={`xp-recent ${group === 'recent' ? 'active' : ''}`} title="Utilizados com frequência" aria-label="Utilizados com frequência" onClick={() => setGroup('recent')}><Clock3 size={16} /></button>}
         {serversWithItems.map((server) => <button type="button" key={server.id} title={server.name} aria-label={server.name} className={group === server.id ? 'active' : ''} onClick={() => setGroup(server.id)}><span className="xp-server-icon" style={{ background: server.icon_color || '#5865f2' }}>{server.icon_url ? <img src={server.icon_url} alt="" /> : (server.name || '?')[0].toUpperCase()}</span></button>)}
         {!serversWithItems.length && (!isSticker || !recent.length) && <p className="xp-empty-side">Nenhum servidor com {isSticker ? 'figurinhas' : 'emojis'}.</p>}
       </div>
