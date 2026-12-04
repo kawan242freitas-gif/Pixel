@@ -202,11 +202,11 @@
 .pc-hub-publish-chooser-close:hover { background: #ffffff12; color: #fff; }
 .pc-hub-publish-chooser-card > b { display: block; margin: 0 0 10px; font-size: 19px; }
 .pc-hub-publish-chooser-card > b:not(:first-of-type) { margin-top: 20px; }
-.pc-hub-publish-destinations, .pc-hub-publish-types { display: grid; gap: 8px; }
+.pc-hub-publish-destinations, .pc-hub-publish-types { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .pc-hub-publish-chooser-card button { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px; border: 1px solid #30343d; border-radius: 10px; background: #1a1c21; color: #d8dae1; font-weight: 750; cursor: pointer; }
 .pc-hub-publish-destinations button.active { border-color: #0a84ff; background: #202b3a; color: #fff; }
 .pc-hub-publish-chooser-card button:hover { border-color: #0a84ff; background: #20242c; color: #fff; }
-.pc-hub-publish-types button { justify-content: flex-start; }
+.pc-hub-publish-types button { justify-content: flex-start; min-height: 52px; }
 .pc-hub-publish-chooser-card button svg { width: 22px; height: 22px; flex: none; color: #aeb5ff; }
 .pc-hub-composer > div:first-child { display: flex; align-items: center; gap: 10px; }
 .pc-hub-composer textarea { flex: 1; min-width: 0; min-height: 38px; max-height: 55dvh; padding: 9px 12px; resize: none; field-sizing: content; overflow-y: hidden; border: 1px solid #2b2b2b; border-radius: 20px; outline: 0; background: var(--pc-hub-control); color: #eee; line-height: 18px; }
