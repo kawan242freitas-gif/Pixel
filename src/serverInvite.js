@@ -11,5 +11,5 @@ export async function fetchInvitePreview(client, code) {
 }
 
 export function serverInviteIsMember(preview, servers) {
-  return Boolean(preview?.is_member || servers?.some((item) => item.id === preview.server_id))
+  return Boolean(preview?.is_member || (preview?.server_id && servers?.some((item) => item?.id === preview.server_id)))
 }
