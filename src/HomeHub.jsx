@@ -404,6 +404,11 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     setMobilePublishOpen(false)
     setPublishStep('choose')
   }
+  function returnToPublishChooser() {
+    setAttachment(null)
+    setPublishStep('choose')
+    setMobilePublishOpen(true)
+  }
   function openPicker(kind) {
     if (!fileInput.current) return
     fileKind.current = kind
@@ -803,7 +808,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   function AttachmentPreview() {
     return <div className="pc-create-preview-backdrop" role="presentation">
       <section className={`pc-create-preview ${audience === 'Storys' ? 'is-story-preview' : ''}`} role="dialog" aria-modal="true" aria-label="Criar novo post">
-        <header className="pc-create-preview-header"><button type="button" onClick={closeAttachmentPreview} aria-label="Voltar"><ChevronLeft /></button><h2>Criar novo post</h2><button type="button" className="pc-create-preview-share" onClick={addPost} disabled={!draft.trim() && !attachment}>Compartilhar</button></header>
+        <header className="pc-create-preview-header"><button type="button" onClick={returnToPublishChooser} aria-label="Voltar"><ChevronLeft /></button><h2>Criar novo post</h2><button type="button" className="pc-create-preview-share" onClick={addPost} disabled={!draft.trim() && !attachment}>Compartilhar</button></header>
         <div className="pc-create-preview-layout">
           <div className={`pc-create-preview-media ${audience === 'Storys' ? 'is-story-media' : ''}`}>{attachment.kind === 'image' && attachment.url && <img src={attachment.url} alt="Pré-visualização da imagem" />}{attachment.kind === 'video' && attachment.url && <GlassVideoPlayer src={attachment.url} label="Player de pré-visualização do vídeo" />}{attachment.kind === 'poll' && <div className="pc-attachment-preview-poll"><b>{attachment.question}</b>{attachment.options.map((option) => <span key={option.label}><ListChecks size={15} />{option.label}</span>)}</div>}{!attachment.url && attachment.kind !== 'poll' && <div className="pc-attachment-preview-file"><Paperclip size={30} /><b>{attachment.name}</b><small>Arquivo anexado à publicação</small></div>}</div>
           <aside className="pc-create-preview-details"><div className="pc-create-preview-author"><Avatar person={profile} size={34} /></div><textarea value={draft} maxLength={200} onChange={(event) => setDraft(event.target.value)} placeholder="Adicione uma legenda..." autoFocus /><div className="pc-create-preview-caption-tools"><button type="button" onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile size={18} /></button><span>{draft.length}/200</span></div><button type="button" className="pc-create-preview-setting" onClick={cycleAudience}><Users size={17} /><span>Visibilidade</span><strong>{audience}</strong><ChevronRight size={16} /></button><button type="button" className="pc-create-preview-setting" onClick={closeAttachmentPreview}><X size={17} /><span>Remover mídia</span><ChevronRight size={16} /></button></aside>

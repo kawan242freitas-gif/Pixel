@@ -200,8 +200,8 @@
 .pc-hub-composer-close { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #aaa; font-size: 22px; cursor: pointer; }
 .pc-hub-composer-close:hover { background: #ffffff12; color: #fff; }
 .pc-hub-publish-chooser-modal { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; padding: 16px; background: #0009; backdrop-filter: blur(6px); }
-.pc-hub-publish-chooser-card { width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid #3b3d46; border-radius: 16px; background: #111216; box-shadow: 0 24px 70px #000c; }
-.pc-hub-publish-chooser-close { float: right; width: 30px; height: 30px; margin: -8px -8px 0 0; border: 0; border-radius: 8px; background: transparent; color: #aaa; font-size: 22px; cursor: pointer; }
+.pc-hub-publish-chooser-card { position: relative; width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid #3b3d46; border-radius: 16px; background: #111216; box-shadow: 0 24px 70px #000c; }
+.pc-hub-publish-chooser-close { position: absolute; top: 16px; right: 16px; width: 30px !important; height: 30px; min-height: 30px !important; margin: 0; padding: 0 !important; display: grid !important; place-items: center; border: 1px solid #30343d !important; border-radius: 8px; background: #1a1c21; color: #aaa; font-size: 22px; line-height: 1; cursor: pointer; }
 .pc-hub-publish-chooser-close:hover { background: #ffffff12; color: #fff; }
 .pc-hub-publish-chooser-card > b { display: block; margin: 0 0 10px; font-size: 19px; }
 .pc-hub-publish-chooser-card > b:not(:first-of-type) { margin-top: 20px; }
