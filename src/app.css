@@ -748,7 +748,7 @@ html[data-desktop] .pc-store-shell { top: 32px; }
 .pc-store-hero h2 em { background: linear-gradient(90deg, #fff, #9b9b9b); background-clip: text; }
 .pc-store-hero-orb { border-color: #aaa4; box-shadow: inset 0 0 60px #fff0a, 0 0 60px #fff0a; }
 .pc-store-hero-x { color: #e6e6e6; text-shadow: 0 16px 26px #0008, 0 0 24px #fff3; }
-.pc-store-hero { background: #05070b url('/premium-crown-banner.png') center / cover no-repeat; }
+.pc-store-hero { background: #05070b url('/premium-crown-banner.png') center / calc(100% + 40px) auto no-repeat; }
 .pc-store-hero-orb, .pc-store-hero-x { visibility: hidden; }
 .pc-store-primary { color: #090909; background: linear-gradient(135deg, #fff, #bdbdbd); box-shadow: 0 0 24px #fff2; }
 .pc-store-section-head select, .pc-store-filters button { border-color: #303030; color: #c8c8c8; background: #141414; }
