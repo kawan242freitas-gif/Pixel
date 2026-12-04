@@ -387,6 +387,7 @@
 .pc-hub-direct-expression img[src=""] + .pc-hub-direct-expression-fallback { display: inline; }
 .pc-hub-direct-row.own { flex-direction: row-reverse; }
 .pc-hub-direct-row.own .pc-hub-direct-content { max-width: min(70%, 36rem); }
+.pc-hub-direct-row.own:has(.pc-invite-card) .pc-hub-direct-content { max-width: 100%; }
 .pc-hub-direct-row.own .pc-hub-direct-meta { justify-content: flex-end; }
 .pc-hub-direct-row.own .pc-hub-direct-text { text-align: right; }
 .pc-hub-direct-row.own .pc-hub-direct-expression { margin-left: auto; justify-items: end; }
