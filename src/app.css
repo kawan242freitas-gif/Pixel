@@ -308,6 +308,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-message-menu > button.danger { color: #ff7883; }
 .pc-message-menu > button.danger:hover { background: #ff40551c; }
 .pc-message-menu > button.noop { color: #b5b0ba; }
+.pc-message:has(.pc-message-photo) .pc-message-actions > button[title="Editar mensagem"], .pc-message:has(.pc-message-sticker) .pc-message-actions > button[title="Editar mensagem"] { display: none; }
 .pc-message-menu-chevron { color: #8e8994; flex: none; }
 .pc-pinned-panel { position: absolute; top: calc(100% + 8px); right: 112px; z-index: 90; width: min(360px, calc(100vw - 24px)); overflow: hidden; border: 1px solid #ffffff1c; border-radius: 12px; background: #17171b; box-shadow: 0 20px 55px #000c; }
 .pc-pinned-panel header { display: flex; align-items: center; gap: 8px; padding: 13px 14px; border-bottom: 1px solid #ffffff14; color: #eee; }

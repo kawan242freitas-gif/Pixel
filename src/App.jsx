@@ -1452,21 +1452,25 @@ export default function App() {
   }, [messageMenu?.item?.id, messageMenu?.y])
   useEffect(() => {
     if (!messageMenu) return undefined
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const close = (event) => { if (event?.target instanceof Element && event.target.closest('.pc-message-menu')) return; setMessageMenu(null) }
     const onKey = (event) => { if (event.key === 'Escape') setMessageMenu(null) }
     window.addEventListener('pointerdown', close, true)
     window.addEventListener('keydown', onKey)
-    return () => { window.removeEventListener('pointerdown', close, true); window.removeEventListener('keydown', onKey) }
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('pointerdown', close, true); window.removeEventListener('keydown', onKey) }
   }, [messageMenu])
   function MessageMenu() {
     if (!messageMenu?.item) return null
     const item = messageMenu.item
     const own = item.author_id === user?.id
+    const hasReactions = Array.isArray(item.reactions) && item.reactions.length > 0
+    const canEdit = own && !['photo', 'sticker'].includes(item.attachment_kind)
     const rows = [
       { icon: <SmilePlus size={16} />, label: 'Adicionar reação', chevron: true, noop: true },
-      { icon: <Smile size={16} />, label: 'Ver reações', chevron: true, noop: true },
+      ...(hasReactions ? [{ icon: <Smile size={16} />, label: 'Ver reações', chevron: true, noop: true }] : []),
       { sep: true },
-      ...(own ? [{ icon: <Pencil size={16} />, label: 'Editar mensagem', action: () => editMessage(item) }] : []),
+      ...(canEdit ? [{ icon: <Pencil size={16} />, label: 'Editar mensagem', action: () => editMessage(item) }] : []),
       { icon: <Reply size={16} />, label: 'Responder', action: () => replyToMessage(item) },
       { icon: <Forward size={16} />, label: 'Encaminhar', noop: true },
       { sep: true },
@@ -1475,11 +1479,10 @@ export default function App() {
       { icon: <BellOff size={16} />, label: 'Marcar como não lido', noop: true },
       { icon: <Link2 size={16} />, label: 'Copiar link da mensagem', noop: true },
       { sep: true },
-      { icon: <Smile size={16} />, label: 'Remover reações', chevron: true, noop: true, danger: true },
-      { icon: <X size={16} />, label: 'Remover todas as reações', noop: true, danger: true },
+      ...(hasReactions ? [{ icon: <Smile size={16} />, label: 'Remover reações', chevron: true, noop: true, danger: true }, { icon: <X size={16} />, label: 'Remover todas as reações', noop: true, danger: true }] : []),
       ...(own || can('manage_messages') ? [{ sep: true }, { icon: <Trash2 size={16} />, label: 'Excluir mensagem', action: () => deleteMessage(item), danger: true }] : []),
     ]
-    return createPortal(<div ref={messageMenuRef} className={`pc-message-menu ${messageMenu.sheet ? `pc-message-menu-sheet ${messageMenu.expanded ? 'expanded' : ''}` : ''}`} style={messageMenu.sheet ? undefined : { left: messageMenu.x, top: messageMenu.y, height: messageMenu.height, maxHeight: messageMenu.height, overflowY: 'auto', transform: undefined }} onPointerDown={(event) => { event.stopPropagation(); startMessageSheetDrag(event) }} onPointerMove={moveMessageSheetDrag} onPointerUp={endMessageSheetDrag} onPointerCancel={endMessageSheetDrag} role="menu" aria-label="Opções da mensagem">
+    return createPortal(<div ref={messageMenuRef} className={`pc-message-menu ${messageMenu.sheet ? `pc-message-menu-sheet ${messageMenu.expanded ? 'expanded' : ''}` : ''}`} style={messageMenu.sheet ? undefined : { left: messageMenu.x, top: messageMenu.y, height: messageMenu.height, maxHeight: messageMenu.height, overflowY: 'hidden', transform: undefined }} onPointerDown={(event) => { event.stopPropagation(); startMessageSheetDrag(event) }} onPointerMove={moveMessageSheetDrag} onPointerUp={endMessageSheetDrag} onPointerCancel={endMessageSheetDrag} role="menu" aria-label="Opções da mensagem">
       {messageMenu.sheet && <div className="pc-message-sheet-grabber" aria-hidden="true" />}
       <div className="pc-message-menu-emojis">{quickReactions.map((emoji) => <button key={emoji} type="button" title={`Reagir com ${emoji}`} onClick={() => { void toggleMessageReaction(item, emoji); setMessageMenu(null) }}>{emoji}</button>)}</div>
       {rows.map((row, index) => row.sep ? <hr key={`sep-${index}`} /> : <button key={row.label} type="button" role="menuitem" className={`${row.danger ? 'danger' : ''} ${row.noop ? 'noop' : ''}`} onClick={() => { if (!row.noop) row.action?.(); setMessageMenu(null) }}>{row.icon}<span>{row.label}</span>{row.chevron && <ChevronRight size={15} className="pc-message-menu-chevron" />}</button>)}
