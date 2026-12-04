@@ -33,15 +33,17 @@ export default function ExpressionPicker({ servers = [], initialTab = 'emoji', p
         supabase.from('server_stickers').select('id,server_id,name,storage_path').order('created_at', { ascending: false }),
       ])
       if (!active) return
-      setEmojis(emojiResult.data || [])
-      setStickers(stickerResult.data || [])
+      const emojiRows = (emojiResult.data || []).filter((row) => row?.id && row?.server_id && row?.storage_path)
+      const stickerRows = (stickerResult.data || []).filter((row) => row?.id && row?.server_id && row?.storage_path)
+      setEmojis(emojiRows)
+      setStickers(stickerRows)
       const eu = {}, su = {}
       await Promise.all([
-        ...(emojiResult.data || []).map(async (row) => {
+        ...emojiRows.map(async (row) => {
           const { data } = await supabase.storage.from('server-emojis').createSignedUrl(row.storage_path, 3600)
           if (data?.signedUrl) eu[row.id] = data.signedUrl
         }),
-        ...(stickerResult.data || []).map(async (row) => {
+        ...stickerRows.map(async (row) => {
           const { data } = await supabase.storage.from('server-stickers').createSignedUrl(row.storage_path, 3600)
           if (data?.signedUrl) su[row.id] = data.signedUrl
         }),
@@ -55,8 +57,8 @@ export default function ExpressionPicker({ servers = [], initialTab = 'emoji', p
   const rows = isSticker ? stickers : emojis
   const urls = isSticker ? stickerUrls : emojiUrls
   const serversWithItems = useMemo(() => {
-    const ids = new Set(rows.map((row) => row.server_id))
-    return servers.filter((server) => ids.has(server.id))
+    const ids = new Set(rows.filter(Boolean).map((row) => row.server_id))
+    return servers.filter((server) => server?.id && ids.has(server.id))
   }, [rows, servers])
   useEffect(() => {
     if (!group && serversWithItems[0]) setGroup(serversWithItems[0].id)
@@ -66,7 +68,7 @@ export default function ExpressionPicker({ servers = [], initialTab = 'emoji', p
     const term = query.trim().toLocaleLowerCase('pt-BR')
     if (!group) return []
     if (!isSticker && group === 'recent') return recent.filter((emoji) => !term || emoji.toLocaleLowerCase('pt-BR').includes(term)).map((emoji) => ({ id: `recent-${emoji}`, name: emoji, emoji }))
-    return rows.filter((row) => row.server_id === group && (!term || row.name.toLocaleLowerCase('pt-BR').includes(term))).map((row) => ({ ...row, expressionType: isSticker ? 'sticker' : 'emoji' }))
+    return rows.filter((row) => row?.server_id === group && row?.name && (!term || row.name.toLocaleLowerCase('pt-BR').includes(term))).map((row) => ({ ...row, expressionType: isSticker ? 'sticker' : 'emoji' }))
   }, [group, isSticker, query, recent, rows])
 
   function choose(item) {
