@@ -245,6 +245,7 @@
 .pc-create-preview-details { display: flex; flex-direction: column; min-width: 0; padding: 18px; border-left: 1px solid #292b32; background: #202227; }
 .pc-create-preview-author { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .pc-create-preview-details textarea { min-height: 170px; flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: #e9ebf0; font-size: 15px; }
+.pc-create-preview-details textarea, .pc-create-preview-details textarea:focus, .pc-create-preview-details textarea:focus-visible { box-sizing: border-box; border: 1px solid #34373e !important; border-radius: 10px; outline: none !important; box-shadow: none !important; }
 .pc-create-preview-details textarea::placeholder { color: #aeb4bf; }
 .pc-create-preview-caption-tools { display: flex; align-items: center; justify-content: space-between; padding: 10px 0 14px; border-bottom: 1px solid #34373e; color: #9ea5b2; }
 .pc-create-preview-caption-tools button { border: 0; background: transparent; color: inherit; cursor: pointer; }
