@@ -573,6 +573,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-voice-chat-message p { margin: 3px 0 0; color: #d2d2d2; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pc-invite-card { width: min(320px, 100%); overflow: hidden; border: 1px solid #34373f; border-radius: 13px; background: #0d0e11; box-shadow: 0 12px 28px #0005; }
 .pc-invite-card-loading { padding: 16px; color: #9fa3ad; font-size: 13px; }
+.pc-invite-card-unavailable .pc-invite-card-body h3 { margin: 0 0 5px; color: #f2f2f4; font-size: 14px; }
+.pc-invite-card-unavailable .pc-invite-card-body p { margin: 0; color: #9fa3ad; font-size: 12px; line-height: 1.4; }
 .pc-invite-card-banner { height: 72px; background-position: center; background-size: cover; filter: saturate(.9); }
 .pc-invite-card-body { padding: 12px 14px 14px; }
 .pc-invite-card-title { display: flex; align-items: center; gap: 10px; min-width: 0; }

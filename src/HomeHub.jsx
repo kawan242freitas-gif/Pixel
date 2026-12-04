@@ -254,7 +254,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     if (!codes.length) return undefined
     void Promise.all(codes.map(async (code) => [code, await fetchInvitePreview(supabase, code)])).then((rows) => {
       if (!active) return
-      setInvitePreviews((current) => ({ ...current, ...Object.fromEntries(rows.filter(([, preview]) => preview)) }))
+      setInvitePreviews((current) => ({ ...current, ...Object.fromEntries(rows) }))
     })
     return () => { active = false }
   }, [directMessages])

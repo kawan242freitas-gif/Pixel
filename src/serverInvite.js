@@ -4,9 +4,9 @@ export function inviteCodeFromText(value) {
 }
 
 export async function fetchInvitePreview(client, code) {
-  if (!client || !code) return null
+  if (!client || !code) return { unavailable: true, code }
   const { data, error } = await client.rpc('get_server_invite_preview', { invite_code: code })
-  if (error || !data?.[0]) return null
+  if (error || !data?.[0]) return { unavailable: true, code }
   return data[0]
 }
 

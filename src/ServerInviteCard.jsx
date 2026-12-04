@@ -7,6 +7,7 @@ function formatDate(value) {
 
 export default function ServerInviteCard({ preview, isMember, onJoin, onOpen }) {
   if (!preview) return <div className="pc-invite-card pc-invite-card-loading" aria-label="Carregando convite">Carregando convite…</div>
+  if (preview.unavailable) return <article className="pc-invite-card pc-invite-card-unavailable"><div className="pc-invite-card-body"><h3>Convite indisponível</h3><p>Este convite expirou ou não pôde ser carregado.</p></div></article>
   const banner = preview.banner_url || preview.icon_url
   return <article className="pc-invite-card">
     {banner && <div className="pc-invite-card-banner" style={{ backgroundImage: `url("${String(banner).replaceAll('"', '%22')}")` }} aria-hidden="true" />}
