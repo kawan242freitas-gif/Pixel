@@ -123,6 +123,14 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   const [selectedPostId, setSelectedPostId] = useState(null)
   const [directDraft, setDirectDraft] = useState('')
   const [expressionPicker, setExpressionPicker] = useState(null)
+  useEffect(() => {
+    if (!expressionPicker) return undefined
+    const closeOnOutsidePointer = (event) => {
+      if (!(event.target instanceof Element) || !event.target.closest('.xp-pop, .pc-hub-direct-expression-trigger')) setExpressionPicker(null)
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePointer)
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer)
+  }, [expressionPicker])
   const [directMessages, setDirectMessages] = useState([])
   const [invitePreviews, setInvitePreviews] = useState({})
   const [sendingDirect, setSendingDirect] = useState(false)

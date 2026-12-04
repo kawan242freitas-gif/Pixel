@@ -1,4 +1,4 @@
-.xp-pop { position: fixed; z-index: 70; width: min(560px, calc(100vw - 24px)); height: 420px; display: flex; flex-direction: column; border: 1px solid #ffffff1c; border-radius: 14px; background: #17171b; box-shadow: 0 24px 70px #000c, inset 0 1px #ffffff10; color: #eee; overflow: hidden; }
+.xp-pop { position: fixed; z-index: 70; width: min(560px, calc(100vw - 24px)); height: 420px; display: flex; flex-direction: column; border: 1px solid #ffffff1c; border-radius: 14px; background: #17171b; box-shadow: 0 6px 16px #0007, inset 0 1px #ffffff10; color: #eee; overflow: hidden; }
 .xp-tabs { height: 46px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 44px 0 12px; border-bottom: 1px solid #ffffff12; }
 .xp-tabs button { height: 30px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: #9d97a4; font-size: 12px; font-weight: 800; cursor: pointer; }
 .xp-tabs button:hover:not(:disabled) { background: #ffffff10; color: #eee; }
