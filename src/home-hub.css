@@ -161,7 +161,7 @@
 .pc-hub-feed::-webkit-scrollbar { display: none; }
 .pc-hub-stories { min-height: 112px; display: flex; align-items: center; gap: 15px; padding: 14px 18px; overflow-x: auto; border-radius: 14px; scrollbar-width: none; }
 .pc-hub-stories button { width: 62px; flex: none; display: grid; justify-items: center; gap: 6px; border: 0; background: transparent; }
-.pc-hub-stories small { width: 100%; margin-top: -18px; overflow: hidden; color: #c7c7cd; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; text-align: center; }
+.pc-hub-stories small { width: 100%; margin-top: -8px; overflow: hidden; color: #c7c7cd; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; text-align: center; }
 .pc-hub-story-ring { position: relative; width: 50px !important; min-width: 50px !important; max-width: 50px !important; height: 50px !important; min-height: 50px !important; max-height: 50px !important; aspect-ratio: 1 / 1; flex: 0 0 50px !important; display: grid; place-items: center; align-self: center; box-sizing: border-box; border-radius: 50% !important; background: transparent !important; }
 .pc-hub-story-ring::before { position: absolute; top: 0; left: 0; width: 50px; height: 50px; border-radius: 50%; background: conic-gradient(#60a5fa,#2563eb,#1d4ed8,#38bdf8,#60a5fa); content: ''; }
 .pc-hub-story-ring.empty::before { background: #686b74; }
