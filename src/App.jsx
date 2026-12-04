@@ -1480,7 +1480,7 @@ export default function App() {
       { icon: <Link2 size={16} />, label: 'Copiar link da mensagem', noop: true },
       { sep: true },
       ...(hasReactions ? [{ icon: <Smile size={16} />, label: 'Remover reações', chevron: true, noop: true, danger: true }, { icon: <X size={16} />, label: 'Remover todas as reações', noop: true, danger: true }] : []),
-      ...(own || can('manage_messages') ? [{ sep: true }, { icon: <Trash2 size={16} />, label: 'Excluir mensagem', action: () => deleteMessage(item), danger: true }] : []),
+      ...(own || can('manage_messages') ? [...(hasReactions ? [{ sep: true }] : []), { icon: <Trash2 size={16} />, label: 'Excluir mensagem', action: () => deleteMessage(item), danger: true }] : []),
     ]
     return createPortal(<div ref={messageMenuRef} className={`pc-message-menu ${messageMenu.sheet ? `pc-message-menu-sheet ${messageMenu.expanded ? 'expanded' : ''}` : ''}`} style={messageMenu.sheet ? undefined : { left: messageMenu.x, top: messageMenu.y, height: messageMenu.height, maxHeight: messageMenu.height, overflowY: 'hidden', transform: undefined }} onPointerDown={(event) => { event.stopPropagation(); startMessageSheetDrag(event) }} onPointerMove={moveMessageSheetDrag} onPointerUp={endMessageSheetDrag} onPointerCancel={endMessageSheetDrag} role="menu" aria-label="Opções da mensagem">
       {messageMenu.sheet && <div className="pc-message-sheet-grabber" aria-hidden="true" />}
