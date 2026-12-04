@@ -195,11 +195,14 @@
 .pc-hub-publish-chooser-card { width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid #3b3d46; border-radius: 16px; background: #111216; box-shadow: 0 24px 70px #000c; }
 .pc-hub-publish-chooser-close { float: right; width: 30px; height: 30px; margin: -8px -8px 0 0; border: 0; border-radius: 8px; background: transparent; color: #aaa; font-size: 22px; cursor: pointer; }
 .pc-hub-publish-chooser-close:hover { background: #ffffff12; color: #fff; }
-.pc-hub-publish-chooser-card > b { display: block; margin-bottom: 18px; font-size: 19px; }
-.pc-hub-publish-chooser-card > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.pc-hub-publish-chooser-card button { min-height: 104px; display: grid; place-items: center; gap: 8px; padding: 12px; border: 1px solid #30343d; border-radius: 12px; background: #1a1c21; color: #d8dae1; font-weight: 750; cursor: pointer; }
+.pc-hub-publish-chooser-card > b { display: block; margin: 0 0 10px; font-size: 19px; }
+.pc-hub-publish-chooser-card > b:not(:first-of-type) { margin-top: 20px; }
+.pc-hub-publish-destinations, .pc-hub-publish-types { display: grid; gap: 8px; }
+.pc-hub-publish-chooser-card button { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px; border: 1px solid #30343d; border-radius: 10px; background: #1a1c21; color: #d8dae1; font-weight: 750; cursor: pointer; }
+.pc-hub-publish-destinations button.active { border-color: #0a84ff; background: #202b3a; color: #fff; }
 .pc-hub-publish-chooser-card button:hover { border-color: #0a84ff; background: #20242c; color: #fff; }
-.pc-hub-publish-chooser-card button svg { width: 28px; height: 28px; color: #aeb5ff; }
+.pc-hub-publish-types button { justify-content: flex-start; }
+.pc-hub-publish-chooser-card button svg { width: 22px; height: 22px; flex: none; color: #aeb5ff; }
 .pc-hub-composer > div:first-child { display: flex; align-items: center; gap: 10px; }
 .pc-hub-composer textarea { flex: 1; min-width: 0; min-height: 38px; max-height: 55dvh; padding: 9px 12px; resize: none; field-sizing: content; overflow-y: hidden; border: 1px solid #2b2b2b; border-radius: 20px; outline: 0; background: var(--pc-hub-control); color: #eee; line-height: 18px; }
 .pc-hub-composer > div:first-child > button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: transparent; color: #aaa; }
@@ -230,6 +233,10 @@
 .pc-create-preview-media { min-width: 0; min-height: 300px; display: grid; place-items: center; overflow: auto; padding: 18px; background: #050609; }
 .pc-create-preview-media > img { display: block; width: 100%; max-height: 580px; object-fit: contain; border-radius: 8px; background: #000; }
 .pc-create-preview-media .pc-glass-video { width: 100%; max-height: 580px; }
+.pc-create-preview.is-story-preview .pc-create-preview-media { background: #050609; }
+.pc-create-preview.is-story-preview .pc-create-preview-media > img, .pc-create-preview.is-story-preview .pc-create-preview-media .pc-glass-video { width: min(360px, 100%); height: min(580px, calc(100dvh - 160px)); aspect-ratio: 9 / 16; max-height: 580px; }
+.pc-create-preview.is-story-preview .pc-create-preview-media > img { object-fit: cover; }
+.pc-create-preview.is-story-preview .pc-create-preview-media .pc-glass-video video { height: 100%; max-height: none; aspect-ratio: 9 / 16; object-fit: cover; }
 .pc-create-preview-details { display: flex; flex-direction: column; min-width: 0; padding: 18px; border-left: 1px solid #292b32; background: #202227; }
 .pc-create-preview-author { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .pc-create-preview-details textarea { min-height: 170px; flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: #e9ebf0; font-size: 15px; }

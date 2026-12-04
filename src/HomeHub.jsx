@@ -328,11 +328,34 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     setAddFriendOpen(false); setAddSelected(null); setAddQuery(''); setAddMessage(''); setAddResults([])
   }
 
-  function addPost() {
+  function cycleAudience() {
+    setAudience((current) => {
+      const options = ['Público', 'Amigos', 'Storys']
+      return options[(options.indexOf(current) + 1) % options.length]
+    })
+  }
+  async function addPost() {
     const text = draft.trim()
     if (!text && !attachment) return
+    if (audience === 'Storys') {
+      if (attachment?.kind === 'poll') {
+        if (!await saveMyStory('', null, 'poll', attachment.options, attachment.question)) return
+      } else if (attachment?.file) {
+        const file = attachment.file
+        if (file.size > 12 * 1024 * 1024) return onNotice('Use uma imagem ou vídeo de até 12 MB para o story.')
+        if (!myStoryId || !hasSupabase || !supabase) return onNotice('Não foi possível publicar o story agora.')
+        const extension = (file.name.split('.').pop() || (attachment.kind === 'video' ? 'mp4' : 'png')).replace(/[^a-z0-9]/gi, '').slice(0, 8) || (attachment.kind === 'video' ? 'mp4' : 'png')
+        const path = `${myStoryId}/${crypto.randomUUID()}.${extension}`
+        const { error: uploadError } = await supabase.storage.from('stories').upload(path, file, { contentType: file.type, upsert: false })
+        if (uploadError) return onNotice(uploadError.message)
+        const { data } = supabase.storage.from('stories').getPublicUrl(path)
+        if (!await saveMyStory(data.publicUrl, path, attachment.kind, [], text)) return
+      } else return onNotice('Escolha uma imagem, vídeo ou enquete para publicar no story.')
+      setDraft(''); setAttachment(null); setMobilePublishOpen(false); setPublishStep('choose'); setAudience('Público')
+      return
+    }
     setPosts((current) => [{ id: crypto.randomUUID(), author: profile, text, time: 'Agora', likes: 0, liked: false, saved: false, comments: [], attachment }, ...current])
-    setDraft(''); setAttachment(null); setMobilePublishOpen(false); setPublishStep('choose'); setSection('feed'); onNotice('Publicação criada')
+    setDraft(''); setAttachment(null); setMobilePublishOpen(false); setPublishStep('choose'); setAudience('Público'); setSection('feed'); onNotice('Publicação criada')
   }
   function chooseFile(file) {
     if (!file) return
@@ -340,7 +363,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     const kind = fileKind.current
     if ((kind === 'image' && file.type.startsWith('image/')) || (kind === 'video' && file.type.startsWith('video/'))) {
       const reader = new FileReader()
-      reader.onload = () => { setAttachment({ kind, name: file.name, url: reader.result }); setPublishStep('preview') }
+      reader.onload = () => { setAttachment({ kind, name: file.name, file, url: reader.result }); setPublishStep('preview') }
       reader.readAsDataURL(file)
     } else { setAttachment({ kind, name: file.name }); setPublishStep('preview') }
   }
@@ -384,12 +407,13 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   const myStoryId = storyId(profile)
   const myStory = dbStories.find((story) => story.user_id === myStoryId)
   async function saveMyStory(media, storagePath = null, kind = 'image', pollOptions = [], caption = '') {
-    if ((!media && kind !== 'poll') || !myStoryId || !hasSupabase || !supabase) return
+    if ((!media && kind !== 'poll') || !myStoryId || !hasSupabase || !supabase) return false
     const { error } = await supabase.from('stories').insert({ user_id: myStoryId, media_url: media, caption, storage_path: storagePath, kind, poll_options: pollOptions, poll_votes: {} })
-    if (error) { onNotice(error.message); return }
+    if (error) { onNotice(error.message); return false }
     setDbStories((current) => [...current.filter((story) => story.user_id !== myStoryId), { id: crypto.randomUUID(), user_id: myStoryId, media_url: media, caption, storage_path: storagePath, kind, poll_options: pollOptions, poll_votes: {}, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 86400000).toISOString(), profiles: profile || { id: myStoryId } }])
     setStoryComposer(false); setStoryCreateMode('options'); setStoryPollQuestion(''); setStoryPollOptions(['', ''])
     onNotice('História publicada.')
+    return true
   }
   async function chooseStoryFile(file) {
     if (!file) return
@@ -746,11 +770,11 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
 
   function AttachmentPreview() {
     return <div className="pc-create-preview-backdrop" role="presentation">
-      <section className="pc-create-preview" role="dialog" aria-modal="true" aria-label="Criar novo post">
+      <section className={`pc-create-preview ${audience === 'Storys' ? 'is-story-preview' : ''}`} role="dialog" aria-modal="true" aria-label="Criar novo post">
         <header className="pc-create-preview-header"><button type="button" onClick={closeAttachmentPreview} aria-label="Voltar"><ChevronLeft /></button><h2>Criar novo post</h2><button type="button" className="pc-create-preview-share" onClick={addPost} disabled={!draft.trim() && !attachment}>Compartilhar</button></header>
         <div className="pc-create-preview-layout">
-          <div className="pc-create-preview-media">{attachment.kind === 'image' && attachment.url && <img src={attachment.url} alt="Pré-visualização da imagem" />}{attachment.kind === 'video' && attachment.url && <GlassVideoPlayer src={attachment.url} label="Player de pré-visualização do vídeo" />}{attachment.kind === 'poll' && <div className="pc-attachment-preview-poll"><b>{attachment.question}</b>{attachment.options.map((option) => <span key={option.label}><ListChecks size={15} />{option.label}</span>)}</div>}{!attachment.url && attachment.kind !== 'poll' && <div className="pc-attachment-preview-file"><Paperclip size={30} /><b>{attachment.name}</b><small>Arquivo anexado à publicação</small></div>}</div>
-          <aside className="pc-create-preview-details"><div className="pc-create-preview-author"><Avatar person={profile} size={34} /></div><textarea value={draft} maxLength={200} onChange={(event) => setDraft(event.target.value)} placeholder="Adicione uma legenda..." autoFocus /><div className="pc-create-preview-caption-tools"><button type="button" onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile size={18} /></button><span>{draft.length}/200</span></div><button type="button" className="pc-create-preview-setting" onClick={() => setAudience((value) => value === 'Público' ? 'Amigos' : 'Público')}><Users size={17} /><span>Visibilidade</span><strong>{audience}</strong><ChevronRight size={16} /></button><button type="button" className="pc-create-preview-setting" onClick={closeAttachmentPreview}><X size={17} /><span>Remover mídia</span><ChevronRight size={16} /></button></aside>
+          <div className={`pc-create-preview-media ${audience === 'Storys' ? 'is-story-media' : ''}`}>{attachment.kind === 'image' && attachment.url && <img src={attachment.url} alt="Pré-visualização da imagem" />}{attachment.kind === 'video' && attachment.url && <GlassVideoPlayer src={attachment.url} label="Player de pré-visualização do vídeo" />}{attachment.kind === 'poll' && <div className="pc-attachment-preview-poll"><b>{attachment.question}</b>{attachment.options.map((option) => <span key={option.label}><ListChecks size={15} />{option.label}</span>)}</div>}{!attachment.url && attachment.kind !== 'poll' && <div className="pc-attachment-preview-file"><Paperclip size={30} /><b>{attachment.name}</b><small>Arquivo anexado à publicação</small></div>}</div>
+          <aside className="pc-create-preview-details"><div className="pc-create-preview-author"><Avatar person={profile} size={34} /></div><textarea value={draft} maxLength={200} onChange={(event) => setDraft(event.target.value)} placeholder="Adicione uma legenda..." autoFocus /><div className="pc-create-preview-caption-tools"><button type="button" onClick={() => setDraft((value) => `${value} 😊`)} aria-label="Adicionar emoji"><Smile size={18} /></button><span>{draft.length}/200</span></div><button type="button" className="pc-create-preview-setting" onClick={cycleAudience}><Users size={17} /><span>Visibilidade</span><strong>{audience}</strong><ChevronRight size={16} /></button><button type="button" className="pc-create-preview-setting" onClick={closeAttachmentPreview}><X size={17} /><span>Remover mídia</span><ChevronRight size={16} /></button></aside>
         </div>
         <footer className="pc-create-preview-footer"><button type="button" onClick={closeAttachmentPreview}>Cancelar</button><button type="button" className="pc-create-preview-publish" onClick={addPost}>Publicar</button></footer>
       </section>
@@ -812,7 +836,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
       </main>}
     </div>
     {selectedPost && <div className="pc-post-viewer-backdrop" role="presentation" onClick={() => setSelectedPostId(null)}><section className="pc-post-viewer" role="dialog" aria-modal="true" aria-label={`Publicação de ${nameOf(selectedPost.author)}`} onClick={(event) => event.stopPropagation()}><button type="button" className="pc-post-viewer-close" onClick={() => setSelectedPostId(null)} aria-label="Fechar publicação">×</button><Post post={selectedPost} viewerId={profile?.id} sharePeople={sharePeople} onDelete={(post) => { deletePost(post); setSelectedPostId(null) }} onViewAccount={openPostAccount} onShareToFriend={sharePostWithFriend} onLike={() => updatePost(selectedPost.id, (item) => ({ liked: !item.liked, likes: item.likes + (item.liked ? -1 : 1) }))} onSave={() => updatePost(selectedPost.id, (item) => ({ saved: !item.saved }))} onShare={() => share(selectedPost)} onComment={(value) => addComment(selectedPost.id, value)} onVote={(optionIndex) => updatePost(selectedPost.id, (item) => ({ attachment: { ...item.attachment, options: item.attachment.options.map((option, index) => index === optionIndex ? { ...option, votes: option.votes + 1 } : option) } }))} /></section></div>}
-    {mobilePublishOpen && publishStep === 'choose' && <div className="pc-hub-publish-chooser-modal" role="dialog" aria-modal="true" aria-label="Escolher tipo de publicação" onClick={() => setMobilePublishOpen(false)}><div className="pc-hub-publish-chooser-card" onClick={(event) => event.stopPropagation()}><button type="button" className="pc-hub-publish-chooser-close" onClick={() => setMobilePublishOpen(false)} aria-label="Fechar publicação">×</button><b>O que você quer publicar?</b><div><button type="button" onClick={() => openPicker('image')}><ImageIcon /><span>Imagem</span></button><button type="button" onClick={() => openPicker('video')}><Video /><span>Vídeo</span></button><button type="button" onClick={addPoll}><ListChecks /><span>Enquete</span></button></div></div></div>}
+    {mobilePublishOpen && publishStep === 'choose' && <div className="pc-hub-publish-chooser-modal" role="dialog" aria-modal="true" aria-label="Escolher tipo de publicação" onClick={() => setMobilePublishOpen(false)}><div className="pc-hub-publish-chooser-card" onClick={(event) => event.stopPropagation()}><button type="button" className="pc-hub-publish-chooser-close" onClick={() => setMobilePublishOpen(false)} aria-label="Fechar publicação">×</button><b>Onde publicar?</b><div className="pc-hub-publish-destinations">{['Público', 'Amigos', 'Storys'].map((option) => <button type="button" key={option} className={audience === option ? 'active' : ''} onClick={() => setAudience(option)}><span>{option}</span>{audience === option && <Check size={17} />}</button>)}</div><b>O que você quer publicar?</b><div className="pc-hub-publish-types"><button type="button" onClick={() => openPicker('image')}><ImageIcon /><span>Imagem</span></button><button type="button" onClick={() => openPicker('video')}><Video /><span>Vídeo</span></button><button type="button" onClick={addPoll}><ListChecks /><span>Enquete</span></button></div></div></div>}
     {storyComposer && <div className="pc-story-compose-backdrop" onClick={() => setStoryComposer(false)}><div className="pc-story-compose" role="dialog" aria-modal="true" aria-label="Adicionar história" onClick={(event) => event.stopPropagation()}>
       <header><h2>Adicionar história</h2><button type="button" aria-label="Fechar" onClick={() => setStoryComposer(false)}><X /></button></header>
       {storyCreateMode === 'options' && <div className="pc-story-compose-options">
