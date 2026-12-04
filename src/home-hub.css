@@ -82,7 +82,7 @@
 .pc-hub-chat-list b { font-size: 12px; }
 .pc-hub-chat-list small { color: var(--pc-hub-muted); font-size: 10px; }
 .pc-hub-chat-list > p { padding: 18px 8px; color: #777780; font-size: 11px; text-align: center; }
-.pc-hub .pc-user-dock { position: sticky; z-index: 2; bottom: 0; flex: none; }
+.pc-hub .pc-user-dock { position: sticky; z-index: 2; bottom: 0; flex: none; margin-bottom: 20px; }
 .pc-hub-feed { min-width: 0; overflow-y: auto; padding-right: 4px; scrollbar-width: none; }
 .pc-hub.explore-open { grid-template-columns: minmax(0,1fr); }
 .pc-hub.explore-open { grid-template-rows: 62px minmax(0,1fr); }
@@ -390,7 +390,7 @@
 .pc-hub-direct-row.own .pc-hub-direct-meta { justify-content: flex-end; }
 .pc-hub-direct-row.own .pc-hub-direct-text { text-align: right; }
 .pc-hub-direct-row.own .pc-hub-direct-expression { margin-left: auto; justify-items: end; }
-.pc-hub-direct-composer { min-height: 52px; flex: none; display: flex; align-items: center; gap: 8px; margin: 0 14px; padding: 8px; border: 1px solid #2b2b2b; border-radius: 12px; background: var(--pc-hub-control); }
+.pc-hub-direct-composer { min-height: 52px; flex: none; display: flex; align-items: center; gap: 8px; margin: 0 14px 20px; padding: 8px; border: 1px solid #2b2b2b; border-radius: 12px; background: var(--pc-hub-control); }
 .pc-hub-direct-composer input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: #eee; }
 .pc-hub-direct-composer button { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: #a0a0aa; }
 .pc-hub-direct-composer button:last-child { background: #5865f2; color: #fff; }
