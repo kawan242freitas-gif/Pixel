@@ -22,6 +22,15 @@ const directMessagesCache = new Map()
 
 function nameOf(person) { return person?.display_name || person?.username || 'Usuário' }
 function initials(person) { return nameOf(person).split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() }
+function directExpressionToken(item) {
+  if (!item?.url || !item?.expressionType) return null
+  return `[[polcord-expression|${item.expressionType}|${encodeURIComponent(item.url)}|${encodeURIComponent(item.name || item.expressionType)}]]`
+}
+function parseDirectExpression(value) {
+  const match = String(value || '').match(/^\[\[polcord-expression\|([^|]+)\|([^|]+)\|([^\]]+)\]\]$/)
+  if (!match) return null
+  return { type: match[1], url: decodeURIComponent(match[2]), name: decodeURIComponent(match[3]) }
+}
 function Avatar({ person, size = 40, showPresence = false }) {
   const imageUrl = useAvatarImage(person?.avatar_url)
   return <span className="pc-hub-avatar" style={{ width: size, height: size }}>{imageUrl ? <img src={imageUrl} alt="" /> : initials(person)}{showPresence && person?.status && <i className={`pc-hub-presence ${person.status}`} />}</span>
@@ -416,7 +425,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   function pickDirectExpression(item) {
     if (!item) return
     if (item.emoji) setDirectDraft((value) => `${value}${item.emoji}`)
-    else if (item.name) setDirectDraft((value) => `${value}${value ? ' ' : ''}:${item.name}:`)
+    else if (directExpressionToken(item)) setDirectDraft((value) => `${value}${value ? ' ' : ''}${directExpressionToken(item)}`)
     setExpressionPicker(null)
   }
   const myStoryId = storyId(profile)
@@ -832,7 +841,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
                 {item.story_reply && typeof item.story_reply === 'object' ? <div className={`pc-hub-story-reply-card ${own ? 'own' : ''}`}>
                   <div className="pc-hub-story-reply-head"><span><b>{own ? 'Você' : item.story_reply.name || 'Status'}</b> • Status</span><i style={item.story_reply.image ? { backgroundImage: `url("${String(item.story_reply.image).replaceAll('"', '%22')}")` } : undefined} /></div>
                   <p>{item.content}</p>
-                </div> : inviteCodeFromText(item.content) ? <ServerInviteCard preview={invitePreviews[inviteCodeFromText(item.content)]} isMember={serverInviteIsMember(invitePreviews[inviteCodeFromText(item.content)], servers)} onJoin={onJoinServer} onOpen={onOpenServer} /> : <p className="pc-hub-direct-text">{item.content}</p>}
+                </div> : inviteCodeFromText(item.content) ? <ServerInviteCard preview={invitePreviews[inviteCodeFromText(item.content)]} isMember={serverInviteIsMember(invitePreviews[inviteCodeFromText(item.content)], servers)} onJoin={onJoinServer} onOpen={onOpenServer} /> : parseDirectExpression(item.content) ? <div className={`pc-hub-direct-expression ${parseDirectExpression(item.content).type === 'sticker' ? 'is-sticker' : ''}`}><img src={parseDirectExpression(item.content).url} alt={parseDirectExpression(item.content).name} /><span className="pc-hub-direct-expression-fallback">:{parseDirectExpression(item.content).name}:</span></div> : <p className="pc-hub-direct-text">{item.content}</p>}
               </div>
             </article>
           })}
