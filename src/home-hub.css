@@ -165,7 +165,7 @@
 .pc-hub-story-ring { position: relative; width: 50px !important; min-width: 50px !important; max-width: 50px !important; height: 50px !important; min-height: 50px !important; max-height: 50px !important; aspect-ratio: 1 / 1; flex: 0 0 50px !important; display: grid; place-items: center; align-self: center; box-sizing: border-box; border-radius: 50% !important; background: transparent !important; }
 .pc-hub-story-ring::before { position: absolute; inset: 0; width: auto; height: auto; border-radius: 50%; background: conic-gradient(#60a5fa,#2563eb,#1d4ed8,#38bdf8,#60a5fa); content: ''; }
 .pc-hub-story-ring.empty::before { background: #686b74; }
-.pc-hub-story-ring .pc-hub-avatar { position: absolute; z-index: 1; inset: 3px; width: calc(100% - 6px) !important; height: calc(100% - 6px) !important; min-width: 0; min-height: 0; border: 2px solid var(--pc-hub-panel); }
+.pc-hub-story-ring .pc-hub-avatar { position: absolute; z-index: 1; top: 3px; left: 3px; width: 44px !important; height: 44px !important; min-width: 44px; min-height: 44px; border: 2px solid var(--pc-hub-panel); }
 .pc-hub-story-ring i { position: absolute; right: -1px; bottom: 0; width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 2px solid var(--pc-hub-panel); border-radius: 50%; background: #2563eb; color: white; font-style: normal; font-size: 14px; line-height: 1; }
 .pc-hub-story-ring.empty i { background: #686b74; }
 /* Status no estilo WhatsApp: barra de tempo no topo, legenda em baixo e resposta. */
@@ -552,6 +552,7 @@
   .pc-hub-stories { min-height: 92px; gap: 10px; padding: 10px 12px; border-radius: 12px; }
   .pc-hub-stories button { width: 58px; }
   .pc-hub-story-ring { width: 46px !important; min-width: 46px !important; max-width: 46px !important; height: 46px !important; min-height: 46px !important; max-height: 46px !important; flex-basis: 46px !important; }
+  .pc-hub-story-ring .pc-hub-avatar { width: 40px !important; height: 40px !important; min-width: 40px; min-height: 40px; }
   .pc-hub-composer { margin-top: 8px; padding: 11px; border-radius: 12px; }
   .pc-hub-composer footer { gap: 3px; margin-top: 8px; padding-top: 8px; }
   .pc-hub-composer footer button { min-height: 32px; padding: 0 6px; }
