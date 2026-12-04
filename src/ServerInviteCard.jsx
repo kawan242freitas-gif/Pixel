@@ -1,0 +1,18 @@
+import { Users } from 'lucide-react'
+
+function formatDate(value) {
+  if (!value) return ''
+  return `Desde ${new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric' }).format(new Date(value)).replace('.', '')}`
+}
+
+export default function ServerInviteCard({ preview, isMember, onJoin, onOpen }) {
+  if (!preview) return <div className="pc-invite-card pc-invite-card-loading" aria-label="Carregando convite">Carregando convite…</div>
+  const banner = preview.banner_url || preview.icon_url
+  return <article className="pc-invite-card">
+    {banner && <div className="pc-invite-card-banner" style={{ backgroundImage: `url("${String(banner).replaceAll('"', '%22')}")` }} aria-hidden="true" />}
+    <div className="pc-invite-card-body">
+      <div className="pc-invite-card-title"><span className="pc-invite-card-icon" style={{ background: preview.icon_url ? `url("${String(preview.icon_url).replaceAll('"', '%22')}") center / cover` : preview.icon_color || '#5865f2' }} aria-hidden="true" /><div><h3>{preview.name}</h3><p><Users size={14} /> {preview.online_count || 0} online <i>•</i> {preview.member_count || 0} membros</p>{preview.created_at && <small>{formatDate(preview.created_at)}</small>}</div></div>
+      <button type="button" className="pc-invite-card-action" onClick={() => (isMember ? onOpen?.(preview.server_id) : onJoin?.(preview.code))}>{isMember ? 'Ir até o servidor' : 'Entrar no servidor'}</button>
+    </div>
+  </article>
+}

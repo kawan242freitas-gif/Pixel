@@ -5,6 +5,8 @@ import {
   Plus, Users, Video, X, Pause, Play, Volume2, VolumeX, Maximize2,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
+import { inviteCodeFromText, fetchInvitePreview, serverInviteIsMember } from './serverInvite.js'
+import ServerInviteCard from './ServerInviteCard.jsx'
 import UserDock from './UserDock.jsx'
 import { adjacentStory, readStoryInteractions, saveStoryInteractions, storyId } from './storyInteractions.js'
 import { useAvatarImage } from './avatarImage.js'
@@ -94,7 +96,7 @@ function readPosts(profile) {
   catch { return seedPosts(profile) }
 }
 
-export default function HomeHub({ profile, profileDecoration = null, members, servers = [], messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), blockedIds = new Set(), sentRequests = new Set(), incomingRequests = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onToggleBlock, onUnreadChange, onOpenProfile, onOpenSettings, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
+export default function HomeHub({ profile, profileDecoration = null, members, servers = [], messages, requestedSection, onRequestedSectionHandled, onNotice, renderMemberProfileCard, friendIds = new Set(), blockedIds = new Set(), sentRequests = new Set(), incomingRequests = new Set(), pendingRequests = [], onSendFriendRequest, onRespondFriendRequest, onCancelFriendRequest, onToggleBlock, onUnreadChange, onOpenProfile, onOpenSettings, onJoinServer, onOpenServer, call, callChannelName, onOpenCall, soundboardOpen, soundboardVolume, soundboardTriggerRef, onToggleSoundboard }) {
   const [dmProfiles, setDmProfiles] = useState([])
   const people = useMemo(() => {
     const seen = new Set(), rows = [profile, ...dmProfiles, ...(members || []).map((item) => item.profiles)].filter(Boolean)
@@ -113,6 +115,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   const [directDraft, setDirectDraft] = useState('')
   const [expressionPicker, setExpressionPicker] = useState(null)
   const [directMessages, setDirectMessages] = useState([])
+  const [invitePreviews, setInvitePreviews] = useState({})
   const [sendingDirect, setSendingDirect] = useState(false)
   const [draft, setDraft] = useState('')
   const hubComposerRef = useRef(null)
@@ -226,6 +229,18 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     })
     return () => { active = false }
   }, [directMessages, profile?.id, people])
+
+  useEffect(() => {
+    if (!hasSupabase || !directMessages.length) return undefined
+    let active = true
+    const codes = [...new Set(directMessages.map((item) => inviteCodeFromText(item.content)).filter(Boolean))]
+    if (!codes.length) return undefined
+    void Promise.all(codes.map(async (code) => [code, await fetchInvitePreview(supabase, code)])).then((rows) => {
+      if (!active) return
+      setInvitePreviews((current) => ({ ...current, ...Object.fromEntries(rows.filter(([, preview]) => preview)) }))
+    })
+    return () => { active = false }
+  }, [directMessages])
 
   const filteredPeople = people.filter((person) => person.id !== profile?.id)
   const selectedMessages = selectedPerson ? directMessages.filter((item) =>
@@ -817,7 +832,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
                 {item.story_reply && typeof item.story_reply === 'object' ? <div className={`pc-hub-story-reply-card ${own ? 'own' : ''}`}>
                   <div className="pc-hub-story-reply-head"><span><b>{own ? 'Você' : item.story_reply.name || 'Status'}</b> • Status</span><i style={item.story_reply.image ? { backgroundImage: `url("${String(item.story_reply.image).replaceAll('"', '%22')}")` } : undefined} /></div>
                   <p>{item.content}</p>
-                </div> : <p className="pc-hub-direct-text">{item.content}</p>}
+                </div> : inviteCodeFromText(item.content) ? <ServerInviteCard preview={invitePreviews[inviteCodeFromText(item.content)]} isMember={serverInviteIsMember(invitePreviews[inviteCodeFromText(item.content)], servers)} onJoin={onJoinServer} onOpen={onOpenServer} /> : <p className="pc-hub-direct-text">{item.content}</p>}
               </div>
             </article>
           })}

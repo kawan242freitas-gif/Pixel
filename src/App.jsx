@@ -30,6 +30,8 @@ import { activeServerMembers, removeServerMember, upsertServerMember } from './s
 import { groupMessageReactions, quickReactionEmojis, readRecentEmojis, rememberEmoji } from './messageReactions.js'
 import { CHANNEL_PERMISSION_GROUPS, EVERYONE_PERMISSIONS, OWNER_PERMISSIONS, hasPermission, isServerOwner, mergeRolePermissions, overwriteState, removeOverwrite, resolveChannelPermissions, setOverwriteState, upsertOverwrite } from './permissions.js'
 import { applyDiscordTemplate, fetchDiscordTemplate, templateCode } from './discordTemplate.js'
+import { inviteCodeFromText, fetchInvitePreview, serverInviteIsMember } from './serverInvite.js'
+import ServerInviteCard from './ServerInviteCard.jsx'
 
 import HomeHub from './HomeHub.jsx'
 import StoreView from './StoreView.jsx'
@@ -228,6 +230,7 @@ export default function App() {
   const [voiceModeration, setVoiceModeration] = useState({})
   const [channelId, setChannelId] = useState(hasSupabase ? routeChannel?.[2] || null : 'general')
   const [messages, setMessages] = useState(hasSupabase ? [] : demoMessages)
+  const [invitePreviews, setInvitePreviews] = useState({})
   const [pinnedMessageIds, setPinnedMessageIds] = useState([])
   const [pinnedPanelOpen, setPinnedPanelOpen] = useState(false)
   const [draft, setDraft] = useState('')
@@ -908,6 +911,18 @@ export default function App() {
     setChannelId((current) => chan.data.some((item) => item.id === current) ? current : chan.data.find((item) => item.type === 'text')?.id || chan.data[0]?.id || null)
   }, [notify])
   useEffect(() => { loadServer(serverId) }, [serverId, loadServer])
+
+  useEffect(() => {
+    if (!supabase || !messages.length) return undefined
+    let active = true
+    const codes = [...new Set(messages.map((item) => inviteCodeFromText(item.content)).filter(Boolean))]
+    if (!codes.length) return undefined
+    void Promise.all(codes.map(async (code) => [code, await fetchInvitePreview(supabase, code)])).then((rows) => {
+      if (!active) return
+      setInvitePreviews((current) => ({ ...current, ...Object.fromEntries(rows.filter(([, preview]) => preview)) }))
+    })
+    return () => { active = false }
+  }, [messages])
 
   useEffect(() => {
     if (!supabase || !serverId) return
@@ -1899,7 +1914,7 @@ export default function App() {
 
       {storeOpen && <StoreView profile={profile} onClose={() => setStoreOpen(false)} onNotice={notify} onAcquire={applyStoreDecoration} />}
 
-      {homeOpen && <HomeHub servers={servers} profile={profile} profileDecoration={profileAppearance.decoration} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} friendIds={friendIds} blockedIds={blockedIds} sentRequests={sentRequests} incomingRequests={incomingRequests} pendingRequests={pendingRequests.map((request) => ({ ...request, profile: pendingProfiles[request.requester_id] }))} onSendFriendRequest={sendFriendRequest} onRespondFriendRequest={respondFriendRequest} onCancelFriendRequest={cancelFriendRequest} onToggleBlock={toggleBlock} onUnreadChange={handleHomeUnread} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => { setMobileNav(false); setShowMembers(false); setProfileOpen((open) => !open) }} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} />}
+      {homeOpen && <HomeHub servers={servers} profile={profile} profileDecoration={profileAppearance.decoration} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} friendIds={friendIds} blockedIds={blockedIds} sentRequests={sentRequests} incomingRequests={incomingRequests} pendingRequests={pendingRequests.map((request) => ({ ...request, profile: pendingProfiles[request.requester_id] }))} onSendFriendRequest={sendFriendRequest} onRespondFriendRequest={respondFriendRequest} onCancelFriendRequest={cancelFriendRequest} onToggleBlock={toggleBlock} onUnreadChange={handleHomeUnread} onJoinServer={joinServer} onOpenServer={(targetId) => { setServerId(targetId); setHomeOpen(false); setMobileNav(false) }} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => { setMobileNav(false); setShowMembers(false); setProfileOpen((open) => !open) }} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} />}
 
       {(mobileNav || showMembers) && <div className="pc-mobile-scrim" onClick={() => { setMobileNav(false); setShowMembers(false) }} />}
       <aside className={`sidebar pc-sidebar ${mobileNav ? 'mobile-open' : ''} ${channelDragId ? 'reordering' : ''}`} onClick={(event) => event.stopPropagation()}>
@@ -1974,7 +1989,7 @@ export default function App() {
                   {item.attachment_kind === 'photo' && item.attachmentUrl && <a className="pc-message-photo" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><img src={item.attachmentUrl} alt={item.attachment_name || 'Foto enviada'} loading="lazy" /></a>}
                   {item.attachment_kind === 'document' && item.attachmentUrl && <a className="pc-message-document" href={item.attachmentUrl} target="_blank" rel="noopener noreferrer"><FileText size={23} /><span>{item.attachment_name}</span><small>{item.attachment_size ? `${Math.max(1, Math.round(item.attachment_size / 1024))} KB` : ''}</small></a>}
                   {item.attachment_path && !item.attachmentUrl && <p>Não foi possível abrir este arquivo.</p>}
-                  {item.attachment_kind !== 'sticker' && (!item.attachment_path || item.content !== defaultContent) && <p>{item.content}{item.edited_at && <small className="pc-message-edited"> (editada)</small>}</p>}
+                  {item.attachment_kind !== 'sticker' && (!item.attachment_path || item.content !== defaultContent) && (inviteCodeFromText(item.content) ? <ServerInviteCard preview={invitePreviews[inviteCodeFromText(item.content)]} isMember={serverInviteIsMember(invitePreviews[inviteCodeFromText(item.content)], servers)} onJoin={joinServer} onOpen={(targetId) => { setServerId(targetId); setHomeOpen(false); setMobileNav(false) }} /> : <p>{item.content}{item.edited_at && <small className="pc-message-edited"> (editada)</small>}</p>)}
                 </>}{reactionGroups.length > 0 && <div className="pc-message-reactions">{reactionGroups.map((reaction) => <button type="button" key={reaction.emoji} className={reaction.users.includes(user?.id) ? 'active' : ''} aria-pressed={reaction.users.includes(user?.id)} disabled={!can('add_reactions')} onClick={() => toggleMessageReaction(item, reaction.emoji)}><span>{reaction.emoji}</span>{reaction.users.length}</button>)}</div>}</div><div className="pc-message-actions" role="toolbar" aria-label="Ações da mensagem">{can('add_reactions') && quickReactions.map((emoji) => <button type="button" className="pc-message-quick-reaction" key={emoji} title={`Reagir com ${emoji}`} aria-label={`Reagir com ${emoji}`} onClick={() => toggleMessageReaction(item, emoji)}>{emoji}</button>)}{item.author_id === user?.id && <button type="button" title="Editar mensagem" aria-label="Editar mensagem" onClick={() => editMessage(item)}><Pencil size={15} /></button>}<button type="button" title="Responder" aria-label="Responder" onClick={() => replyToMessage(item)}><Reply size={16} /></button>{(item.author_id === user?.id || can('manage_messages')) && <button type="button" className="danger" title="Excluir mensagem" aria-label="Excluir mensagem" onClick={() => deleteMessage(item)}><Trash2 size={15} /></button>}<button type="button" className="pc-message-menu-trigger" title="Mais opções" aria-label="Mais opções da mensagem" aria-expanded={messageMenu?.item?.id === item.id} onClick={(event) => openMessageMenu(event, item)}><MoreHorizontal size={16} /></button></div></article>
             })}<div ref={messageEndRef} /></div></div>
             <form className="pc-composer" onSubmit={submitMessage} onClick={(event) => event.stopPropagation()}>

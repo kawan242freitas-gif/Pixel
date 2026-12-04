@@ -570,6 +570,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-voice-chat-meta b { color: #f4f4f5; font-size: 12px; }
 .pc-voice-chat-meta time { color: #787878; font-size: 10px; }
 .pc-voice-chat-message p { margin: 3px 0 0; color: #d2d2d2; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pc-invite-card { width: min(320px, 100%); overflow: hidden; border: 1px solid #34373f; border-radius: 13px; background: #0d0e11; box-shadow: 0 12px 28px #0005; }
+.pc-invite-card-loading { padding: 16px; color: #9fa3ad; font-size: 13px; }
+.pc-invite-card-banner { height: 72px; background-position: center; background-size: cover; filter: saturate(.9); }
+.pc-invite-card-body { padding: 12px 14px 14px; }
+.pc-invite-card-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pc-invite-card-icon { width: 42px; height: 42px; flex: none; border: 2px solid #ffffff22; border-radius: 11px; }
+.pc-invite-card-title h3 { margin: 0 0 4px; overflow: hidden; color: #f2f2f4; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.pc-invite-card-title p, .pc-invite-card-title small { display: flex; align-items: center; gap: 4px; margin: 0; color: #a7a9b1; font-size: 12px; }
+.pc-invite-card-title i { font-style: normal; color: #666a75; }
+.pc-invite-card-title small { display: block; margin-top: 3px; }
+.pc-invite-card-action { width: 100%; margin-top: 12px; padding: 9px 12px; border: 0; border-radius: 8px; background: #2e9b63; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.pc-invite-card-action:hover { background: #39b875; }
 .pc-voice-chat-empty { margin: auto; text-align: center; color: #888; }
 .pc-voice-chat-empty h3 { margin: 10px 0 4px; color: #eee; font-size: 16px; }
 .pc-voice-chat-empty p { margin: 0; font-size: 12px; }
