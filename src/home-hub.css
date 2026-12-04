@@ -204,7 +204,7 @@
 .pc-hub-composer-close:hover { background: #ffffff12; color: #fff; }
 .pc-hub-publish-chooser-modal { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; padding: 16px; background: #0009; backdrop-filter: blur(6px); }
 .pc-hub-publish-chooser-card { position: relative; width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid #3b3d46; border-radius: 16px; background: #111216; box-shadow: 0 24px 70px #000c; }
-.pc-hub-publish-chooser-close { position: absolute; top: 16px; right: 16px; width: 30px !important; height: 30px; min-height: 30px !important; margin: 0; padding: 0 !important; display: grid !important; place-items: center; border: 1px solid #30343d !important; border-radius: 8px; background: #1a1c21; color: #aaa; font-size: 22px; line-height: 1; cursor: pointer; }
+.pc-hub-publish-chooser-close { position: absolute; top: 16px; right: 16px; width: 30px !important; height: 30px; min-height: 30px !important; margin: 0; padding: 0 !important; display: grid !important; place-items: center; justify-content: center; align-items: center; text-align: center; border: 1px solid #30343d !important; border-radius: 8px; background: #1a1c21; color: #aaa; font: 800 18px/1 inherit; cursor: pointer; }
 .pc-hub-publish-chooser-close:hover { background: #ffffff12; color: #fff; }
 .pc-hub-publish-chooser-card > b { display: block; margin: 0 0 10px; font-size: 19px; }
 .pc-hub-publish-chooser-card > b:not(:first-of-type) { margin-top: 20px; }
