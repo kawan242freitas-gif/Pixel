@@ -163,8 +163,10 @@
 .pc-hub-stories button { width: 62px; flex: none; display: grid; justify-items: center; gap: 6px; border: 0; background: transparent; }
 .pc-hub-stories small { width: 100%; overflow: hidden; color: #c7c7cd; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; text-align: center; }
 .pc-hub-story-ring { position: relative; width: 50px; height: 50px; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(#60a5fa,#2563eb,#1d4ed8,#38bdf8,#60a5fa); }
+.pc-hub-story-ring.empty { background: #686b74; }
 .pc-hub-story-ring .pc-hub-avatar { border: 2px solid var(--pc-hub-panel); }
 .pc-hub-story-ring i { position: absolute; right: -1px; bottom: 0; width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 2px solid var(--pc-hub-panel); border-radius: 50%; background: #2563eb; color: white; font-style: normal; font-size: 14px; line-height: 1; }
+.pc-hub-story-ring.empty i { background: #686b74; }
 /* Status no estilo WhatsApp: barra de tempo no topo, legenda em baixo e resposta. */
 .wa-story-backdrop { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; background: var(--story-bg, #000) center/cover no-repeat; overflow: hidden; }
 .wa-story-backdrop::before { content: ''; position: absolute; inset: -20px; background: inherit; filter: blur(28px) brightness(.42); transform: scale(1.08); }
