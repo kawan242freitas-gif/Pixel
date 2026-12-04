@@ -477,6 +477,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     if (error) { onNotice(error.message); return }
     setDbStories((current) => current.filter((story) => story.id !== myStory.id))
     setStoryComposer(false)
+    setStoryPerson(null)
     onNotice('História removida.')
   }
   async function voteStory(optionIndex) {
@@ -890,13 +891,14 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
       {myStory && <button type="button" className="pc-story-compose-remove" onClick={() => void removeMyStory()}>Remover história atual</button>}
     </div></div>}
     {expressionPicker && <ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickDirectExpression} onClose={() => setExpressionPicker(null)} />}
-    {storyPerson && <StoryViewer person={storyPerson} viewerId={profile?.id} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={replyStory} onLike={toggleStoryLike} onVote={voteStory} onMove={moveStory} onFinish={finishStory} onClose={() => setStoryPerson(null)} />}
+    {storyPerson && <StoryViewer person={storyPerson} viewerId={profile?.id} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={replyStory} onLike={toggleStoryLike} onVote={voteStory} onMove={moveStory} onFinish={finishStory} onDelete={removeMyStory} onClose={() => setStoryPerson(null)} />}
   </section>
 }
 
 const STORY_DURATION_MS = 30000
 
-function StoryViewer({ person, viewerId, people, interaction, comment, onCommentChange, onComment, onLike, onVote, onMove, onFinish, onClose }) {
+function StoryViewer({ person, viewerId, people, interaction, comment, onCommentChange, onComment, onLike, onVote, onMove, onFinish, onDelete, onClose }) {
+  const isOwnStory = person?.id === viewerId
   const image = interaction.kind === 'poll' ? '' : interaction.media || person?.avatar_url || ''
   const caption = interaction.caption || person?.custom_status || person?.bio || ''
   const pollOptions = Array.isArray(interaction.pollOptions) ? interaction.pollOptions : []
@@ -925,12 +927,12 @@ function StoryViewer({ person, viewerId, people, interaction, comment, onComment
     return () => { window.clearInterval(timer) }
   }, [storyKey])
 
-  return <div className="wa-story-backdrop" role="dialog" aria-modal="true" aria-label={`Status de ${nameOf(person)}`} style={image ? { '--story-bg': `url("${image.replaceAll('"', '%22')}")` } : undefined}>
+  return <div className="wa-story-backdrop" role="dialog" aria-modal="true" aria-label={isOwnStory ? 'Minha publicação' : `Status de ${nameOf(person)}`} style={image ? { '--story-bg': `url("${image.replaceAll('"', '%22')}")` } : undefined}>
     <section className="wa-story" onPointerDown={() => setPaused(true)} onPointerUp={() => setPaused(false)} onPointerLeave={() => setPaused(false)}>
       <div className="wa-story-progress" aria-hidden="true"><i style={{ width: `${progress}%` }} /></div>
       <header className="wa-story-head">
         <Avatar person={person} size={38} />
-        <span><b>{nameOf(person)}</b><small>Agora</small></span>
+        <span><b>{isOwnStory ? 'Minha Publicação' : nameOf(person)}</b><small>Agora</small></span>
         <button type="button" onClick={onClose} aria-label="Fechar status"><X /></button>
       </header>
       <div className={`wa-story-visual ${image ? 'has-image' : ''}`} style={image && interaction.kind !== 'video' ? { backgroundImage: `url("${image.replaceAll('"', '%22')}")` } : undefined}>{interaction.kind === 'video' && image ? <video src={image} autoPlay muted loop playsInline /> : interaction.kind === 'poll' ? <div className="wa-story-poll"><b>{interaction.caption || 'Enquete'}</b>{pollOptions.map((option, index) => <button type="button" key={option} className={selectedPollOption === index ? 'selected' : ''} onClick={() => onVote?.(index)} disabled={selectedPollOption !== undefined}><span>{option}</span><small>{pollCounts[index]} voto{pollCounts[index] === 1 ? '' : 's'}</small></button>)}</div> : !image && <Avatar person={person} size={104} />}</div>
@@ -939,11 +941,11 @@ function StoryViewer({ person, viewerId, people, interaction, comment, onComment
         <button type="button" className="wa-story-nav previous" onClick={() => { setProgress(0); onMove(-1) }} aria-label="Status anterior"><ChevronLeft /></button>
         <button type="button" className="wa-story-nav next" onClick={() => { setProgress(0); finishRef.current?.() }} aria-label="Próximo status"><ChevronRight /></button>
       </>}
-      <form className="wa-story-reply" onSubmit={(event) => { event.preventDefault(); onComment() }} onClick={(event) => event.stopPropagation()}>
+      {isOwnStory ? <button type="button" className="wa-story-delete" onClick={() => void onDelete?.()} aria-label="Excluir minha publicação"><ChevronUp size={22} /><span>Excluir</span></button> : <form className="wa-story-reply" onSubmit={(event) => { event.preventDefault(); onComment() }} onClick={(event) => event.stopPropagation()}>
         <input value={comment} maxLength={300} onChange={(event) => onCommentChange(event.target.value)} placeholder="Responder..." aria-label="Responder ao status" />
         <button type="button" className={interaction.liked ? 'active' : ''} onClick={onLike} aria-pressed={interaction.liked} aria-label="Curtir status"><Heart fill={interaction.liked ? 'currentColor' : 'none'} /></button>
         <button type="submit" disabled={!comment.trim()} aria-label="Enviar resposta"><Send /></button>
-      </form>
+      </form>}
     </section>
   </div>
 }

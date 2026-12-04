@@ -192,6 +192,9 @@
 .wa-story-reply button.active { color: #ff557b; }
 .wa-story-reply button svg { width: 18px; }
 .wa-story-reply button:disabled { opacity: .45; }
+.wa-story-delete { position: absolute; z-index: 5; left: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: calc(100% - 20px); height: 48px; padding: 0 14px; border: 1px solid #ffffff33; border-radius: 999px; background: #ffffff1f; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); box-shadow: inset 0 1px 0 #ffffff24, 0 8px 24px #0006; }
+.wa-story-delete:hover { background: #ffffff2b; }
+.wa-story-delete svg { flex: none; }
 @media (max-width: 520px) { .wa-story { width: 100vw; height: 100dvh; } }
 
 .pc-hub-composer { margin-top: 12px; padding: 14px; border-radius: 14px; }
