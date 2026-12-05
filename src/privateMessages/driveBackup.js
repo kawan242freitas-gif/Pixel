@@ -78,3 +78,10 @@ export async function restoreDriveBackup({ accessToken, fileId, accountId, recov
   const encrypted = await readBounded(response)
   return openBackup({ accountId, recoveryKey, encrypted })
 }
+
+export async function checkDriveAccess({ accessToken, signal, fetchFn = globalThis.fetch }) {
+  const query = new URLSearchParams({ spaces: 'appDataFolder', fields: 'kind', pageSize: '1' })
+  const response = await request(fetchFn, DRIVE + '?' + query, accessToken, { signal })
+  const { kind } = await response.json()
+  if (kind !== 'drive#fileList') throw new Error('O Drive não retornou a confirmação esperada.')
+}

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import AppErrorBoundary from './AppErrorBoundary.jsx'
 import SpotifyCallback from './SpotifyCallback.jsx'
+import DriveQaCheck from './privateMessages/DriveQaCheck.jsx'
 import './polcord-base.css'
 import './app.css'
 import './settings-panel.css'
@@ -26,5 +27,6 @@ try {
 
 if (window.polcordDesktop?.isDesktop) document.documentElement.dataset.desktop = 'true'
 
-const rootView = window.location.pathname === '/spotify/callback' ? <SpotifyCallback /> : <AppErrorBoundary><App /></AppErrorBoundary>
+const isDriveQa = location.pathname === '/backup-drive-qa' && !!import.meta.env.VITE_PRIVATE_DRIVE_CONSENT_URL
+const rootView = isDriveQa ? <DriveQaCheck /> : window.location.pathname === '/spotify/callback' ? <SpotifyCallback /> : <AppErrorBoundary><App /></AppErrorBoundary>
 createRoot(document.getElementById('root')).render(rootView)
