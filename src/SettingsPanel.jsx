@@ -7,21 +7,10 @@ import { hasSupabase, supabase } from './supabase'
 import { NotificationDetails, ShortcutsSettings, VoiceSettings } from './ExtraSettings.jsx'
 import SearchBar from './SearchBar.jsx'
 import { currentDeviceId, currentDeviceSummary, listUserDevices, registerCurrentDevice } from './deviceSessions'
+import { applySettings, playSettingsSound, readSettings, settingsKey } from './settingsState.js'
 
-const KEY = 'polcord.settings.v1'
 function DevicesIcon({ size = 16 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4a2 2 0 012-2h12a2 2 0 012 2v16a2 2 0 01-2 2h-4.4" /><path d="M7 18h.01" /><rect x="3" y="8" width="8" height="14" rx="2" /></svg>
-}
-const defaults = {
-  dmAudience: 'anyone', friendRequests: true, wallpaper: 'none', wallpaperUrl: '',
-  showServerTheme: true, theme: 'mono-black', textSize: 100, density: 'comfortable',
-  chatFrames: 'hover', motion: 'system', clock24: true, spellcheck: true,
-  systemNotifications: false, mentionsOnly: false, sounds: true, soundVolume: 60, sound: 'bubble',
-  inAppAlerts: true, eventSounds: {}, microphoneId: '', speakerId: '', microphoneGain: 100,
-  autoGain: true, echoCancellation: true, noiseSuppression: true, screenResolution: '720',
-  screenFps: 30, screenOptimize: 'motion', shareScreenAudio: false,
-  pushToTalk: false,
-  activityEnabled: true, activityCustomGames: [],
 }
 const wallpapers = [
   ['none', 'Nenhum'], ['aurora', 'Aurora'], ['sunset', 'Pôr do sol'], ['ocean', 'Oceano'],
@@ -46,53 +35,13 @@ const sounds = [
   ['spooky', 'Assombrado', 'Caixinha de música'],
 ]
 
-export function readSettings() {
-  try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') } }
-  catch { return { ...defaults } }
-}
-
 // Atualiza uma preferência de qualquer lugar do app (ex.: painéis dos botões da chamada).
 export function updateSetting(key, value) {
   const settings = { ...readSettings(), [key]: value }
-  try { localStorage.setItem(KEY, JSON.stringify(settings)) } catch { /* armazenamento pode estar cheio */ }
+  try { localStorage.setItem('polcord.settings.v1', JSON.stringify(settings)) } catch { /* armazenamento pode estar cheio */ }
   applySettings(settings)
   window.dispatchEvent(new CustomEvent('polcord-settings-change', { detail: settings }))
   return settings
-}
-
-export function applySettings(settings) {
-  const root = document.documentElement
-  if (settings.theme === 'mono-black') root.removeAttribute('data-theme')
-  else root.dataset.theme = settings.theme
-  root.dataset.pcDensity = settings.density
-  root.dataset.pcFrames = settings.chatFrames
-  root.dataset.motion = settings.motion
-  root.style.setProperty('--pc-message-font-size', `${Math.round(14 * settings.textSize / 100)}px`)
-  root.style.setProperty('--pc-wallpaper', settings.wallpaperUrl ? `url("${settings.wallpaperUrl.replaceAll('"', '%22')}")` : settings.wallpaper === 'none' ? 'none' : `var(--pc-wallpaper-${settings.wallpaper})`)
-}
-
-export function playSettingsSound(name = 'bubble', volume = 60) {
-  if (!volume) return
-  const AudioContext = window.AudioContext || window.webkitAudioContext
-  if (!AudioContext) return
-  const context = new AudioContext()
-  const notes = {
-    bubble: [720, 980], breeze: [440, 660, 880], crystal: [880, 1320, 1760],
-    classic: [520, 680], spooky: [410, 350, 290],
-  }[name] || [720, 980]
-  notes.forEach((frequency, index) => {
-    const oscillator = context.createOscillator(), gain = context.createGain()
-    oscillator.type = name === 'spooky' ? 'triangle' : 'sine'
-    oscillator.frequency.value = frequency
-    const start = context.currentTime + index * .12
-    gain.gain.setValueAtTime(0, start)
-    gain.gain.linearRampToValueAtTime(volume / 100 * .065, start + .015)
-    gain.gain.exponentialRampToValueAtTime(.001, start + .22)
-    oscillator.connect(gain).connect(context.destination)
-    oscillator.start(start)
-    oscillator.stop(start + .23)
-  })
-  window.setTimeout(() => context.close(), notes.length * 120 + 500)
 }
 
 function PreferenceRow({ title, description, checked, onChange }) {
@@ -166,7 +115,7 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
   useEffect(() => { applySettings(settings) }, [settings])
   const dirty = JSON.stringify(settings) !== JSON.stringify(savedRef.current)
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(settings)) } catch { /* O navegador pode limitar o armazenamento. */ }
+    try { localStorage.setItem(settingsKey, JSON.stringify(settings)) } catch { /* O navegador pode limitar o armazenamento. */ }
     savedRef.current = settings
     applySettings(settings)
     window.dispatchEvent(new CustomEvent('polcord-settings-change', { detail: settings }))

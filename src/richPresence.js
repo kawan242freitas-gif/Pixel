@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { supabase } from './supabase'
-import { readSettings } from './SettingsPanel.jsx'
+import { readSettings } from './settingsState.js'
 
 const knownGames = [
   ['valorant-win64-shipping', 'VALORANT'], ['fortniteclient-win64-shipping', 'Fortnite'],

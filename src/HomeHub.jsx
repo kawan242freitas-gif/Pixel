@@ -1,24 +1,26 @@
-import { useMemo, useRef, useState, useEffect } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState, useEffect } from 'react'
 import {
   Bell, Bookmark, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Compass, Copy, FileText, Film, Heart, Home, Image as ImageIcon,
   ListChecks, MessageCircle, MoreHorizontal, Paperclip, Phone, Search, Send, Share2, Smile,
   Plus, Users, Video, X, Pause, Play, Volume2, VolumeX, Maximize2,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
-import { inviteCodeFromText, fetchInvitePreview, serverInviteIsMember } from './serverInvite.js'
+import { inviteCodeFromText, serverInviteIsMember } from './serverInvite.js'
 import ServerInviteCard from './ServerInviteCard.jsx'
 import UserDock from './UserDock.jsx'
 import { adjacentStory, readStoryInteractions, saveStoryInteractions, storyId } from './storyInteractions.js'
 import { useAvatarImage } from './avatarImage.js'
 import SearchField from './SearchField.jsx'
 import { autoResizeTextarea } from './autoResize.js'
-import ExpressionPicker from './ExpressionPicker.jsx'
+import { createSignedUrlCached, directConversationKey, fetchInvitePreviewsCached, fetchProfilesCached } from './queryCache.js'
 import './home-hub.css'
 import './friends.css'
 
 const sectionLabels = { feed: 'Pulse X', discover: 'Descobrir', friends: 'Amigos', saved: 'Salvos', events: 'Eventos' }
 const storageKey = (id) => `polcord.home.posts.${id || 'local'}`
-const directMessagesCache = new Map()
+const directSummaryCache = new Map()
+const directHistoryCache = new Map()
+const ExpressionPicker = lazy(() => import('./ExpressionPicker.jsx'))
 
 function nameOf(person) { return person?.display_name || person?.username || 'Usuário' }
 function initials(person) { return nameOf(person).split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() }
@@ -54,9 +56,9 @@ function DirectExpression({ expression }) {
   }, [expression.storagePath, expression.type, expression.url])
   const refreshUrl = async () => {
     if (!supabase || !storageRef) return false
-    const { data } = await supabase.storage.from(storageRef.bucket).createSignedUrl(storageRef.path, 3600)
-    if (!data?.signedUrl) return false
-    setSrc(data.signedUrl)
+    const signedUrl = await createSignedUrlCached(supabase, storageRef.bucket, storageRef.path, 3600)
+    if (!signedUrl) return false
+    setSrc(signedUrl)
     setFailed(false)
     return true
   }
@@ -170,6 +172,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     return () => document.removeEventListener('pointerdown', closeOnOutsidePointer)
   }, [expressionPicker])
   const [directMessages, setDirectMessages] = useState([])
+  const [directSummaries, setDirectSummaries] = useState([])
   const [invitePreviews, setInvitePreviews] = useState({})
   const [sendingDirect, setSendingDirect] = useState(false)
   const [draft, setDraft] = useState('')
@@ -230,42 +233,73 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   useEffect(() => {
     if (!hasSupabase || !profile?.id) return undefined
     let active = true
-    // Mostra na hora o que já estava carregado antes de sair da tela.
-    setDirectMessages(directMessagesCache.get(profile.id) || [])
-    async function loadDirectMessages() {
-      const { data, error } = await supabase.from('direct_messages').select('*')
-        .or(`sender_id.eq.${profile.id},recipient_id.eq.${profile.id}`)
-        .order('created_at', { ascending: true }).limit(500)
+    const cached = directSummaryCache.get(profile.id)
+    setDirectSummaries(cached?.data || [])
+    async function loadDirectSummaries() {
+      const { data, error } = await supabase.rpc('get_direct_conversation_summaries')
       if (!active) return
-      if (error) onNotice('Não foi possível carregar as conversas.')
-      else setDirectMessages(data || [])
+      if (!error) {
+        setDirectSummaries(data || [])
+        directSummaryCache.set(profile.id, { data: data || [], expiresAt: Date.now() + 30_000 })
+        return
+      }
+      // Compatibilidade: projetos que ainda não aplicaram a migration continuam funcionais.
+      const fallback = await supabase.from('direct_messages').select('*').or(`sender_id.eq.${profile.id},recipient_id.eq.${profile.id}`).order('created_at', { ascending: true }).limit(500)
+      if (!active || fallback.error) return onNotice('Não foi possível carregar as conversas.')
+      const summaries = new Map()
+      for (const message of fallback.data || []) {
+        const peerId = message.sender_id === profile.id ? message.recipient_id : message.sender_id
+        const current = summaries.get(peerId)
+        summaries.set(peerId, { peer_id: peerId, last_message_id: message.id, last_content: message.content, last_created_at: message.created_at, unread_count: (current?.unread_count || 0) + (message.recipient_id === profile.id && !message.read_at ? 1 : 0) })
+      }
+      const rows = [...summaries.values()]
+      setDirectSummaries(rows)
+      directSummaryCache.set(profile.id, { data: rows, expiresAt: Date.now() + 30_000 })
     }
-    void loadDirectMessages()
+    if (!cached || cached.expiresAt <= Date.now()) void loadDirectSummaries()
     const channel = supabase.channel(`direct-messages:${profile.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, ({ eventType, new: row, old }) => {
         const id = row?.id || old?.id
         if (!id) return
         if (eventType === 'DELETE') {
           setDirectMessages((current) => current.filter((item) => item.id !== id))
+          void loadDirectSummaries()
           return
         }
         if (row.sender_id !== profile.id && row.recipient_id !== profile.id) return
-        setDirectMessages((current) => current.some((item) => item.id === row.id)
-          ? current.map((item) => item.id === row.id ? { ...item, ...row } : item)
-          : [...current, row])
+        rememberDirectMessage(row)
       }).subscribe()
     return () => { active = false; void supabase.removeChannel(channel) }
   }, [profile?.id, onNotice])
 
-  // Mantém o cache sempre sincronizado para a próxima vez que a tela abrir.
   useEffect(() => {
-    if (profile?.id) directMessagesCache.set(profile.id, directMessages)
-  }, [directMessages, profile?.id])
+    if (profile?.id && directSummaries.length) directSummaryCache.set(profile.id, { data: directSummaries, expiresAt: Date.now() + 30_000 })
+  }, [directSummaries, profile?.id])
+
+  useEffect(() => {
+    if (!hasSupabase || !profile?.id || !selectedPerson?.id) { if (!hasSupabase) setDirectMessages([]); return undefined }
+    let active = true
+    const key = directConversationKey(profile.id, selectedPerson.id)
+    const cached = directHistoryCache.get(key)
+    setDirectMessages(cached?.data || [])
+    if (cached && cached.expiresAt > Date.now()) return undefined
+    async function loadHistory() {
+      let result = await supabase.from('direct_messages').select('*').eq('conversation_key', key).order('created_at', { ascending: true }).limit(500)
+      if (result.error) result = await supabase.from('direct_messages').select('*').or(`and(sender_id.eq.${profile.id},recipient_id.eq.${selectedPerson.id}),and(sender_id.eq.${selectedPerson.id},recipient_id.eq.${profile.id})`).order('created_at', { ascending: true }).limit(500)
+      if (!active || result.error) return
+      const rows = result.data || []
+      directHistoryCache.set(key, { data: rows, expiresAt: Date.now() + 30_000 })
+      setDirectMessages(rows)
+    }
+    void loadHistory()
+    return () => { active = false }
+  }, [selectedPerson?.id, profile?.id])
 
   // Busca os perfis das conversas mesmo antes do servidor/membros carregarem.
   useEffect(() => {
-    if (!hasSupabase || !profile?.id || !directMessages.length) return undefined
+    if (!hasSupabase || !profile?.id || (!directMessages.length && !directSummaries.length)) return undefined
     const ids = new Set()
+    directSummaries.forEach((item) => ids.add(item.peer_id))
     for (const item of directMessages) {
       if (item.sender_id !== profile.id) ids.add(item.sender_id)
       if (item.recipient_id !== profile.id) ids.add(item.recipient_id)
@@ -274,7 +308,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     const missing = [...ids].filter((id) => id && !known.has(String(id)))
     if (!missing.length) return undefined
     let active = true
-    void supabase.from('profiles').select('*').in('id', missing).then(({ data }) => {
+    void fetchProfilesCached(supabase, missing).then(({ data }) => {
       if (!active || !data?.length) return
       setDmProfiles((current) => {
         const byId = new Map(current.map((item) => [String(item.id), item]))
@@ -283,16 +317,16 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
       })
     })
     return () => { active = false }
-  }, [directMessages, profile?.id, people])
+  }, [directMessages, directSummaries, profile?.id, people])
 
   useEffect(() => {
     if (!hasSupabase || !directMessages.length) return undefined
     let active = true
     const codes = [...new Set(directMessages.map((item) => inviteCodeFromText(item.content)).filter(Boolean))]
     if (!codes.length) return undefined
-    void Promise.all(codes.map(async (code) => [code, await fetchInvitePreview(supabase, code)])).then((rows) => {
+    void fetchInvitePreviewsCached(supabase, codes).then((previews) => {
       if (!active) return
-      setInvitePreviews((current) => ({ ...current, ...Object.fromEntries(rows) }))
+      setInvitePreviews((current) => ({ ...current, ...previews }))
     })
     return () => { active = false }
   }, [directMessages])
@@ -302,12 +336,8 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     (item.sender_id === profile?.id && item.recipient_id === selectedPerson.id)
     || (item.sender_id === selectedPerson.id && item.recipient_id === profile?.id)) : []
   const unreadByPerson = useMemo(() => {
-    const counts = {}
-    for (const item of directMessages) {
-      if (item.recipient_id === profile?.id && !item.read_at) counts[item.sender_id] = (counts[item.sender_id] || 0) + 1
-    }
-    return counts
-  }, [directMessages, profile?.id])
+    return Object.fromEntries(directSummaries.filter((item) => item.unread_count > 0).map((item) => [item.peer_id, item.unread_count]))
+  }, [directSummaries])
   const unreadDirectCount = Object.values(unreadByPerson).reduce((total, count) => total + count, 0)
   const unreadPeopleCount = Object.keys(unreadByPerson).length
   useEffect(() => { onUnreadChange?.({ people: unreadPeopleCount, messages: unreadDirectCount }) }, [unreadPeopleCount, unreadDirectCount, onUnreadChange])
@@ -355,7 +385,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
         .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(100)
       if (!active || error) return
       const ids = [...new Set((data || []).map((item) => item.user_id))]
-      const { data: profiles } = ids.length ? await supabase.from('profiles').select('*').in('id', ids) : { data: [] }
+      const { data: profiles } = ids.length ? await fetchProfilesCached(supabase, ids) : { data: [] }
       const byId = Object.fromEntries((profiles || []).map((item) => [item.id, item]))
       setDbStories((data || []).map((item) => ({ ...item, profiles: byId[item.user_id] || { id: item.user_id } })))
     }
@@ -599,7 +629,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     const { data, error } = await supabase.from('direct_messages')
       .insert({ sender_id: profile.id, recipient_id: person.id, content: text, story_reply }).select().single()
     if (error) onNotice('Não foi possível enviar a resposta ao status.')
-    else setDirectMessages((current) => current.some((item) => item.id === data.id) ? current : [...current, data])
+    else rememberDirectMessage(data)
     setSendingDirect(false)
   }
   async function share(post) {
@@ -624,7 +654,8 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   useEffect(() => {
     if (!selectedPerson?.id || !profile?.id) return undefined
     const unreadIds = directMessages.filter((item) => item.sender_id === selectedPerson.id && item.recipient_id === profile.id && !item.read_at).map((item) => item.id)
-    if (!unreadIds.length) return undefined
+    const hasUnreadSummary = directSummaries.some((item) => item.peer_id === selectedPerson.id && item.unread_count > 0)
+    if (!unreadIds.length && !hasUnreadSummary) return undefined
     let active = true
     const readAt = new Date().toISOString()
     async function markConversationRead() {
@@ -634,10 +665,11 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
         if (error || !active) return
       }
       setDirectMessages((current) => current.map((item) => unreadIds.includes(item.id) ? { ...item, read_at: readAt } : item))
+      setDirectSummaries((current) => current.map((item) => item.peer_id === selectedPerson.id ? { ...item, unread_count: 0 } : item))
     }
     void markConversationRead()
     return () => { active = false }
-  }, [selectedPerson?.id, profile?.id, directMessages])
+  }, [selectedPerson?.id, profile?.id, directMessages, directSummaries])
   useEffect(() => { setStoryInteractions(readStoryInteractions(profile?.id)) }, [profile?.id])
   useEffect(() => { saveStoryInteractions(profile?.id, storyInteractions) }, [profile?.id, storyInteractions])
   useEffect(() => {
@@ -700,9 +732,17 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   }, [requestedSection?.id])
   const tabIndex = { feed: 0, discover: 1 }[section]
   function latestMessage(person) {
-    return [...directMessages].reverse().find((item) =>
-      (item.sender_id === profile?.id && item.recipient_id === person.id)
-      || (item.sender_id === person.id && item.recipient_id === profile?.id))
+    const summary = directSummaries.find((item) => item.peer_id === person.id)
+    return summary && { content: summary.last_content, created_at: summary.last_created_at }
+  }
+  function rememberDirectMessage(message) {
+    const peerId = message.sender_id === profile?.id ? message.recipient_id : message.sender_id
+    const key = directConversationKey(profile?.id, peerId)
+    const previous = directHistoryCache.get(key)?.data || []
+    const history = previous.some((item) => item.id === message.id) ? previous.map((item) => item.id === message.id ? { ...item, ...message } : item) : [...previous, message]
+    directHistoryCache.set(key, { data: history, expiresAt: Date.now() + 30_000 })
+    setDirectMessages((current) => current.some((item) => item.id === message.id) ? current.map((item) => item.id === message.id ? { ...item, ...message } : item) : [...current, message])
+    setDirectSummaries((current) => [{ peer_id: peerId, last_message_id: message.id, last_content: message.content, last_created_at: message.created_at, unread_count: message.recipient_id === profile?.id && !message.read_at ? 1 : 0 }, ...current.filter((item) => item.peer_id !== peerId)])
   }
   async function sendDirect(event) {
     event.preventDefault()
@@ -717,7 +757,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
       .insert({ sender_id: profile.id, recipient_id: selectedPerson.id, content }).select().single()
     if (error) onNotice('Não foi possível enviar a mensagem.')
     else {
-      setDirectMessages((current) => current.some((item) => item.id === data.id) ? current : [...current, data])
+      rememberDirectMessage(data)
       setDirectDraft('')
     }
     setSendingDirect(false)
@@ -952,7 +992,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
       </form>}
       {myStory && <button type="button" className="pc-story-compose-remove" onClick={() => void removeMyStory()}>Remover história atual</button>}
     </div></div>}
-    {expressionPicker && <ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickDirectExpression} onClose={() => setExpressionPicker(null)} />}
+    {expressionPicker && <Suspense fallback={null}><ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickDirectExpression} onClose={() => setExpressionPicker(null)} /></Suspense>}
     {storyPerson && <StoryViewer person={storyPerson} viewerId={profile?.id} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={replyStory} onLike={toggleStoryLike} onVote={voteStory} onMove={moveStory} onFinish={finishStory} onDelete={removeMyStory} onClose={() => setStoryPerson(null)} />}
   </section>
 }

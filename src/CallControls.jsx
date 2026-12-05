@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, HeadphoneOff, Headphones, Mic, MicOff, MonitorUp, Video } from 'lucide-react'
-import { readSettings, updateSetting } from './SettingsPanel.jsx'
+import { readSettings } from './settingsState.js'
+import { updateSetting } from './SettingsPanel.jsx'
 import './glass-tabs.css'
 import './call-controls.css'
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   AtSign, Bell, BellOff, Bookmark, CalendarDays, Camera, Check, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
@@ -10,14 +10,9 @@ import {
 import { accountAuth, hasSupabase as hasSupabaseConfigured, supabase as supabaseClient } from './supabase'
 import { forgetAccount, readAccounts, rememberAccount } from './accountSessions'
 import { useVoiceCall } from './useVoiceCall'
-import SettingsPanel, { applySettings, playSettingsSound, readSettings } from './SettingsPanel.jsx'
-import Soundboard from './Soundboard.jsx'
-import CallControls from './CallControls.jsx'
+import { applySettings, playSettingsSound, readSettings } from './settingsState.js'
 import SearchBar from './SearchBar.jsx'
-import ExpressionPicker from './ExpressionPicker.jsx'
-import Onboarding from './Onboarding.jsx'
 import { autoResizeTextarea } from './autoResize.js'
-import ServerSettings from './ServerSettings.jsx'
 import UserDock from './UserDock.jsx'
 import { activityIcon, activeActivity, useRichPresence } from './richPresence'
 import { registerCurrentDevice } from './deviceSessions'
@@ -25,17 +20,27 @@ import { cursorMoved, shouldAutoAway } from './idlePresence'
 import { profileWithPresence, useOnlinePresence } from './profilePresence'
 import { advanceSpotifyProgress, clampSpotifyProgress } from './spotifyPlayback.js'
 import { useAvatarImage } from './avatarImage.js'
-import CinemaChannel from './CinemaChannel.jsx'
 import { hasVideo, selectCallStage, sortCallParticipants } from './callStage.js'
 import { activeServerMembers, removeServerMember, upsertServerMember } from './serverMembers.js'
 import { groupMessageReactions, quickReactionEmojis, readRecentEmojis, rememberEmoji } from './messageReactions.js'
 import { CHANNEL_PERMISSION_GROUPS, EVERYONE_PERMISSIONS, OWNER_PERMISSIONS, hasPermission, isServerOwner, mergeRolePermissions, overwriteState, removeOverwrite, resolveChannelPermissions, setOverwriteState, upsertOverwrite } from './permissions.js'
 import { applyDiscordTemplate, fetchDiscordTemplate, templateCode } from './discordTemplate.js'
-import { inviteCodeFromText, fetchInvitePreview, serverInviteIsMember } from './serverInvite.js'
+import { inviteCodeFromText, serverInviteIsMember } from './serverInvite.js'
 import ServerInviteCard from './ServerInviteCard.jsx'
+import { createSignedUrlCached, fetchInvitePreviewsCached, fetchProfilesCached } from './queryCache.js'
+import { betaAccountsKey, betaAccountAction, readBetaAccounts } from './betaAccounts.js'
 
 import HomeHub from './HomeHub.jsx'
-import StoreView from './StoreView.jsx'
+
+const SettingsPanel = lazy(() => import('./SettingsPanel.jsx'))
+const Soundboard = lazy(() => import('./Soundboard.jsx'))
+const CallControls = lazy(() => import('./CallControls.jsx'))
+const ExpressionPicker = lazy(() => import('./ExpressionPicker.jsx'))
+const Onboarding = lazy(() => import('./Onboarding.jsx'))
+const ServerSettings = lazy(() => import('./ServerSettings.jsx'))
+const CinemaChannel = lazy(() => import('./CinemaChannel.jsx'))
+const StoreView = lazy(() => import('./StoreView.jsx'))
+const DeferredScreen = ({ children }) => <Suspense fallback={<div className="loading-page" aria-live="polite">Carregando...</div>}>{children}</Suspense>
 
 const alertLabels = { inherit: 'Usar padrão da categoria', all: 'Todas as mensagens', mentions: 'Apenas @menções', none: 'Nada' }
 const serverColors = ['#5865f2', '#0ea5e9', '#14b8a6', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#64748b']
@@ -99,18 +104,6 @@ const demoMessages = [
 const testerUser = { id: 'tester', username: 'Beta Tester', display_name: 'Beta Tester', status: 'online' }
 const testerMembers = [{ user_id: testerUser.id, role: 'owner', profiles: testerUser }]
 const testerMessages = demoMessages.map((message) => ({ ...message, author_id: testerUser.id, profiles: testerUser }))
-const betaAccountsKey = 'polcord.beta-accounts'
-function readBetaAccounts() {
-  try {
-    const rows = JSON.parse(localStorage.getItem(betaAccountsKey) || '[]')
-    return Array.isArray(rows) ? rows.filter((item) => item?.username && item?.id) : []
-  } catch { return [] }
-}
-function betaUserFromUsername(username) {
-  const display = String(username || '').trim().slice(0, 40)
-  const slug = display.toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')
-  return { id: `beta-${slug}`, username: display, display_name: display, status: 'online' }
-}
 function betaMessagesFor(user) { return demoMessages.map((message) => ({ ...message, author_id: user.id, profiles: user })) }
 const attachmentMimeByExtension = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
@@ -575,7 +568,7 @@ export default function App() {
     if (!hasSupabase || !pendingRequests.length) { setPendingProfiles({}); return undefined }
     let active = true
     const ids = [...new Set(pendingRequests.map((item) => item.requester_id))]
-    void supabase.from('profiles').select('id,username,display_name,avatar_url,status,custom_status,custom_status_emoji').in('id', ids).then(({ data, error }) => {
+    void fetchProfilesCached(supabase, ids, 'id,username,display_name,avatar_url,status,custom_status,custom_status_emoji').then(({ data, error }) => {
       if (!active || error) return
       setPendingProfiles(Object.fromEntries((data || []).map((item) => [item.id, item])))
     })
@@ -1056,9 +1049,9 @@ export default function App() {
     let active = true
     const codes = [...new Set(messages.map((item) => inviteCodeFromText(item.content)).filter(Boolean))]
     if (!codes.length) return undefined
-    void Promise.all(codes.map(async (code) => [code, await fetchInvitePreview(supabase, code)])).then((rows) => {
+    void fetchInvitePreviewsCached(supabase, codes).then((previews) => {
       if (!active) return
-      setInvitePreviews((current) => ({ ...current, ...Object.fromEntries(rows.filter(([, preview]) => preview)) }))
+      setInvitePreviews((current) => ({ ...current, ...previews }))
     })
     return () => { active = false }
   }, [messages])
@@ -1126,7 +1119,8 @@ export default function App() {
         }
         if (eventType === 'INSERT') {
           const insertVersion = eventVersion
-          const { data: person } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
+          const { data: people } = await fetchProfilesCached(supabase, [userId])
+          const person = people?.[0]
           if (!active || insertVersion !== eventVersion) return
           setMembers((current) => upsertServerMember(current, { ...row, profiles: person || {} }))
           return
@@ -1224,8 +1218,8 @@ export default function App() {
       const pollVotes = (votesResult.data || []).filter((vote) => vote.message_id === item.id)
       const reactions = (reactionsResult.data || []).filter((reaction) => reaction.message_id === item.id)
       if (!item.attachment_path) return { ...item, pollOptions, pollVotes, reactions }
-      const { data: signed, error: signError } = await supabase.storage.from('chat-attachments').createSignedUrl(item.attachment_path, 1800)
-      return { ...item, pollOptions, pollVotes, reactions, attachmentUrl: signError ? null : signed.signedUrl }
+      const attachmentUrl = await createSignedUrlCached(supabase, 'chat-attachments', item.attachment_path, 1800)
+      return { ...item, pollOptions, pollVotes, reactions, attachmentUrl }
     }))
     if (version === messageLoadVersionRef.current) {
       setMessages(enriched)
@@ -2039,16 +2033,13 @@ export default function App() {
   }
 
   async function authenticateBeta(username, create) {
-    const nextUser = betaUserFromUsername(username)
-    if (nextUser.username.length < 2) return notify('Use pelo menos 2 caracteres no nome de usuário.')
     const accounts = readBetaAccounts()
-    const exists = accounts.some((account) => account.id === nextUser.id)
-    if (create && exists) return notify('Essa conta beta já existe. Entre usando o nome dela.')
-    if (!create && !exists) return notify('Conta beta não encontrada. Crie essa conta primeiro.')
+    const result = betaAccountAction(username, accounts, create)
+    if (result.error) return notify(result.error)
     if (create) {
-      try { localStorage.setItem(betaAccountsKey, JSON.stringify([...accounts, nextUser])) } catch { return notify('Não foi possível salvar a conta beta neste aparelho.') }
+      try { localStorage.setItem(betaAccountsKey, JSON.stringify([...accounts, result.user])) } catch { return notify('Não foi possível salvar a conta beta neste aparelho.') }
     }
-    enableBetaMode(accounts.find((account) => account.id === nextUser.id) || nextUser)
+    enableBetaMode(result.user)
   }
 
   function disableBetaMode() {
@@ -2099,7 +2090,7 @@ export default function App() {
 
   if (!authReady) return <div className="loading-page">Carregando Vision X...</div>
   if (hasSupabase && onboarding && session) return <>
-    <Onboarding user={user} profile={profile} onNotice={notify} onComplete={() => { setOnboarding(false); setHomeOpen(true); setDialog(null) }} />
+    <DeferredScreen><Onboarding user={user} profile={profile} onNotice={notify} onComplete={() => { setOnboarding(false); setHomeOpen(true); setDialog(null) }} /></DeferredScreen>
     {notice && <div className="toast">{notice}</div>}
   </>
   if (hasSupabase && (!session || addingAccount)) return <><AuthScreen onNotice={notify} onAuthenticated={addAccountSession} onTester={addingAccount ? null : enableTesterMode} onBetaLogin={addingAccount ? null : authenticateBeta} onCancel={session && addingAccount ? () => setAddingAccount(false) : null} switchingAccount={addingAccount} />{notice && <div className="toast">{notice}</div>}</>
@@ -2170,7 +2161,7 @@ export default function App() {
         <button className="pc-rail-action" aria-label="Loja" title="Loja" onClick={() => setStoreOpen(true)}><Store size={20} /></button>
       </nav>
 
-      {storeOpen && <StoreView profile={profile} onClose={() => setStoreOpen(false)} onNotice={notify} onAcquire={applyStoreDecoration} />}
+      {storeOpen && <DeferredScreen><StoreView profile={profile} onClose={() => setStoreOpen(false)} onNotice={notify} onAcquire={applyStoreDecoration} /></DeferredScreen>}
 
       {homeOpen && <HomeHub servers={servers} profile={profile} profileDecoration={profileAppearance.decoration} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} friendIds={friendIds} blockedIds={blockedIds} sentRequests={sentRequests} incomingRequests={incomingRequests} pendingRequests={pendingRequests.map((request) => ({ ...request, profile: pendingProfiles[request.requester_id] }))} onSendFriendRequest={sendFriendRequest} onRespondFriendRequest={respondFriendRequest} onCancelFriendRequest={cancelFriendRequest} onToggleBlock={toggleBlock} onUnreadChange={handleHomeUnread} onJoinServer={joinServer} onOpenServer={(targetId) => { setServerId(targetId); setHomeOpen(false); setMobileNav(false) }} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => { setMobileNav(false); setShowMembers(false); setProfileOpen((open) => !open) }} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} />}
 
@@ -2220,7 +2211,7 @@ export default function App() {
       </aside>
 
       <main className="main pc-main">
-        {isCinemaChannel(channel) ? <CinemaChannel channel={channel} call={call} onOpenChannels={() => setMobileNav(true)} onNotice={notify} />
+        {isCinemaChannel(channel) ? <DeferredScreen><CinemaChannel channel={channel} call={call} onOpenChannels={() => setMobileNav(true)} onNotice={notify} /></DeferredScreen>
           : channel?.type === 'voice' ? <div className="pc-voice-layout"><div className="pc-voice-page">
           <div className="pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Volume2 size={20} /><b>{channel.name}</b><div className="pc-head-spacer" /><button className={`pc-icon ${voiceChatOpen ? 'active' : ''}`} title="Chat do canal" aria-label="Abrir chat do canal" aria-pressed={voiceChatOpen} onClick={() => setVoiceChatOpen((open) => !open)}><MessagesSquare size={19} /></button>{can('manage_channels') && <button className="pc-icon" title="Configurações do canal" aria-label="Configurações do canal" onClick={() => channelAction('edit', channel)}><Cog size={19} /></button>}</div>
           <div className={`pc-voice-content ${callStage ? 'has-stage' : ''}`} data-participant-count={callParticipantCount || undefined} style={{ '--pc-call-columns': callGridColumns, '--pc-call-rows': callGridRows }}>
@@ -2233,7 +2224,7 @@ export default function App() {
               {!callStage && peer.videoActive !== false && peer.videoReady !== false && hasVideo(peer.stream) && <video ref={(el) => { if (el && el.srcObject !== peer.stream) el.srcObject = peer.stream }} autoPlay muted playsInline />}
             </div>)}</div></> : <div className="pc-voice-empty"><Volume2 size={30} /><h2>{call.connecting ? 'Conectando à chamada...' : 'Entre na chamada de voz'}</h2><p>{channel.name}</p><button className="primary-button" disabled={call.connecting || !can('connect')} onClick={() => void call.join(channel.id)}>{call.connecting ? 'Aguarde...' : can('connect') ? 'Entrar na chamada' : 'Você não pode entrar nesta chamada'}</button></div>}
           </div>
-          {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><CallControls call={call} onChange={onCallTabChange} onNotice={notify} /><button className="pc-call-hangup" onClick={() => void call.leave()} title="Encerrar chamada" aria-label="Encerrar chamada"><span className="pc-hangup-icon" aria-hidden="true" /></button></div>}
+          {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><DeferredScreen><CallControls call={call} onChange={onCallTabChange} onNotice={notify} /></DeferredScreen><button className="pc-call-hangup" onClick={() => void call.leave()} title="Encerrar chamada" aria-label="Encerrar chamada"><span className="pc-hangup-icon" aria-hidden="true" /></button></div>}
         </div>{voiceChatOpen && VoiceChatPanel()}</div>
           : <div className="chat pc-chat"><div className="chat-head pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Hash size={21} /><b className="chat-title">{channel?.name || 'Selecione um canal'}</b><span className="chat-topic">{server?.name}</span><div className="pc-head-spacer" /><button className="pc-icon" title="Notificações" onClick={() => notify('Configurações de notificação disponíveis por canal.')}><Bell size={19} /></button><button className={`pc-icon ${pinnedPanelOpen ? 'active' : ''}`} title="Mensagens fixadas" aria-label="Mensagens fixadas" aria-pressed={pinnedPanelOpen} onClick={() => setPinnedPanelOpen((open) => !open)}><Pin size={19} /></button><button className="pc-icon" title="Membros" aria-pressed={showMembers} onClick={() => setShowMembers(!showMembers)}><Users size={19} /></button><div className="pc-search"><Search size={16} /><SearchBar icon={false} placeholder={`Buscar em ${server?.name || 'Vision X'}`} value={search} onValueChange={setSearch} /></div>{pinnedPanelOpen && <div className="pc-pinned-panel"><header><Pin size={16} /><strong>Mensagens fixadas</strong></header>{pinnedMessageIds.length ? pinnedMessageIds.map((id) => { const pinned = messages.find((item) => item.id === id); return pinned ? <button type="button" key={id} onClick={() => { setPinnedPanelOpen(false); document.getElementById(`message-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}><span>{displayName(pinned.profiles)}</span><small>{pinned.content || pinned.attachment_name || 'Mensagem com anexo'}</small></button> : null }) : <p>Este canal não tem mensagens fixadas.</p>}</div>}</div>
             <div key={channelId || 'empty-channel'} className="messages pc-messages"><div className="pc-chat-intro"><div className="pc-intro-symbol"><Hash size={27} /></div><h1>Bem-vindo a #{channel?.name || 'geral'}!</h1><p>Este é o começo deste canal.</p></div><div className={`pc-messages-content ${filteredMessages.length ? 'has-content' : ''}`}>{filteredMessages.map((item, index) => {
@@ -2331,23 +2322,23 @@ export default function App() {
       </fieldset>}<hr />
       {can('manage_channels') && <><button onClick={() => channelAction('edit', context.channel)}>Editar canal</button><button onClick={() => channelAction('duplicate', context.channel)}>Duplicar canal</button><button onClick={() => { setContext(null); setDialog({ kind: 'channel', type: isCinemaChannel(context.channel) ? 'cinema' : context.channel.type, value: isCinemaChannel(context.channel) ? 'Modo Cinema' : '' }) }}>Criar canal de {isCinemaChannel(context.channel) ? 'cinema' : context.channel.type === 'voice' ? 'voz' : 'texto'}</button><button className="danger" onClick={() => channelAction('delete', context.channel)}>Excluir canal</button></>}
     </div>}
-    {expressionPicker && <ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickExpression} onClose={() => setExpressionPicker(null)} />}
+    {expressionPicker && <DeferredScreen><ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickExpression} onClose={() => setExpressionPicker(null)} /></DeferredScreen>}
     {MessageMenu()}
-    {serverSettingsOpen && <ServerSettings server={server} canManage={canManage} perms={myPerms} roleEditor={roleEditor} members={activeMembers} userId={user?.id} onClose={() => setServerSettingsOpen(false)} onNotice={notify} onServersChanged={loadServers} onRolesChanged={loadServers} onCreateInvite={createInvite} />}
+    {serverSettingsOpen && <DeferredScreen><ServerSettings server={server} canManage={canManage} perms={myPerms} roleEditor={roleEditor} members={activeMembers} userId={user?.id} onClose={() => setServerSettingsOpen(false)} onNotice={notify} onServersChanged={loadServers} onRolesChanged={loadServers} onCreateInvite={createInvite} /></DeferredScreen>}
     <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html?v=20261130k" onLoad={(event) => {
       profileEditorLoadedRef.current = true
       const editorProfile = profile || (!hasSupabase ? { id: user?.id || 'demo', username: user?.user_metadata?.username || 'usuario', display_name: user?.user_metadata?.display_name || 'Usuário', status: 'online' } : null)
       if (editorProfile?.id) event.currentTarget.contentWindow?.postMessage({ type: 'polcord-profile-init', profile: { ...editorProfile, activityIcon: activityIcon(editorProfile) } }, location.origin)
     }} /></div>
-    {soundboardOpen && call.joined && <Soundboard anchorRef={soundboardTriggerRef} serverId={serverId} serverName={server?.name || 'Servidor'} userId={user?.id} canManage={canManage} onClose={() => setSoundboardOpen(false)} onNotice={notify} onPlay={call.playRegisteredSound} onVolumeChange={setSoundboardVolume} />}
-    {dialog?.kind === 'settings' && <SettingsPanel profile={profile} appearance={profileAppearance} onClose={() => setDialog(null)} onEditProfile={() => { setDialog(null); setProfileEditorOpen(true) }} onLogout={() => leaveAccount()} onDeleteAccount={deleteAccount} ownedServers={servers.filter((item) => item.owner_id === user?.id)} onNotice={notify} onNameChange={async (value) => {
+    {soundboardOpen && call.joined && <DeferredScreen><Soundboard anchorRef={soundboardTriggerRef} serverId={serverId} serverName={server?.name || 'Servidor'} userId={user?.id} canManage={canManage} onClose={() => setSoundboardOpen(false)} onNotice={notify} onPlay={call.playRegisteredSound} onVolumeChange={setSoundboardVolume} /></DeferredScreen>}
+    {dialog?.kind === 'settings' && <DeferredScreen><SettingsPanel profile={profile} appearance={profileAppearance} onClose={() => setDialog(null)} onEditProfile={() => { setDialog(null); setProfileEditorOpen(true) }} onLogout={() => leaveAccount()} onDeleteAccount={deleteAccount} ownedServers={servers.filter((item) => item.owner_id === user?.id)} onNotice={notify} onNameChange={async (value) => {
       if (!requireBackend()) return false
       const { error } = await supabase.from('profiles').update({ display_name: value }).eq('id', user.id)
       if (error) { notify(error.message); return false }
       setProfile((current) => ({ ...current, display_name: value }))
       notify('Nome atualizado')
       return true
-    }} />}
+    }} /></DeferredScreen>}
     {dialog && dialog.kind !== 'settings' && <Dialog dialog={dialog} serverRoles={serverRoles} members={visibleMembers} onClose={() => setDialog(null)} onNotice={notify} onSubmit={async (value, extra) => {
       if (dialog.kind === 'server') return createServer(value, extra.icon, extra.color, extra.template)
       if (dialog.kind === 'join') return joinServer(value)
