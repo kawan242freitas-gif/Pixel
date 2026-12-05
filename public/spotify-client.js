@@ -11,6 +11,9 @@
     return value.startsWith('%') ? '' : value
   }
   const redirectUri = () => `${location.origin}/spotify/callback`
+  const readAuthValue = key => sessionStorage.getItem(key) || localStorage.getItem(key)
+  const saveAuthValue = (key, value) => { sessionStorage.setItem(key, value); localStorage.setItem(key, value) }
+  const removeAuthValue = key => { sessionStorage.removeItem(key); localStorage.removeItem(key) }
   const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
   const random = size => {
     const bytes = new Uint8Array(size)
@@ -31,9 +34,9 @@
     const verifier = random(64)
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
     const state = random(24)
-    sessionStorage.setItem(verifierKey, verifier)
-    sessionStorage.setItem(stateKey, state)
-    sessionStorage.setItem(returnPathKey, `${location.pathname}${location.search}${location.hash}`)
+    saveAuthValue(verifierKey, verifier)
+    saveAuthValue(stateKey, state)
+    saveAuthValue(returnPathKey, `${location.pathname}${location.search}${location.hash}`)
     const url = new URL('https://accounts.spotify.com/authorize')
     url.search = new URLSearchParams({
       client_id: clientId(),
@@ -52,8 +55,8 @@
     if (params.get('error')) throw new Error('A conexão com o Spotify foi cancelada.')
     const code = params.get('code')
     const state = params.get('state')
-    const expectedState = sessionStorage.getItem(stateKey)
-    const verifier = sessionStorage.getItem(verifierKey)
+    const expectedState = readAuthValue(stateKey)
+    const verifier = readAuthValue(verifierKey)
     if (!code || !state || state !== expectedState || !verifier) throw new Error('Não foi possível validar a conexão com o Spotify.')
     const response = await fetch('https://accounts.spotify.com/api/token', {
       method: 'POST',
@@ -69,10 +72,10 @@
     const data = await response.json().catch(() => ({}))
     if (!response.ok || !data.access_token) throw new Error('O Spotify não autorizou a conexão.')
     saveToken({ accessToken: data.access_token, refreshToken: data.refresh_token || '', expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000 })
-    const returnPath = sessionStorage.getItem(returnPathKey) || '/'
-    sessionStorage.removeItem(verifierKey)
-    sessionStorage.removeItem(stateKey)
-    sessionStorage.removeItem(returnPathKey)
+    const returnPath = readAuthValue(returnPathKey) || '/'
+    removeAuthValue(verifierKey)
+    removeAuthValue(stateKey)
+    removeAuthValue(returnPathKey)
     return returnPath
   }
 
