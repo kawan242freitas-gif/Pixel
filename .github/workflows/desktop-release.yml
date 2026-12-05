@@ -42,8 +42,20 @@ jobs:
             npm version $Matches[1] --no-git-tag-version
           }
           npm ci
+      - name: Build Windows installer
+        working-directory: desktop
+        run: npm run dist -- --publish never
       - name: Publish Windows release
         working-directory: desktop
+        shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run dist -- --publish always
+        run: |
+          $assets = @(Get-ChildItem -Path "..\dist\desktop" -File | Select-Object -ExpandProperty FullName)
+          if ($assets.Count -eq 0) {
+            throw "Nenhum artefato foi gerado em dist/desktop."
+          }
+          & gh release create $env:GITHUB_REF_NAME @assets --title "POLCORD $env:GITHUB_REF_NAME" --generate-notes
+          if ($LASTEXITCODE -ne 0) {
+            throw "Falha ao publicar o Release do desktop."
+          }
