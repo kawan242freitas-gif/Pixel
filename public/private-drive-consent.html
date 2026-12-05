@@ -1,0 +1,75 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Vision X | Backup no Google Drive</title></head>
+<body style="color:#eee;background:#141216;font:17px system-ui;padding:24px">
+<h1>Backup do Vision X</h1><p>Permita o acesso somente à pasta de backups do Vision X no seu Drive.</p>
+<button id="authorize" disabled>Autorizar Google Drive</button><p id="status" role="status">Carregando configuração…</p>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script type="module">
+
+const nonce = location.hash.slice(1)
+history.replaceState(null,'',location.pathname)
+const status = document.getElementById('status')
+const button = document.getElementById('authorize')
+const openerWindow = window.opener
+const scope = 'https://www.googleapis.com/auth/drive.appdata'
+const report = (origin, type, extra = {}) => openerWindow?.postMessage({ nonce, type, ...extra }, origin)
+const show = message => { status.textContent = message }
+
+try {
+  const config = await fetch('./private-drive-config.json',{ cache:'no-store', redirect:'error' }).then(response => {
+    if (!response.ok) throw new Error('config')
+    return response.json()
+  })
+  const app = new URL(config.appOrigin)
+  if (app.protocol !== 'https:' || app.origin !== config.appOrigin || app.origin === location.origin ||
+    !/^[0-9]+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(config.googleClientId)) throw new Error('config')
+
+  if (!openerWindow || !/^[a-f0-9-]{36}$/.test(nonce)) {
+    show('Abra Configurações → Backup no Vision X e toque em Autorizar Google Drive.')
+    const link = document.createElement('a')
+    link.href = app.origin
+    link.textContent = 'Voltar ao Vision X'
+    link.style.color = '#9dc6ff'
+    status.after(link)
+  } else {
+    show('Conectando esta janela ao Vision X…')
+    let ready = false
+    const receiver = event => {
+      if (event.origin !== app.origin || event.source !== openerWindow || event.data?.type !== 'vision-x-drive-init' || event.data?.nonce !== nonce) return
+      ready = true
+      clearInterval(retry)
+      clearTimeout(deadline)
+      window.removeEventListener('message', receiver)
+      show('Agora toque em Autorizar Google Drive.')
+      button.disabled = false
+    }
+    window.addEventListener('message',receiver)
+    const retry = setInterval(() => report(app.origin,'vision-x-drive-ready'), 650)
+    const deadline = setTimeout(() => {
+      if (ready) return
+      clearInterval(retry)
+      window.removeEventListener('message', receiver)
+      show('Não foi possível conectar as duas janelas. Abra o Vision X no Safari ou no Chrome e tente por lá.')
+    }, 15000)
+    report(app.origin,'vision-x-drive-ready')
+
+    button.onclick = () => {
+      if (!ready) return
+      if (!window.google?.accounts?.oauth2) { show('O Google ainda está carregando. Tente novamente.'); return }
+      const oauth = google.accounts.oauth2.initTokenClient({
+        client_id: config.googleClientId, scope, include_granted_scopes:false,
+        callback: response => {
+          if (response.access_token && google.accounts.oauth2.hasGrantedAllScopes(response,scope)) report(app.origin,'vision-x-drive-token',{ token:response.access_token })
+          else report(app.origin,'vision-x-drive-error')
+        },
+        error_callback: error => report(app.origin,'vision-x-drive-error',{ code:error?.type === 'popup_failed_to_open' ? 'popup' : 'denied' }),
+      })
+      oauth.requestAccessToken({ prompt:'select_account' })
+    }
+  }
+} catch { show('A configuração do Google Drive não está disponível neste momento.') }
+</script>
+</body></html>
+
+
+

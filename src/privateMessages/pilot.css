@@ -1,0 +1,9 @@
+.vx-pilot{overflow:auto;max-height:100dvh;width:min(920px,100%);margin:auto;padding:24px;box-sizing:border-box;color:#f7f7ff}
+.vx-pilot a{color:#94c6ff}.vx-pilot code{overflow-wrap:anywhere}.vx-pilot details{margin:16px 0;padding:12px;border:1px solid #ffffff44;border-radius:9px}
+.vx-pilot-row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}.vx-pilot input:not([type=file]),.vx-pilot textarea,.vx-pilot select,.vx-pilot button{color:#fff;background:#272839;border:1px solid #ffffff44;padding:9px;border-radius:6px}.vx-pilot button:disabled{opacity:.5}.vx-pilot input,.vx-pilot textarea{min-width:150px;flex:1}.vx-pilot button{cursor:pointer}
+.vx-pilot-chat{border:1px solid #ffffff33;padding:12px;border-radius:8px;max-height:32vh;overflow:auto;min-height:50px}.vx-pilot-chat article p{white-space:pre-wrap;overflow-wrap:anywhere}.vx-pilot-chat article small{color:#aabdff}
+.vx-backup{padding:12px 0}.vx-backup h2,.vx-backup h3{margin:10px 0}.vx-backup p{margin:8px 0}.vx-backup-files{padding-left:20px}.vx-backup-files li{margin:5px 0}
+.vx-backup input:not([type=file]),.vx-backup button{color:inherit;border:1px solid #ffffff44;border-radius:6px;background:#272839;color:white;padding:9px}.vx-backup input{min-width:min(180px,100%)}.vx-backup button:disabled{opacity:.55}
+
+
+

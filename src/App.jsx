@@ -2389,7 +2389,7 @@ export default function App() {
       if (editorProfile?.id) event.currentTarget.contentWindow?.postMessage({ type: 'polcord-profile-init', profile: { ...editorProfile, activityIcon: activityIcon(editorProfile) } }, location.origin)
     }} /></div>
     {soundboardOpen && call.joined && <DeferredScreen><Soundboard anchorRef={soundboardTriggerRef} serverId={serverId} serverName={server?.name || 'Servidor'} userId={user?.id} canManage={canManage} onClose={() => setSoundboardOpen(false)} onNotice={notify} onPlay={call.playRegisteredSound} onVolumeChange={setSoundboardVolume} /></DeferredScreen>}
-    {dialog?.kind === 'settings' && <DeferredScreen><SettingsPanel profile={profile} appearance={profileAppearance} onClose={() => setDialog(null)} onEditProfile={() => { setDialog(null); setProfileEditorOpen(true) }} onLogout={() => leaveAccount()} onDeleteAccount={deleteAccount} ownedServers={servers.filter((item) => item.owner_id === user?.id)} onNotice={notify} onNameChange={async (value) => {
+    {dialog?.kind === 'settings' && <DeferredScreen><SettingsPanel profile={profile} backupAccountId={session?.user?.id} backupAuthUser={session?.user} appearance={profileAppearance} onClose={() => setDialog(null)} onEditProfile={() => { setDialog(null); setProfileEditorOpen(true) }} onLogout={() => leaveAccount()} onDeleteAccount={deleteAccount} ownedServers={servers.filter((item) => item.owner_id === user?.id)} onNotice={notify} onNameChange={async (value) => {
       if (!requireBackend()) return false
       const { error } = await supabase.from('profiles').update({ display_name: value }).eq('id', user.id)
       if (error) { notify(error.message); return false }
