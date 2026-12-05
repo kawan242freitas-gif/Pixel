@@ -445,8 +445,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-profile-music-topline a { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 7px; color: #c9afb5; }
 .pc-profile-music-topline a:hover { background: #ffffff12; color: #fff; }
 .pc-profile-music-track { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.pc-profile-music-art { width: 58px; height: 58px; flex: none; }
-.pc-profile-music-art > img, .pc-profile-music-art > .pc-profile-music-art-fallback { width: 100%; height: 100%; }
+.pc-profile-music-art { width: 58px; height: 58px; flex: none; overflow: hidden; border-radius: 9px; }
+.pc-profile-music-art > img, .pc-profile-music-art > .pc-profile-music-art-fallback { width: 100%; height: 100%; border-radius: inherit; }
 .pc-profile-music-card > img, .pc-profile-music-art-fallback { display: grid; place-items: center; width: 40px; height: 40px; flex: none; object-fit: cover; border-radius: 7px; background: #18181b; }
 .pc-profile-music-art-fallback { color: #1ed760; font-size: 22px; }
 .pc-profile-music-info { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
