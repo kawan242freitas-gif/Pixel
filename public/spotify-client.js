@@ -123,6 +123,7 @@
       channel: (item.artists || []).map(artist => artist.name).join(', ') || 'Spotify',
       imageUrl: item.album?.images?.[0]?.url || '',
       externalUrl: item.external_urls?.spotify || '',
+      progressSeconds: Math.max(0, Math.floor(Number(data.progress_ms || 0) / 1000)),
       durationSeconds: Math.max(1, Math.floor(Number(item.duration_ms || 0) / 1000)),
       startSeconds: 0,
       clipSeconds: 30,

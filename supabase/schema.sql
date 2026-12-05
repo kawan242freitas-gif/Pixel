@@ -20,6 +20,8 @@ create table public.profiles (
   music_channel text,
   music_image_url text,
   music_external_url text,
+  music_progress_seconds integer not null default 0 check (music_progress_seconds between 0 and 86400),
+  music_is_playing boolean not null default false,
   music_start_seconds integer not null default 0 check (music_start_seconds between 0 and 86400),
   music_clip_seconds integer not null default 30 check (music_clip_seconds between 1 and 30),
   music_duration_seconds integer check (music_duration_seconds is null or music_duration_seconds between 1 and 86400),

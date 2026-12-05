@@ -181,7 +181,7 @@ function ProfileMusicPlayer({ music, ownerName }) {
   const fallbackTitle = music.provider === 'spotify' ? 'Música do Spotify' : 'Vídeo do YouTube'
   const title = new DOMParser().parseFromString(music.title || fallbackTitle, 'text/html').body.textContent || fallbackTitle
   const channel = new DOMParser().parseFromString(music.channel || (music.provider === 'spotify' ? 'Spotify' : 'YouTube'), 'text/html').body.textContent || (music.provider === 'spotify' ? 'Spotify' : 'YouTube')
-  const formatTime = (seconds) => Number.isFinite(seconds) && seconds > 0 ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : '--:--'
+  const formatTime = (seconds) => Number.isFinite(seconds) && seconds >= 0 ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : '--:--'
   if (music.provider === 'spotify') {
     const duration = Number(music.durationSeconds) > 0 ? music.durationSeconds : 0
     const progress = duration ? Math.min(duration, Math.max(0, Number(music.progressSeconds) || 0)) : 0
@@ -323,7 +323,7 @@ export default function App() {
     const localMusic = savedAppearance(profile.id).music
     const fallback = localMusic?.videoId === profile.music_video_id ? localMusic : null
     const hasMusic = Object.prototype.hasOwnProperty.call(profile, 'music_video_id') || Object.prototype.hasOwnProperty.call(profile, 'music_provider')
-    const music = hasMusic ? cleanAppearance({ music: profile.music_provider === 'spotify' ? { provider: 'spotify', spotifyId: profile.music_spotify_id, title: profile.music_title || '', channel: profile.music_channel || '', imageUrl: profile.music_image_url || '', externalUrl: profile.music_external_url || '', durationSeconds: profile.music_duration_seconds } : profile.music_video_id ? { provider: 'youtube', videoId: profile.music_video_id, title: profile.music_title || '', channel: profile.music_channel || '', clipSeconds: profile.music_clip_seconds ?? fallback?.clipSeconds, startSeconds: profile.music_start_seconds ?? fallback?.startSeconds, durationSeconds: profile.music_duration_seconds ?? fallback?.durationSeconds, lyricsOverride: profile.music_lyrics_override ?? fallback?.lyricsOverride } : null }).music : undefined
+    const music = hasMusic ? cleanAppearance({ music: profile.music_provider === 'spotify' ? { provider: 'spotify', spotifyId: profile.music_spotify_id, title: profile.music_title || '', channel: profile.music_channel || '', imageUrl: profile.music_image_url || '', externalUrl: profile.music_external_url || '', progressSeconds: profile.music_progress_seconds, isPlaying: profile.music_is_playing, durationSeconds: profile.music_duration_seconds } : profile.music_video_id ? { provider: 'youtube', videoId: profile.music_video_id, title: profile.music_title || '', channel: profile.music_channel || '', clipSeconds: profile.music_clip_seconds ?? fallback?.clipSeconds, startSeconds: profile.music_start_seconds ?? fallback?.startSeconds, durationSeconds: profile.music_duration_seconds ?? fallback?.durationSeconds, lyricsOverride: profile.music_lyrics_override ?? fallback?.lyricsOverride } : null }).music : undefined
     setProfileAppearance(current => ({
       ...current,
       ...(Object.prototype.hasOwnProperty.call(profile, 'pronouns') ? { pronouns: profile.pronouns || '' } : {}),
@@ -331,7 +331,7 @@ export default function App() {
       ...(Object.prototype.hasOwnProperty.call(profile, 'bio') ? { bio: profile.bio || '' } : {}),
       ...(hasMusic ? { music } : {}),
     }))
-  }, [profile?.id, profile?.pronouns, profile?.profile_tag, profile?.bio, profile?.music_provider, profile?.music_video_id, profile?.music_spotify_id, profile?.music_title, profile?.music_channel, profile?.music_image_url, profile?.music_external_url, profile?.music_clip_seconds, profile?.music_start_seconds, profile?.music_duration_seconds, profile?.music_lyrics_override])
+  }, [profile?.id, profile?.pronouns, profile?.profile_tag, profile?.bio, profile?.music_provider, profile?.music_video_id, profile?.music_spotify_id, profile?.music_title, profile?.music_channel, profile?.music_image_url, profile?.music_external_url, profile?.music_progress_seconds, profile?.music_is_playing, profile?.music_clip_seconds, profile?.music_start_seconds, profile?.music_duration_seconds, profile?.music_lyrics_override])
   const spotifySyncRef = useRef('')
   useEffect(() => {
     spotifySyncRef.current = ''
@@ -340,13 +340,22 @@ export default function App() {
     async function syncSpotifyMusic() {
       try {
         const music = await window.PolcordSpotify.currentPlayback()
-        if (cancelled || !music?.spotifyId || spotifySyncRef.current === music.spotifyId) return
-        const changes = { music_provider: 'spotify', music_spotify_id: music.spotifyId, music_video_id: null, music_title: music.title, music_channel: music.channel, music_image_url: music.imageUrl || null, music_external_url: music.externalUrl || null, music_duration_seconds: music.durationSeconds || null }
-        const { error } = await supabase.from('profiles').update(changes).eq('id', user.id)
-        if (error || cancelled) return
-        spotifySyncRef.current = music.spotifyId
-        setProfile(current => ({ ...current, ...changes }))
-        setMembers(current => current.map(member => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...changes } } : member))
+        if (cancelled || !music?.spotifyId) return
+        const playbackState = { music_progress_seconds: music.progressSeconds, music_is_playing: music.isPlaying }
+        const sameTrack = spotifySyncRef.current === music.spotifyId
+        if (!sameTrack) {
+          const changes = { music_provider: 'spotify', music_spotify_id: music.spotifyId, music_video_id: null, music_title: music.title, music_channel: music.channel, music_image_url: music.imageUrl || null, music_external_url: music.externalUrl || null, music_duration_seconds: music.durationSeconds || null }
+          const { error } = await supabase.from('profiles').update(changes).eq('id', user.id)
+          if (error || cancelled) return
+          spotifySyncRef.current = music.spotifyId
+          setProfile(current => ({ ...current, ...changes, ...playbackState }))
+          setMembers(current => current.map(member => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...changes, ...playbackState } } : member))
+          void supabase.from('profiles').update(playbackState).eq('id', user.id)
+          return
+        }
+        setProfile(current => ({ ...current, ...playbackState }))
+        setMembers(current => current.map(member => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...playbackState } } : member))
+        void supabase.from('profiles').update(playbackState).eq('id', user.id)
       } catch { /* Spotify pode não estar tocando ou estar indisponível. */ }
     }
     void syncSpotifyMusic()
@@ -593,7 +602,7 @@ export default function App() {
     const availableRoles = serverRoles.filter((role) => !role.is_everyone && !assignedIds.has(role.id)
       && String(role.name || '').toLocaleLowerCase('pt-BR').includes(roleSearch.toLocaleLowerCase('pt-BR')))
     const music = person.music_provider === 'spotify' && /^[A-Za-z0-9]{10,40}$/.test(person.music_spotify_id || '') ? {
-      provider: 'spotify', spotifyId: person.music_spotify_id, title: person.music_title, channel: person.music_channel, imageUrl: person.music_image_url, externalUrl: person.music_external_url, durationSeconds: person.music_duration_seconds,
+      provider: 'spotify', spotifyId: person.music_spotify_id, title: person.music_title, channel: person.music_channel, imageUrl: person.music_image_url, externalUrl: person.music_external_url, progressSeconds: person.music_progress_seconds, isPlaying: person.music_is_playing, durationSeconds: person.music_duration_seconds,
     } : /^[A-Za-z0-9_-]{11}$/.test(person.music_video_id || '') ? {
       provider: 'youtube', videoId: person.music_video_id, title: person.music_title, channel: person.music_channel,
       clipSeconds: person.music_clip_seconds, startSeconds: person.music_start_seconds, durationSeconds: person.music_duration_seconds,
