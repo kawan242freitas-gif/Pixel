@@ -6,7 +6,7 @@ import { createPilot } from './transport.js'
 import { ID } from './envelopes.js'
 import './pilot.css'
 
-export default function Pilot({ client, accountId }) {
+export default function Pilot({ client, accountId, indexedDB }) {
   const [pilot,setPilot]=useState(null), [kind,setKind]=useState('dm'), [scope,setScope]=useState('')
   const [room,setRoom]=useState(null), [roster,setRoster]=useState([]), [pending,setPending]=useState([])
   const [messages,setMessages]=useState([]), [draft,setDraft]=useState(''), [verify,setVerify]=useState('')
@@ -90,7 +90,7 @@ export default function Pilot({ client, accountId }) {
     <a href="/">Voltar ao Vision X</a>
     <h1>Laboratório de mensagens privadas</h1>
     <p>Teste separado. Só texto, sem histórico antigo. Confirme os códigos dos aparelhos por outro meio antes de conversar.</p>
-    {!pilot && <button disabled={busy} onClick={() => void run(async () => setPilot(await createPilot({accountId,client})))}>Ativar neste aparelho</button>}
+    {!pilot && <button disabled={busy} onClick={() => void run(async () => setPilot(await createPilot({accountId,client,indexedDB})))}>Ativar neste aparelho</button>}
     {notice && <p role="status">{notice}</p>}
     {pilot && <>
       <details open><summary>Seu código de verificação</summary><p>Compartilhe este código público com quem vai testar contigo. Não é a chave do backup.</p>

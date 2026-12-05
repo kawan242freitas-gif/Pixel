@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import AppErrorBoundary from './AppErrorBoundary.jsx'
@@ -28,5 +28,7 @@ try {
 if (window.polcordDesktop?.isDesktop) document.documentElement.dataset.desktop = 'true'
 
 const isDriveQa = location.pathname === '/backup-drive-qa' && !!import.meta.env.VITE_PRIVATE_DRIVE_CONSENT_URL
-const rootView = isDriveQa ? <DriveQaCheck /> : window.location.pathname === '/spotify/callback' ? <SpotifyCallback /> : <AppErrorBoundary><App /></AppErrorBoundary>
+const PrivateChatQa = lazy(() => import('./privateMessages/QaPilotLogin.jsx'))
+const isPrivateChatQa = location.pathname === '/mensagens-privadas-qa' && import.meta.env.VITE_PRIVATE_CHAT_PILOT === 'qa-only'
+const rootView = isPrivateChatQa ? <Suspense fallback={<div>Carregando QA…</div>}><PrivateChatQa /></Suspense> : isDriveQa ? <DriveQaCheck /> : window.location.pathname === '/spotify/callback' ? <SpotifyCallback /> : <AppErrorBoundary><App /></AppErrorBoundary>
 createRoot(document.getElementById('root')).render(rootView)
