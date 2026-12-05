@@ -7,13 +7,12 @@ mensagens do app. Inclui texto recente (até 250 DMs e 250 mensagens de canais;
 configurar a data de início) e não baixa arquivos anexados.
 
 - Conferir políticas SELECT de `direct_messages` e `messages` no destino.
-- Usar somente contas de e-mail confirmado, não as contas beta só por nome.
-- Manter desligado sem `VITE_BETA_BACKUP_START_AT` (data ISO 8601 em UTC).
-- A loja não ativa assinaturas. Para o beta, conceder acesso temporário somente
-  a contas de teste autorizadas, via metadado administrativo do Supabase Auth
-  `app_metadata.vision_backup`, com `plan` igual a `plus` ou `pro` e `until` em UTC.
-  Não usar `user_metadata`, grupos locais nem o estado da loja. O app revalida
-  a conta no Supabase antes de salvar ou restaurar.
+- O acesso não depende de VIP, confirmação de e-mail ou tipo de conta. O app
+  apenas vincula o arquivo à identidade da sessão atual antes de ler ou
+  restaurar dados.
+- `VITE_BETA_BACKUP_START_AT` é opcional; quando ausente, o backup considera
+  todo o histórico permitido pelas políticas do Supabase, respeitando o limite
+  de 250 DMs e 250 mensagens de canais.
 - Para Drive, configurar projeto Google separado de QA, com Drive API e cliente
   OAuth web. Hospedar a página de consentimento em uma origem HTTPS separada,
   configurar `appOrigin` para o domínio beta, permitir a origem da página no

@@ -60,9 +60,8 @@ function AccountAvatar({ profile, size = 42 }) {
 
 export default function SettingsPanel({ profile, backupAccountId, backupAuthUser, appearance, onClose, onEditProfile, onNameChange, onLogout, onDeleteAccount, ownedServers = [], onNotice }) {
   const [section, setSection] = useState('account')
-  const startAt = import.meta.env.VITE_BETA_BACKUP_START_AT
+  const startAt = import.meta.env.VITE_BETA_BACKUP_START_AT || '1970-01-01T00:00:00.000Z'
   const betaBackup = hasSupabase && eligibleForBetaBackup(backupAuthUser, backupAccountId)
-    && Number.isFinite(Date.parse(startAt))
   const [query, setQuery] = useState('')
   const [settings, setSettings] = useState(readSettings)
   const [editingName, setEditingName] = useState(false)
