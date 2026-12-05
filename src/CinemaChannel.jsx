@@ -146,6 +146,7 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
   const autoCinema = typeof desktop?.armCinemaCapture === 'function' && typeof desktop?.prepareCinema === 'function'
   const lease = useRef(null)
   const pending = useRef(null)
+  const nativeWasLive = useRef(false)
   const lifecycle = useRef(0)
   const callRef = useRef(call)
   callRef.current = call
@@ -242,6 +243,7 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
   }
 
   function end() {
+    nativeWasLive.current = false
     release()
     setHosting(false)
     setBusy(false)
@@ -249,7 +251,8 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
     setReady(false)
   }
   async function startDesktop() {
-    if (!nativeReady || busy || !ready || owner || !joined || !canHost || !canCapture) return
+    if (!nativeReady || busy || !ready || owner || !joined || !canHost || !canCapture || pending.current || lease.current) return
+    const epoch = lifecycle.current
     let armed = false
     try { armed = desktop.armCinemaCapture() }
     catch { /* a janela pode ter acabado de fechar */ }
@@ -268,6 +271,7 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
     })
     reservation = claim()
     const [started, local] = await Promise.all([result, reservation])
+    if (epoch !== lifecycle.current) return
     if (started && local && lease.current === local) {
       if (await desktop.showCinema().catch(() => false)) return
     }
@@ -276,7 +280,8 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
       onNotice('O navegador interno não pôde transmitir. Tente assumir o Cinema novamente.')
     } else if (!lease.current) {
       setNativeReady(false)
-      void desktop.stopCinema().then(() => desktop.prepareCinema()).then(setNativeReady).catch(() => {})
+      void desktop.stopCinema().then(() => epoch === lifecycle.current && desktop.prepareCinema())
+        .then(nextReady => { if (epoch === lifecycle.current) setNativeReady(nextReady) }).catch(() => {})
     }
   }
 
@@ -314,6 +319,11 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
       void desktop.stopCinema().catch(() => {})
     }
   }, [autoCinema, desktop, joined, canHost])
+  useEffect(() => {
+    if (!autoCinema || !hosting || !lease.current) { nativeWasLive.current = false; return }
+    if (call.screenStream) nativeWasLive.current = true
+    else if (nativeWasLive.current) end()
+  }, [autoCinema, hosting, call.screenStream])
   const cast = cinemaAudienceStream({ joined, owner, hosting, remote: call.remote, remoteVideo: call.remoteVideo })
   useEffect(() => {
     const el = video.current
