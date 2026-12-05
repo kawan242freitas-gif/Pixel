@@ -87,6 +87,11 @@ export default async function handler(request, response) {
       else {
         const error = await json(createResponse)
         const message = String(error.msg || error.message || error.error_description || '').toLowerCase()
+        console.error('beta-auth create user failed', {
+          status: createResponse.status,
+          code: error.code || error.error || 'unknown',
+          message: message.slice(0, 160),
+        })
         if (!message.includes('already') && !message.includes('exist') && createResponse.status !== 422) {
           return response.status(502).json({ error: 'Não foi possível criar a conta beta.' })
         }
