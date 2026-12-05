@@ -28,17 +28,14 @@ function client(user = account, failure, rows = {}) {
   }
 }
 
-test('backup beta exige e-mail confirmado e exclui identidades com login só por nome', async () => {
+test('backup beta vincula o arquivo à identidade atual', async () => {
   assert.equal(eligibleForBetaBackup(account,account.id),true)
   for (const bad of [
-    {...account, email:'beta+abc@BETA.VISIONX.TEST'},
-    {...account, email_confirmed_at:null},
-    {...account, user_metadata:{is_beta:true}},
     {...account, id:id(8)},
   ]) {
     const c=client(bad)
     assert.equal(eligibleForBetaBackup(bad,account.id),false)
-    await assert.rejects(createBetaArchive({client:c,accountId:account.id,startAt}).exportSnapshot(),/e-mail confirmado/)
+    await assert.rejects(createBetaArchive({client:c,accountId:account.id,startAt}).exportSnapshot(),/vincular o backup/)
     assert.equal(c.calls.length,0)
   }
 })
@@ -68,11 +65,12 @@ test('erro no carregamento impede uma cópia parcial silenciosa', async () => {
   await assert.rejects(createBetaArchive({client:client(account,'messages'),accountId:account.id,startAt}).exportSnapshot(),/Nenhuma cópia/)
 })
 
-test('aceita conta confirmada sem Vision Plus ou Pro', () => {
+test('aceita contas sem VIP, e-mail confirmado ou marca de beta', () => {
   assert.equal(eligibleForBetaBackup({...account, app_metadata:{vision_backup:{plan:'pro', until:'2099-01-01T00:00:00Z'}}}, account.id), true)
   assert.equal(eligibleForBetaBackup({...account, app_metadata:{}}, account.id), true)
   assert.equal(eligibleForBetaBackup({...account, app_metadata:{vision_backup:{plan:'plus', until:'2020-01-01T00:00:00Z'}}}, account.id), true)
-  assert.equal(eligibleForBetaBackup({...account, email_confirmed_at:null}, account.id), false)
+  assert.equal(eligibleForBetaBackup({...account, email_confirmed_at:null}, account.id), true)
+  assert.equal(eligibleForBetaBackup({...account, email:'beta@beta.visionx.test', user_metadata:{is_beta:true}}, account.id), true)
 })
 
 test('recusa histórico acima do limite sem gerar cópia parcial', async () => {

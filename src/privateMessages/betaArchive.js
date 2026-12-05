@@ -1,12 +1,8 @@
-import { betaAuthDomain } from '../betaAccounts.js'
 import { createPrivateHistory } from './history.js'
 
 const PAGE_LIMIT = 250
 export function eligibleForBetaBackup(user, accountId) {
-  const email = user?.email?.toLowerCase().trim()
-  return !!(accountId && user?.id === accountId && user.email_confirmed_at && email
-    && !email.endsWith('@' + betaAuthDomain) && !user.user_metadata?.is_beta && !user.user_metadata?.beta_account
-  )
+  return !!(accountId && user?.id === accountId)
 }
 
 export function createBetaArchive({ client, accountId, startAt, indexedDB }) {
@@ -16,7 +12,7 @@ export function createBetaArchive({ client, accountId, startAt, indexedDB }) {
   async function verify() {
     const { data, error } = await client.auth.getUser()
     if (error || !eligibleForBetaBackup(data?.user, accountId)) {
-      throw new Error('O backup exige uma conta com e-mail confirmado.')
+      throw new Error('Não foi possível vincular o backup à conta atual.')
     }
   }
   return {
