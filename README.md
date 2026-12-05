@@ -58,3 +58,12 @@ O projeto `vanillaunicorn/polcord` já foi criado e a prévia está publicada em
 4. Cadastre uma conta no site e crie o primeiro servidor.
 
 O build local pode ser conferido com `npm run build`. O arquivo `.env.local` é ignorado pelo Git. Como as chaves `VITE_` são incluídas no JavaScript entregue ao navegador, use somente a chave publicável do Supabase; a proteção dos dados está nas políticas RLS.
+
+## Usar o celular como câmera de uma chamada (experimental)
+
+1. No PC, entre em um canal de voz e clique no ícone **Usar câmera do celular**. Desligue primeiro uma câmera ou compartilhamento que já esteja em uso.
+2. Com o telefone no mesmo Wi‑Fi e na mesma conta do Vision X, escaneie o QR Code (ou abra o link). Escolha a câmera, toque em **Ligar câmera** e autorize o uso no navegador.
+3. No PC, clique em **Aceitar câmera do celular**. Só o vídeo passa pelo celular; microfone e áudio continuam no PC. O link expira em 5 minutos se o pareamento não for concluído.
+4. Mantenha a tela do celular e os controles da chamada abertos. **Desconectar câmera**, sair da chamada ou fechar a tela do celular encerra o pareamento.
+
+Para testar em um Preview próprio, aplique `20261205_phone_camera_realtime.sql` no Supabase de QA antes de abrir o link. O pareamento inicial usa um canal privado do Supabase Realtime; requer que os dois aparelhos possam abrir o Vision X por HTTPS. Depois de conectado, o enlace e os sinais de manutenção vão direto pela rede local. Não há pareamento inicial sem internet nem descoberta nativa por Bluetooth. Redes que isolam dispositivos podem impedir a conexão; não há retransmissor TURN implementado nessa ponte. Teste em iOS/Safari, Android/Chrome e nos navegadores desktop de destino antes de promover.

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import AppErrorBoundary from './AppErrorBoundary.jsx'
@@ -26,5 +26,8 @@ try {
 
 if (window.polcordDesktop?.isDesktop) document.documentElement.dataset.desktop = 'true'
 
-const rootView = window.location.pathname === '/spotify/callback' ? <SpotifyCallback /> : <AppErrorBoundary><App /></AppErrorBoundary>
+const MobilePhoneCamera = lazy(() => import('./PhoneCamera.jsx'))
+const rootView = window.location.pathname === '/camera-celular'
+  ? <AppErrorBoundary><Suspense fallback={<main>Carregando câmera…</main>}><MobilePhoneCamera /></Suspense></AppErrorBoundary>
+  : window.location.pathname === '/spotify/callback' ? <SpotifyCallback /> : <AppErrorBoundary><App /></AppErrorBoundary>
 createRoot(document.getElementById('root')).render(rootView)

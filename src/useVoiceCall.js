@@ -527,6 +527,7 @@ export function useVoiceCall(supabase, user, onError) {
     const oldUser = current.userId
     if (current.connected) playCallSound('leave')
     current.connected = false
+    if (current.phoneCameraTrack) void detachPhoneCamera(current.phoneCameraTrack)
     releaseCallSounds()
     if (current.heartbeat) clearInterval(current.heartbeat)
     current.heartbeat = null
@@ -643,9 +644,38 @@ export function useVoiceCall(supabase, user, onError) {
       if (pc.signalingState === 'stable') await offer(id)
     }))
   }
+  async function attachPhoneCamera(track, onRelease) {
+    const current = state.current
+    if (!current.connected || !current.channelId || current.screen || current.camera || track?.kind !== 'video' || track.readyState === 'ended') return false
+    const camera = new MediaStream([track])
+    current.camera = camera
+    current.phoneCameraTrack = track
+    current.releasePhoneCamera = onRelease
+    track.onended = () => { void detachPhoneCamera(track).catch(() => {}) }
+    setCameraStream(camera)
+    trackPresence()
+    await replaceVideoTrack(track)
+    return current.phoneCameraTrack === track
+  }
+  async function detachPhoneCamera(track) {
+    const current = state.current
+    if (!track || current.phoneCameraTrack !== track) return
+    const release = current.releasePhoneCamera
+    current.phoneCameraTrack = null
+    current.releasePhoneCamera = null
+    current.camera = null
+    track.onended = null
+    track.stop()
+    setCameraStream(null)
+    release?.()
+    if (!current.connected) return
+    trackPresence()
+    if (!current.screen) await replaceVideoTrack(null)
+  }
   async function toggleCamera() {
     const current = state.current
     if (!joined) return errorRef.current?.('Entre na call antes de ligar a câmera.')
+    if (current.phoneCameraTrack) return detachPhoneCamera(current.phoneCameraTrack)
     if (current.camera) {
       current.camera.getTracks().forEach((track) => track.stop())
       current.camera = null
@@ -704,6 +734,7 @@ export function useVoiceCall(supabase, user, onError) {
         current.screenAudioSource = current.gainContext.createMediaStreamSource(new MediaStream(screen.getAudioTracks()))
         current.screenAudioSource.connect(current.audioDestination)
       }
+      if (current.phoneCameraTrack) await detachPhoneCamera(current.phoneCameraTrack)
       if (current.camera) {
         current.camera.getTracks().forEach((track) => { track.onended = null; track.stop() })
         current.camera = null
@@ -758,5 +789,5 @@ export function useVoiceCall(supabase, user, onError) {
     return () => { window.removeEventListener('beforeunload', onPageHide); window.removeEventListener('pagehide', onPageHide); data.subscription.unsubscribe() }
   }, [supabase])
   useEffect(() => () => { void leave() }, [])
-  return { joined, connecting, channelId, muted, serverMuted, deafened, remote, remoteMuted, remoteServerMuted, remoteVideo, speaking, quality, screenStream, cameraStream, join, leave, toggleMute, moderateMute, toggleDeafen, toggleCamera, toggleScreen, playRegisteredSound }
+  return { joined, connecting, channelId, muted, serverMuted, deafened, remote, remoteMuted, remoteServerMuted, remoteVideo, speaking, quality, screenStream, cameraStream, join, leave, toggleMute, moderateMute, toggleDeafen, toggleCamera, attachPhoneCamera, detachPhoneCamera, toggleScreen, playRegisteredSound }
 }

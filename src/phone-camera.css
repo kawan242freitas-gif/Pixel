@@ -1,0 +1,14 @@
+.pc-phone-camera { position: relative; align-self: center; }
+.pc-phone-camera-trigger { background: #25262b; color: #f2f3f5; border: 0; border-radius: 12px; width: 43px; height: 43px; display: grid; place-items: center; cursor: pointer; }
+.pc-phone-camera-panel { position: absolute; z-index: 30; bottom: calc(100% + 12px); right: 0; width: min(314px, calc(100vw - 24px)); background: #17181d; color: #f2f3f5; border: 1px solid #30323a; border-radius: 15px; padding: 15px; box-shadow: 0 10px 38px #0009; }
+.pc-phone-camera-panel header { display: flex; align-items: center; justify-content: space-between; }
+.pc-phone-camera-panel p, .pc-phone-camera-page p { color: #c0c4ce; line-height: 1.5; }
+.pc-phone-camera-panel button:not(.primary-button), .pc-phone-camera-page select { color: #fff; background: #292b33; border: 1px solid #454753; border-radius: 8px; padding: 7px 10px; }
+.pc-phone-camera-panel img { display: block; margin: 10px auto; border-radius: 8px; }
+.pc-phone-camera-panel button + button { margin-left: 6px; }
+.pc-phone-camera-page { min-height: 100dvh; display: grid; place-items: center; padding: 20px; color: #f2f3f5; background: #0c0d11; }
+.pc-phone-camera-page section { width: min(100%, 440px); padding: 22px; border: 1px solid #30323a; background: #17181d; border-radius: 18px; }
+.pc-phone-camera-page h1 { font-size: 24px; }
+.pc-phone-camera-page label { display: flex; align-items: center; justify-content: space-between; }
+.pc-phone-camera-page video { width: 100%; max-height: 48dvh; object-fit: contain; border-radius: 14px; background: #090a0c; }
+.pc-phone-camera-page a { color: #72a9ff; }
