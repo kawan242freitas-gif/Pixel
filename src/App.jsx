@@ -7,7 +7,7 @@ import {
   Clock3, ExternalLink, Forward, Link2, Pin,
   Video, X, Popcorn, Music2,
 } from 'lucide-react'
-import { accountAuth, hasSupabase, supabase } from './supabase'
+import { accountAuth, hasSupabase as hasSupabaseConfigured, supabase as supabaseClient } from './supabase'
 import { forgetAccount, readAccounts, rememberAccount } from './accountSessions'
 import { useVoiceCall } from './useVoiceCall'
 import SettingsPanel, { applySettings, playSettingsSound, readSettings } from './SettingsPanel.jsx'
@@ -89,6 +89,9 @@ const statusLabels = { online: 'Disponível', idle: 'Ausente', dnd: 'Não Pertur
 const demoMessages = [
   { id: 'welcome', channel_id: 'general', author_id: 'demo', content: 'Bem-vindo ao Vision X!', created_at: new Date().toISOString(), profiles: demoUser },
 ]
+const testerUser = { id: 'tester', username: 'Beta Tester', display_name: 'Beta Tester', status: 'online' }
+const testerMembers = [{ user_id: testerUser.id, role: 'owner', profiles: testerUser }]
+const testerMessages = demoMessages.map((message) => ({ ...message, author_id: testerUser.id, profiles: testerUser }))
 const attachmentMimeByExtension = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
   pdf: 'application/pdf', doc: 'application/msword',
@@ -216,7 +219,7 @@ function ProfileMusicPlayer({ music, ownerName }) {
   </>
 }
 
-function AuthScreen({ onNotice, onAuthenticated, onCancel, switchingAccount = false }) {
+function AuthScreen({ onNotice, onAuthenticated, onTester, onCancel, switchingAccount = false }) {
   const [mode, setMode] = useState('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -241,6 +244,7 @@ function AuthScreen({ onNotice, onAuthenticated, onCancel, switchingAccount = fa
     <label>E-mail<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
     <label>Senha<input type="password" required minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
     <button className="primary-button" disabled={working}>{working ? 'Aguarde...' : mode === 'login' ? 'Entrar' : 'Criar conta'}</button>
+    {mode === 'login' && onTester && <button type="button" className="auth-tester-button" onClick={onTester} disabled={working}>Modo Tester</button>}
     <button type="button" className="text-button" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
       {mode === 'login' ? 'Precisa de uma conta? Cadastre-se' : 'Já tem conta? Entre'}
     </button>
@@ -249,19 +253,24 @@ function AuthScreen({ onNotice, onAuthenticated, onCancel, switchingAccount = fa
 }
 
 export default function App() {
+  const [testerMode, setTesterMode] = useState(() => {
+    try { return sessionStorage.getItem('polcord.tester-mode') === '1' } catch { return false }
+  })
+  const hasSupabase = hasSupabaseConfigured && !testerMode
+  const supabase = testerMode ? null : supabaseClient
   const [session, setSession] = useState(null)
-  const user = session?.user || (hasSupabase ? null : demoUser)
-  const [authReady, setAuthReady] = useState(!hasSupabase)
-  const [profile, setProfile] = useState(hasSupabase ? null : demoUser)
-  const [servers, setServers] = useState(hasSupabase ? [] : demoServers)
-  const [serverId, setServerId] = useState(hasSupabase ? routeChannel?.[1] || null : 'sample2')
-  const [categories, setCategories] = useState(hasSupabase ? [] : demoCategories)
-  const [channels, setChannels] = useState(hasSupabase ? [] : demoChannels)
-  const [members, setMembers] = useState(hasSupabase ? [] : demoMembers)
+  const user = session?.user || (testerMode ? testerUser : (hasSupabase ? null : demoUser))
+  const [authReady, setAuthReady] = useState(() => testerMode || !hasSupabaseConfigured)
+  const [profile, setProfile] = useState(testerMode ? testerUser : (hasSupabase ? null : demoUser))
+  const [servers, setServers] = useState(testerMode ? demoServers : (hasSupabase ? [] : demoServers))
+  const [serverId, setServerId] = useState(testerMode ? 'sample2' : (hasSupabase ? routeChannel?.[1] || null : 'sample2'))
+  const [categories, setCategories] = useState(testerMode ? demoCategories : (hasSupabase ? [] : demoCategories))
+  const [channels, setChannels] = useState(testerMode ? demoChannels : (hasSupabase ? [] : demoChannels))
+  const [members, setMembers] = useState(testerMode ? testerMembers : (hasSupabase ? [] : demoMembers))
   const [voicePeers, setVoicePeers] = useState([])
   const [voiceModeration, setVoiceModeration] = useState({})
-  const [channelId, setChannelId] = useState(hasSupabase ? routeChannel?.[2] || null : 'general')
-  const [messages, setMessages] = useState(hasSupabase ? [] : demoMessages)
+  const [channelId, setChannelId] = useState(testerMode ? 'general' : (hasSupabase ? routeChannel?.[2] || null : 'general'))
+  const [messages, setMessages] = useState(testerMode ? testerMessages : (hasSupabase ? [] : demoMessages))
   const [invitePreviews, setInvitePreviews] = useState({})
   const [pinnedMessageIds, setPinnedMessageIds] = useState([])
   const [pinnedPanelOpen, setPinnedPanelOpen] = useState(false)
@@ -933,7 +942,7 @@ export default function App() {
       if (next) setKnownAccounts(rememberAccount(next))
     })
     return () => data.subscription.unsubscribe()
-  }, [])
+  }, [supabase])
   useEffect(() => {
     if (!session?.user?.id) return
     const touch = () => { if (document.visibilityState === 'visible') void registerCurrentDevice(session.user.id) }
@@ -1903,6 +1912,11 @@ export default function App() {
   }
 
   async function leaveAccount() {
+    if (testerMode) {
+      disableTesterMode()
+      setDialog(null); setProfileOpen(false)
+      return
+    }
     if (!supabase) return
     await supabase.auth.signOut({ scope: 'local' })
     setSession(null); setProfile(null); setServers([]); setCategories([]); setChannels([]); setMembers([]); setMessages([])
@@ -1921,12 +1935,44 @@ export default function App() {
     return true
   }
 
+  function enableTesterMode() {
+    try { sessionStorage.setItem('polcord.tester-mode', '1') } catch { /* sessão local indisponível */ }
+    setTesterMode(true)
+    setSession(null)
+    setAuthReady(true)
+    setProfile(testerUser)
+    setServers(demoServers)
+    setServerId('sample2')
+    setCategories(demoCategories)
+    setChannels(demoChannels)
+    setMembers(testerMembers)
+    setChannelId('general')
+    setMessages(testerMessages)
+    setServersLoaded(true)
+    setOnboarding(false)
+    setAddingAccount(false)
+  }
+
+  function disableTesterMode() {
+    try { sessionStorage.removeItem('polcord.tester-mode') } catch { /* sessão local indisponível */ }
+    setTesterMode(false)
+    setSession(null)
+    setAuthReady(!hasSupabaseConfigured)
+    setProfile(hasSupabaseConfigured ? null : demoUser)
+    setServers(hasSupabaseConfigured ? [] : demoServers)
+    setCategories(hasSupabaseConfigured ? [] : demoCategories)
+    setChannels(hasSupabaseConfigured ? [] : demoChannels)
+    setMembers(hasSupabaseConfigured ? [] : demoMembers)
+    setMessages(hasSupabaseConfigured ? [] : demoMessages)
+    setServersLoaded(false)
+  }
+
   if (!authReady) return <div className="loading-page">Carregando Vision X...</div>
   if (hasSupabase && onboarding && session) return <>
     <Onboarding user={user} profile={profile} onNotice={notify} onComplete={() => { setOnboarding(false); setHomeOpen(true); setDialog(null) }} />
     {notice && <div className="toast">{notice}</div>}
   </>
-  if (hasSupabase && (!session || addingAccount)) return <><AuthScreen onNotice={notify} onAuthenticated={addAccountSession} onCancel={session && addingAccount ? () => setAddingAccount(false) : null} switchingAccount={addingAccount} />{notice && <div className="toast">{notice}</div>}</>
+  if (hasSupabase && (!session || addingAccount)) return <><AuthScreen onNotice={notify} onAuthenticated={addAccountSession} onTester={addingAccount ? null : enableTesterMode} onCancel={session && addingAccount ? () => setAddingAccount(false) : null} switchingAccount={addingAccount} />{notice && <div className="toast">{notice}</div>}</>
   const currentRecado = activeRecado(profile, recadoNow)
   const accountList = [...knownAccounts].sort((a, b) => Number(b.id === user?.id) - Number(a.id === user?.id))
   const currentCallParticipants = voiceParticipants[channel?.id] || []
