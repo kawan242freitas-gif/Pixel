@@ -131,6 +131,14 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
   const savedRef = useRef(readSettings())
   const name = profile?.display_name || profile?.username || 'Usuário'
 
+  useEffect(() => {
+    const onSpotifyConnected = (event) => {
+      if (event.origin === window.location.origin && event.data?.type === 'polcord-spotify-connected') setSpotifyConnected(true)
+    }
+    window.addEventListener('message', onSpotifyConnected)
+    return () => window.removeEventListener('message', onSpotifyConnected)
+  }, [])
+
   useEffect(() => { setDisplayName(name) }, [name])
   useEffect(() => {
     if (section !== 'activity' || !window.polcordDesktop?.listRunningProcesses) return

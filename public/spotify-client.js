@@ -47,6 +47,10 @@
       state,
       scope: scopes.join(' '),
     }).toString()
+    if (window.polcordDesktop?.isDesktop) {
+      const authWindow = window.open(url.toString(), 'polcord-spotify-auth', 'popup,width=480,height=740')
+      if (authWindow) return
+    }
     location.assign(url)
   }
 

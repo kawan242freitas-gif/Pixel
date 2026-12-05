@@ -5,7 +5,13 @@ export default function SpotifyCallback() {
   useEffect(() => {
     let active = true
     window.PolcordSpotify?.completeAuth().then(returnPath => {
-      if (active) window.location.assign(returnPath || '/')
+      if (!active) return
+      if (window.opener && window.opener !== window) {
+        window.opener.postMessage({ type: 'polcord-spotify-connected' }, window.location.origin)
+        window.close()
+        return
+      }
+      window.location.assign(returnPath || '/')
     }).catch(error => {
       if (active) setMessage(error.message || 'Não foi possível conectar ao Spotify.')
     })
