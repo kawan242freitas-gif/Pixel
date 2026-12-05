@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Bell, Brush, Check, CircleUserRound, Code2, Gamepad2, Globe2, Keyboard, Laptop, LogOut, Mic, Pencil, RefreshCw, Search,
-  ShieldCheck, Smartphone, Sparkles, Trash2, Volume2, X,
+  Music2, ShieldCheck, Smartphone, Sparkles, Trash2, Volume2, X,
 } from 'lucide-react'
 import { hasSupabase, supabase } from './supabase'
 import { NotificationDetails, ShortcutsSettings, VoiceSettings } from './ExtraSettings.jsx'
@@ -126,6 +126,7 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
   const [devices, setDevices] = useState([])
   const [devicesLoading, setDevicesLoading] = useState(false)
   const [devicesError, setDevicesError] = useState('')
+  const [spotifyConnected, setSpotifyConnected] = useState(() => Boolean(window.PolcordSpotify?.isConnected?.()))
   const wallpaperInput = useRef(null)
   const savedRef = useRef(readSettings())
   const name = profile?.display_name || profile?.username || 'Usuário'
@@ -246,6 +247,16 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
       onNotice('Papel de parede atualizado')
     } catch { onNotice('Digite um link válido de imagem.') }
   }
+  async function connectSpotify() {
+    if (!window.PolcordSpotify?.startAuth) return onNotice?.('A conexão com o Spotify não está disponível agora.')
+    try { await window.PolcordSpotify.startAuth() }
+    catch (error) { onNotice?.(error?.message || 'Não foi possível conectar ao Spotify.') }
+  }
+  function disconnectSpotify() {
+    window.PolcordSpotify?.disconnect?.()
+    setSpotifyConnected(false)
+    onNotice?.('Spotify desconectado.')
+  }
   async function testNotification() {
     if (!window.Notification) return onNotice('Notificações não disponíveis neste navegador.')
     let permission = Notification.permission
@@ -268,6 +279,7 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
           <small>Vision X</small>{navButton(...nav[9])}<small>DESENVOLVEDOR</small>{navButton(...nav[10])}
         </div>
       </aside><main className="pset-content" key={section}>
+        {section === 'activity' && <div className="pset-spotify-card"><span><strong>Spotify</strong><small>Sincronize a música que você está ouvindo com o seu perfil.</small></span>{spotifyConnected ? <button type="button" onClick={disconnectSpotify}><Music2 size={16} /> Desconectar</button> : <button type="button" className="pset-primary" onClick={() => void connectSpotify()}><Music2 size={16} /> Conectar Spotify</button>}</div>}
         {section === 'account' && <><h2>Minha conta</h2><h3>Informações da conta</h3><div className="pset-account-rows"><div><b>Nome exibido</b><span>{name}</span><button type="button" onClick={() => setEditingName(true)}>Editar</button></div><div><b>Nome de usuário</b><span>@{profile?.username || 'usuário'}</span></div><div><b>Tag</b><span>{appearance?.region || 'Nenhuma'}</span></div></div>{editingName && <form className="pset-name-form" onSubmit={saveName}><label>Nome exibido<input autoFocus maxLength={40} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label><div><button type="button" onClick={() => setEditingName(false)}>Cancelar</button><button type="submit" disabled={savingName || !displayName.trim()}>{savingName ? 'Salvando...' : 'Salvar'}</button></div></form>}
           <div className="pset-account-actions">
             <button type="button" className="pset-signout" onClick={onLogout}><LogOut size={17} /> Sair da conta</button>
