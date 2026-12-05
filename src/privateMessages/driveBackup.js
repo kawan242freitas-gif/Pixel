@@ -19,10 +19,10 @@ function filePath(fileId) {
   return DRIVE + '/' + fileId
 }
 
-async function createEncryptedFile({ accessToken, encrypted, signal, fetchFn }) {
+async function createEncryptedFile({ accessToken, encrypted, signal, fetchFn, name = FILE_NAME }) {
   assertBackupFormat(encrypted)
   const boundary = 'vision-x-' + globalThis.crypto.randomUUID()
-  const metadata = JSON.stringify({ name: FILE_NAME, parents: ['appDataFolder'], mimeType: TYPE })
+  const metadata = JSON.stringify({ name, parents: ['appDataFolder'], mimeType: TYPE })
   const body = new Blob([
     '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + metadata + '\r\n',
     '--' + boundary + '\r\nContent-Type: ' + TYPE + '\r\n\r\n', encrypted, '\r\n--' + boundary + '--\r\n',
@@ -84,4 +84,17 @@ export async function checkDriveAccess({ accessToken, signal, fetchFn = globalTh
   const response = await request(fetchFn, DRIVE + '?' + query, accessToken, { signal })
   const { kind } = await response.json()
   if (kind !== 'drive#fileList') throw new Error('O Drive não retornou a confirmação esperada.')
+}
+
+const TEST_FILE = 'vision-x-qa-ficticio.vxb'
+
+export async function uploadDriveTestBackup({ accessToken, accountId, payload, recoveryKey, signal, fetchFn = globalThis.fetch }) {
+  const encrypted = await sealBackup({ accountId, payload, recoveryKey })
+  return createEncryptedFile({ accessToken, encrypted, signal, fetchFn, name: TEST_FILE })
+}
+
+export async function restoreDriveTestBackup({ accessToken, fileId, accountId, recoveryKey, signal, fetchFn = globalThis.fetch }) {
+  const metadata = await request(fetchFn, filePath(fileId) + '?fields=name,trashed', accessToken, { signal }).then(response => response.json())
+  if (metadata.name !== TEST_FILE || metadata.trashed !== false) throw new Error('Este não é um backup fictício do teste.')
+  return restoreDriveBackup({ accessToken, fileId, accountId, recoveryKey, signal, fetchFn })
 }
