@@ -99,6 +99,19 @@ const demoMessages = [
 const testerUser = { id: 'tester', username: 'Beta Tester', display_name: 'Beta Tester', status: 'online' }
 const testerMembers = [{ user_id: testerUser.id, role: 'owner', profiles: testerUser }]
 const testerMessages = demoMessages.map((message) => ({ ...message, author_id: testerUser.id, profiles: testerUser }))
+const betaAccountsKey = 'polcord.beta-accounts'
+function readBetaAccounts() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(betaAccountsKey) || '[]')
+    return Array.isArray(rows) ? rows.filter((item) => item?.username && item?.id) : []
+  } catch { return [] }
+}
+function betaUserFromUsername(username) {
+  const display = String(username || '').trim().slice(0, 40)
+  const slug = display.toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')
+  return { id: `beta-${slug}`, username: display, display_name: display, status: 'online' }
+}
+function betaMessagesFor(user) { return demoMessages.map((message) => ({ ...message, author_id: user.id, profiles: user })) }
 const attachmentMimeByExtension = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
   pdf: 'application/pdf', doc: 'application/msword',
@@ -226,8 +239,11 @@ function ProfileMusicPlayer({ music, ownerName }) {
   </>
 }
 
-function AuthScreen({ onNotice, onAuthenticated, onTester, onCancel, switchingAccount = false }) {
+function AuthScreen({ onNotice, onAuthenticated, onTester, onBetaLogin, onCancel, switchingAccount = false }) {
   const [mode, setMode] = useState('login')
+  const [alternativeMode, setAlternativeMode] = useState(false)
+  const [alternativeAction, setAlternativeAction] = useState('login')
+  const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
@@ -235,6 +251,13 @@ function AuthScreen({ onNotice, onAuthenticated, onTester, onCancel, switchingAc
   async function submit(event) {
     event.preventDefault()
     setWorking(true)
+    if (alternativeMode) {
+      const value = username.trim()
+      if (value.length < 2) { onNotice('Use pelo menos 2 caracteres no nome de usuário.'); setWorking(false); return }
+      await onBetaLogin?.(value, alternativeAction === 'register')
+      setWorking(false)
+      return
+    }
     const result = mode === 'login'
       ? await accountAuth.auth.signInWithPassword({ email, password })
       : await accountAuth.auth.signUp({ email, password, options: { data: { username: name || email.split('@')[0], display_name: name || email.split('@')[0] } } })
@@ -245,16 +268,24 @@ function AuthScreen({ onNotice, onAuthenticated, onTester, onCancel, switchingAc
   }
   return <div className="auth-page"><form className="auth-card" onSubmit={submit}>
     <div className="auth-mark">P</div>
-    <h1>{mode === 'login' ? 'Boas-vindas de volta!' : 'Criar uma conta'}</h1>
-    <p>{switchingAccount ? 'Entre com a conta que deseja usar.' : 'Entre para conversar nos seus servidores.'}</p>
-    {mode === 'register' && <label>Nome de exibição<input required value={name} onChange={(e) => setName(e.target.value)} maxLength={40} /></label>}
-    <label>E-mail<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-    <label>Senha<input type="password" required minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-    <button className="primary-button" disabled={working}>{working ? 'Aguarde...' : mode === 'login' ? 'Entrar' : 'Criar conta'}</button>
-    {mode === 'login' && onTester && <button type="button" className="auth-tester-button" onClick={onTester} disabled={working}>Modo Tester</button>}
-    <button type="button" className="text-button" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
-      {mode === 'login' ? 'Precisa de uma conta? Cadastre-se' : 'Já tem conta? Entre'}
-    </button>
+    <h1>{alternativeMode ? 'Login Alternativo' : mode === 'login' ? 'Boas-vindas de volta!' : 'Criar uma conta'}</h1>
+    <p>{alternativeMode ? 'Conta beta local: sem e-mail, senha ou confirmação.' : switchingAccount ? 'Entre com a conta que deseja usar.' : 'Entre para conversar nos seus servidores.'}</p>
+    {alternativeMode ? <>
+      <label>Nome de usuário<input required autoFocus value={username} onChange={(e) => setUsername(e.target.value)} maxLength={40} placeholder="Ex.: Beta Tester" /></label>
+      <button className="primary-button" disabled={working}>{working ? 'Aguarde...' : alternativeAction === 'register' ? 'Criar conta beta' : 'Entrar como beta'}</button>
+      <button type="button" className="text-button" onClick={() => setAlternativeAction((action) => action === 'login' ? 'register' : 'login')}>{alternativeAction === 'login' ? 'Criar uma conta beta' : 'Já tenho uma conta beta'}</button>
+      <button type="button" className="text-button" onClick={() => setAlternativeMode(false)}>Usar login normal</button>
+    </> : <>
+      {mode === 'register' && <label>Nome de exibição<input required value={name} onChange={(e) => setName(e.target.value)} maxLength={40} /></label>}
+      <label>E-mail<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      <label>Senha<input type="password" required minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      <button className="primary-button" disabled={working}>{working ? 'Aguarde...' : mode === 'login' ? 'Entrar' : 'Criar conta'}</button>
+      {mode === 'login' && onTester && <button type="button" className="auth-tester-button" onClick={onTester} disabled={working}>Modo Tester</button>}
+      {mode === 'login' && onBetaLogin && <button type="button" className="auth-tester-button" onClick={() => { setAlternativeMode(true); setAlternativeAction('login') }} disabled={working}>Login Alternativo</button>}
+      <button type="button" className="text-button" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
+        {mode === 'login' ? 'Precisa de uma conta? Cadastre-se' : 'Já tem conta? Entre'}
+      </button>
+    </>}
     {onCancel && <button type="button" className="text-button" onClick={onCancel}>Voltar</button>}
   </form></div>
 }
@@ -263,21 +294,29 @@ export default function App() {
   const [testerMode, setTesterMode] = useState(() => {
     try { return sessionStorage.getItem('polcord.tester-mode') === '1' } catch { return false }
   })
-  const hasSupabase = hasSupabaseConfigured && !testerMode
-  const supabase = testerMode ? null : supabaseClient
+  const [betaUser, setBetaUser] = useState(() => {
+    try {
+      const active = sessionStorage.getItem('polcord.beta-user')
+      return active ? readBetaAccounts().find((item) => item.id === active) || null : null
+    } catch { return null }
+  })
+  const betaMode = !!betaUser && !testerMode
+  const hasSupabase = hasSupabaseConfigured && !testerMode && !betaMode
+  const supabase = testerMode || betaMode ? null : supabaseClient
   const [session, setSession] = useState(null)
-  const user = session?.user || (testerMode ? testerUser : (hasSupabase ? null : demoUser))
-  const [authReady, setAuthReady] = useState(() => testerMode || !hasSupabaseConfigured)
-  const [profile, setProfile] = useState(testerMode ? testerUser : (hasSupabase ? null : demoUser))
-  const [servers, setServers] = useState(testerMode ? demoServers : (hasSupabase ? [] : demoServers))
-  const [serverId, setServerId] = useState(testerMode ? 'sample2' : (hasSupabase ? routeChannel?.[1] || null : 'sample2'))
-  const [categories, setCategories] = useState(testerMode ? demoCategories : (hasSupabase ? [] : demoCategories))
-  const [channels, setChannels] = useState(testerMode ? demoChannels : (hasSupabase ? [] : demoChannels))
-  const [members, setMembers] = useState(testerMode ? testerMembers : (hasSupabase ? [] : demoMembers))
+  const demoAccount = testerMode ? testerUser : betaMode ? betaUser : demoUser
+  const user = session?.user || (testerMode || betaMode ? demoAccount : (hasSupabase ? null : demoUser))
+  const [authReady, setAuthReady] = useState(() => testerMode || betaMode || !hasSupabaseConfigured)
+  const [profile, setProfile] = useState(testerMode || betaMode ? demoAccount : (hasSupabase ? null : demoUser))
+  const [servers, setServers] = useState(testerMode || betaMode ? demoServers : (hasSupabase ? [] : demoServers))
+  const [serverId, setServerId] = useState(testerMode || betaMode ? 'sample2' : (hasSupabase ? routeChannel?.[1] || null : 'sample2'))
+  const [categories, setCategories] = useState(testerMode || betaMode ? demoCategories : (hasSupabase ? [] : demoCategories))
+  const [channels, setChannels] = useState(testerMode || betaMode ? demoChannels : (hasSupabase ? [] : demoChannels))
+  const [members, setMembers] = useState(testerMode || betaMode ? [{ user_id: demoAccount.id, role: 'owner', profiles: demoAccount }] : (hasSupabase ? [] : demoMembers))
   const [voicePeers, setVoicePeers] = useState([])
   const [voiceModeration, setVoiceModeration] = useState({})
-  const [channelId, setChannelId] = useState(testerMode ? 'general' : (hasSupabase ? routeChannel?.[2] || null : 'general'))
-  const [messages, setMessages] = useState(testerMode ? testerMessages : (hasSupabase ? [] : demoMessages))
+  const [channelId, setChannelId] = useState(testerMode || betaMode ? 'general' : (hasSupabase ? routeChannel?.[2] || null : 'general'))
+  const [messages, setMessages] = useState(testerMode ? testerMessages : betaMode ? betaMessagesFor(betaUser) : (hasSupabase ? [] : demoMessages))
   const [invitePreviews, setInvitePreviews] = useState({})
   const [pinnedMessageIds, setPinnedMessageIds] = useState([])
   const [pinnedPanelOpen, setPinnedPanelOpen] = useState(false)
@@ -1957,6 +1996,11 @@ export default function App() {
       setDialog(null); setProfileOpen(false)
       return
     }
+    if (betaMode) {
+      disableBetaMode()
+      setDialog(null); setProfileOpen(false)
+      return
+    }
     if (!supabase) return
     await supabase.auth.signOut({ scope: 'local' })
     setSession(null); setProfile(null); setServers([]); setCategories([]); setChannels([]); setMembers([]); setMessages([])
@@ -1973,6 +2017,52 @@ export default function App() {
     await leaveAccount()
     notify('Conta excluída')
     return true
+  }
+
+  function enableBetaMode(nextUser) {
+    try { sessionStorage.setItem('polcord.beta-user', nextUser.id) } catch { /* sessão local indisponível */ }
+    setBetaUser(nextUser)
+    setTesterMode(false)
+    setSession(null)
+    setAuthReady(true)
+    setProfile(nextUser)
+    setServers(demoServers)
+    setServerId('sample2')
+    setCategories(demoCategories)
+    setChannels(demoChannels)
+    setMembers([{ user_id: nextUser.id, role: 'owner', profiles: nextUser }])
+    setChannelId('general')
+    setMessages(betaMessagesFor(nextUser))
+    setServersLoaded(true)
+    setOnboarding(false)
+    setAddingAccount(false)
+  }
+
+  async function authenticateBeta(username, create) {
+    const nextUser = betaUserFromUsername(username)
+    if (nextUser.username.length < 2) return notify('Use pelo menos 2 caracteres no nome de usuário.')
+    const accounts = readBetaAccounts()
+    const exists = accounts.some((account) => account.id === nextUser.id)
+    if (create && exists) return notify('Essa conta beta já existe. Entre usando o nome dela.')
+    if (!create && !exists) return notify('Conta beta não encontrada. Crie essa conta primeiro.')
+    if (create) {
+      try { localStorage.setItem(betaAccountsKey, JSON.stringify([...accounts, nextUser])) } catch { return notify('Não foi possível salvar a conta beta neste aparelho.') }
+    }
+    enableBetaMode(accounts.find((account) => account.id === nextUser.id) || nextUser)
+  }
+
+  function disableBetaMode() {
+    try { sessionStorage.removeItem('polcord.beta-user') } catch { /* sessão local indisponível */ }
+    setBetaUser(null)
+    setSession(null)
+    setAuthReady(!hasSupabaseConfigured)
+    setProfile(hasSupabaseConfigured ? null : demoUser)
+    setServers(hasSupabaseConfigured ? [] : demoServers)
+    setCategories(hasSupabaseConfigured ? [] : demoCategories)
+    setChannels(hasSupabaseConfigured ? [] : demoChannels)
+    setMembers(hasSupabaseConfigured ? [] : demoMembers)
+    setMessages(hasSupabaseConfigured ? [] : demoMessages)
+    setServersLoaded(false)
   }
 
   function enableTesterMode() {
@@ -2012,7 +2102,7 @@ export default function App() {
     <Onboarding user={user} profile={profile} onNotice={notify} onComplete={() => { setOnboarding(false); setHomeOpen(true); setDialog(null) }} />
     {notice && <div className="toast">{notice}</div>}
   </>
-  if (hasSupabase && (!session || addingAccount)) return <><AuthScreen onNotice={notify} onAuthenticated={addAccountSession} onTester={addingAccount ? null : enableTesterMode} onCancel={session && addingAccount ? () => setAddingAccount(false) : null} switchingAccount={addingAccount} />{notice && <div className="toast">{notice}</div>}</>
+  if (hasSupabase && (!session || addingAccount)) return <><AuthScreen onNotice={notify} onAuthenticated={addAccountSession} onTester={addingAccount ? null : enableTesterMode} onBetaLogin={addingAccount ? null : authenticateBeta} onCancel={session && addingAccount ? () => setAddingAccount(false) : null} switchingAccount={addingAccount} />{notice && <div className="toast">{notice}</div>}</>
   const currentRecado = activeRecado(profile, recadoNow)
   const accountList = [...knownAccounts].sort((a, b) => Number(b.id === user?.id) - Number(a.id === user?.id))
   const currentCallParticipants = voiceParticipants[channel?.id] || []
