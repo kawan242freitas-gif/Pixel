@@ -159,7 +159,7 @@
 .pc-saved-card-meta { z-index: 1; display: flex; align-items: center; gap: 7px; margin: auto 8px 8px; padding: 7px 9px; overflow: hidden; border-radius: 999px; background: #0009; backdrop-filter: blur(8px); }
 .pc-saved-card-meta b { overflow: hidden; color: #fff; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .pc-hub-feed::-webkit-scrollbar { display: none; }
-.pc-hub-stories { min-height: 87px; display: flex; align-items: center; gap: 15px; padding: 14px 18px; overflow-x: auto; border-radius: 14px; scrollbar-width: none; }
+.pc-hub-stories { min-height: 87px; display: flex; align-items: center; gap: 15px; padding: 14px 18px 5px; overflow-x: auto; border-radius: 14px; scrollbar-width: none; }
 .pc-hub-stories button { width: 62px; flex: none; display: grid; justify-items: center; gap: 6px; border: 0; background: transparent; }
 .pc-hub-stories small { width: 100%; margin-top: -28px; overflow: hidden; color: #c7c7cd; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; text-align: center; }
 .pc-hub-story-ring { position: relative; width: 50px !important; min-width: 50px !important; max-width: 50px !important; height: 50px !important; min-height: 50px !important; max-height: 50px !important; aspect-ratio: 1 / 1; flex: 0 0 50px !important; display: grid; place-items: center; align-self: center; box-sizing: border-box; border-radius: 50% !important; background: transparent !important; }
@@ -547,7 +547,7 @@
   .pc-saved-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pc-saved-card { min-height: 160px; }
   .pc-saved-heading h1 { font-size: 19px; }
-  .pc-hub-stories { min-height: 72px; gap: 10px; padding: 10px 12px; border-radius: 12px; }
+  .pc-hub-stories { min-height: 72px; gap: 10px; padding: 10px 12px 5px; border-radius: 12px; }
   .pc-hub-stories button { width: 58px; }
   .pc-hub-story-ring { width: 46px !important; min-width: 46px !important; max-width: 46px !important; height: 46px !important; min-height: 46px !important; max-height: 46px !important; flex-basis: 46px !important; }
   .pc-hub-story-ring::before { width: 46px; height: 46px; }
