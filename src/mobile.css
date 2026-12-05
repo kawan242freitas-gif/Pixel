@@ -121,6 +121,18 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .pc-hub-direct-composer input, .pc-hub-composer textarea { font-size: 16px; min-height: 46px; }
 }
 
+/* No Pulse X estreito, a navegação flutuante fica acima das ações da rail
+   para não cobrir o atalho da Loja. */
+@media (max-width: 360px) {
+  .pc-hub-glass-tabs { bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .pc-hub-direct-view > header { padding-inline: 8px; gap: 6px; }
+  .pc-hub-direct-view > header > .pc-hub-direct-back { min-width: 38px; padding-inline: 8px; }
+  .pc-hub-direct-actions .pc-hub-call-actions { display: none; }
+  .pc-hub-direct-messages { padding-inline: 8px; }
+  .pc-hub-direct-row { gap: 8px; }
+  .pc-hub-direct-row.own .pc-hub-direct-content { max-width: calc(100% - 42px); }
+}
+
 @supports (padding: env(safe-area-inset-bottom)) {
   .pc-composer, .pc-hub-direct-composer, .pc-hub-composer { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 }

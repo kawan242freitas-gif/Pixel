@@ -515,6 +515,19 @@
   .pc-story-nav.next { right: 18px; }
 }
 
+/* Em telas estreitas o DM ocupa a única linha disponível; a linha 0 do
+   layout desktop não pode continuar empurrando a conversa para fora da área. */
+@media (max-width: 600px) {
+  .pc-hub.direct-open .pc-hub-layout,
+  .pc-hub.direct-open .pc-hub-layout.chat-open { grid-template-rows: minmax(0, 1fr); }
+  .pc-hub-direct-area { display: flex; flex-direction: column; height: 100%; }
+  .pc-hub-direct-view { width: 100%; height: 100%; }
+  .pc-hub-direct-view > header > span { min-width: 0; overflow: hidden; }
+  .pc-hub-direct-view > header b,
+  .pc-hub-direct-view > header small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pc-hub-direct-messages { flex: 1 1 auto; min-height: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pc-story-backdrop, .pc-story-viewer { animation: none; }
 }
