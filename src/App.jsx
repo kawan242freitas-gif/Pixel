@@ -2043,25 +2043,18 @@ export default function App() {
     if (hasSupabaseConfigured && accountAuth && supabaseClient) {
       const credentials = betaAuthCredentials(username)
       if (credentials.error) return notify(credentials.error)
-      const metadata = {
-        username: credentials.user.username,
-        display_name: credentials.user.display_name,
-        is_beta: true,
-        beta_account: true,
-      }
-      let isNew = create
-      let result = create
-        ? await accountAuth.auth.signUp({ email: credentials.email, password: credentials.password, options: { data: metadata } })
-        : await accountAuth.auth.signInWithPassword({ email: credentials.email, password: credentials.password })
-      if (result.error && create && /already registered|already exists|already been registered/i.test(result.error.message || '')) {
-        isNew = false
-        result = await accountAuth.auth.signInWithPassword({ email: credentials.email, password: credentials.password })
-      }
-      if (result.error) return notify(result.error.message)
-      if (!result.data.session) return notify('A conta beta foi criada, mas o Supabase exige confirmação de e-mail. Desative essa confirmação para as contas beta e tente novamente.')
-      setBetaUser(result.data.user)
-      try { sessionStorage.setItem('polcord.beta-user', result.data.user.id) } catch { /* sessão temporária indisponível */ }
-      await addAccountSession(result.data.session, isNew)
+      const response = await fetch('/api/beta-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: credentials.user.username, create: !!create }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) return notify(payload.error || 'Não foi possível iniciar a sessão beta.')
+      const nextSession = payload.session
+      if (!nextSession?.access_token || !nextSession?.refresh_token) return notify('O servidor não devolveu uma sessão beta válida.')
+      setBetaUser(nextSession.user)
+      try { sessionStorage.setItem('polcord.beta-user', nextSession.user.id) } catch { /* sessão temporária indisponível */ }
+      await addAccountSession(nextSession, payload.created === true)
       return
     }
     const accounts = readBetaAccounts()
