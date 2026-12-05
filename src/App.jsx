@@ -333,16 +333,23 @@ export default function App() {
     }))
   }, [profile?.id, profile?.pronouns, profile?.profile_tag, profile?.bio, profile?.music_provider, profile?.music_video_id, profile?.music_spotify_id, profile?.music_title, profile?.music_channel, profile?.music_image_url, profile?.music_external_url, profile?.music_progress_seconds, profile?.music_is_playing, profile?.music_clip_seconds, profile?.music_start_seconds, profile?.music_duration_seconds, profile?.music_lyrics_override])
   const spotifySyncRef = useRef('')
+  const spotifySyncPendingRef = useRef(false)
+  const spotifyProgressPersistedAtRef = useRef(0)
   useEffect(() => {
     spotifySyncRef.current = ''
+    spotifySyncPendingRef.current = false
+    spotifyProgressPersistedAtRef.current = 0
     if (!user?.id || !supabase || !window.PolcordSpotify?.isConnected?.()) return undefined
     let cancelled = false
     async function syncSpotifyMusic() {
+      if (spotifySyncPendingRef.current) return
+      spotifySyncPendingRef.current = true
       try {
         const music = await window.PolcordSpotify.currentPlayback()
         if (cancelled || !music?.spotifyId) return
         const playbackState = { music_progress_seconds: music.progressSeconds, music_is_playing: music.isPlaying }
         const sameTrack = spotifySyncRef.current === music.spotifyId
+        const shouldPersistProgress = !sameTrack || Date.now() - spotifyProgressPersistedAtRef.current >= 30000
         if (!sameTrack) {
           const changes = { music_provider: 'spotify', music_spotify_id: music.spotifyId, music_video_id: null, music_title: music.title, music_channel: music.channel, music_image_url: music.imageUrl || null, music_external_url: music.externalUrl || null, music_duration_seconds: music.durationSeconds || null }
           const { error } = await supabase.from('profiles').update(changes).eq('id', user.id)
@@ -350,17 +357,25 @@ export default function App() {
           spotifySyncRef.current = music.spotifyId
           setProfile(current => ({ ...current, ...changes, ...playbackState }))
           setMembers(current => current.map(member => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...changes, ...playbackState } } : member))
-          void supabase.from('profiles').update(playbackState).eq('id', user.id)
-          return
+        } else {
+          setProfile(current => ({ ...current, ...playbackState }))
+          setMembers(current => current.map(member => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...playbackState } } : member))
         }
-        setProfile(current => ({ ...current, ...playbackState }))
-        setMembers(current => current.map(member => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...playbackState } } : member))
-        void supabase.from('profiles').update(playbackState).eq('id', user.id)
+        if (shouldPersistProgress) {
+          const persistedAt = Date.now()
+          void supabase.from('profiles').update(playbackState).eq('id', user.id).then(({ error }) => {
+            if (!error) spotifyProgressPersistedAtRef.current = persistedAt
+          }).catch(() => {})
+        }
       } catch { /* Spotify pode não estar tocando ou estar indisponível. */ }
+      finally { spotifySyncPendingRef.current = false }
     }
     void syncSpotifyMusic()
-    const timer = window.setInterval(syncSpotifyMusic, 30000)
-    return () => { cancelled = true; window.clearInterval(timer) }
+    const refreshOnReturn = () => { if (document.visibilityState === 'visible') void syncSpotifyMusic() }
+    window.addEventListener('focus', refreshOnReturn)
+    document.addEventListener('visibilitychange', refreshOnReturn)
+    const timer = window.setInterval(syncSpotifyMusic, 5000)
+    return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener('focus', refreshOnReturn); document.removeEventListener('visibilitychange', refreshOnReturn) }
   }, [user?.id])
   const profileEditorRef = useRef(null)
   const [statusMenuOpen, setStatusMenuOpen] = useState(false)
