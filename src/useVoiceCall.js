@@ -30,7 +30,7 @@ export function useVoiceCall(supabase, user, onError) {
   const mutedRef = useRef(false)
   const mutedByDeafenRef = useRef(false)
   const serverMutedRef = useRef(false)
-  const state = useRef({ peers: new Map(), stream: null, inputStream: null, gainContext: null, gainNode: null, audioDestination: null, screenAudioSource: null, soundAudios: new Set(), screen: null, camera: null, signal: null, presence: null, moderation: null, heartbeat: null, qualityInterval: null, qualityPending: false, statusUpdate: Promise.resolve(), inboundSamples: new Map(), peerJoinKeys: new Set(), channelId: null, userId: null, sessionId: null, accessToken: null, unloadCleanupSent: false, iceQueue: new Map(), generation: 0, joining: false, connected: false, audioContext: null, meters: new Map(), meterInterval: null })
+  const state = useRef({ peers: new Map(), stream: null, inputStream: null, gainContext: null, gainNode: null, audioDestination: null, screenAudioSource: null, cinemaShare: false, screenCapture: null, soundAudios: new Set(), screen: null, camera: null, signal: null, presence: null, moderation: null, heartbeat: null, qualityInterval: null, qualityPending: false, statusUpdate: Promise.resolve(), inboundSamples: new Map(), peerJoinKeys: new Set(), channelId: null, userId: null, sessionId: null, accessToken: null, unloadCleanupSent: false, iceQueue: new Map(), generation: 0, joining: false, connected: false, audioContext: null, meters: new Map(), meterInterval: null })
   const errorRef = useRef(onError)
   errorRef.current = onError
 
@@ -65,7 +65,7 @@ export function useVoiceCall(supabase, user, onError) {
     const mutedByServer = Object.fromEntries((data || []).map((row) => [row.user_id, true]))
     const localMuted = !!mutedByServer[current.userId]
     serverMutedRef.current = localMuted
-    current.stream?.getAudioTracks().forEach((track) => { track.enabled = !mutedRef.current && !localMuted })
+    updateAudioMute()
     setServerMuted(localMuted)
     setRemoteServerMuted(mutedByServer)
   }
@@ -420,6 +420,7 @@ export function useVoiceCall(supabase, user, onError) {
       current.gainNode = gainNode
       current.audioDestination = destination
       current.stream = stream
+      updateAudioMute()
       startMeter('local', stream)
       if (micDenied) {
         setLocalMute(true)
@@ -560,6 +561,8 @@ export function useVoiceCall(supabase, user, onError) {
     current.camera?.getTracks().forEach((track) => { track.onended = null; track.stop() })
     current.stream = null
     current.screen = null
+    current.cinemaShare = false
+    current.screenCapture = null
     current.camera = null
     setScreenStream(null)
     setCameraStream(null)
@@ -588,9 +591,16 @@ export function useVoiceCall(supabase, user, onError) {
     current.presence = null
     current.moderation = null
   }
+  function updateAudioMute() {
+    const current = state.current
+    const micEnabled = !mutedRef.current && !serverMutedRef.current
+    // O áudio da aba entra depois do ganho do microfone: silenciar a voz não corta o filme.
+    if (current.gainNode) current.gainNode.gain.value = micEnabled ? Math.max(0, Math.min(2, Number(voicePreferences().microphoneGain ?? 100) / 100)) : 0
+    current.stream?.getAudioTracks().forEach((track) => { track.enabled = micEnabled || (current.cinemaShare && !!current.screenAudioSource) })
+  }
   function setLocalMute(next) {
     mutedRef.current = next
-    state.current.stream?.getAudioTracks().forEach((track) => { track.enabled = !next })
+    updateAudioMute()
     setMuted(next)
     if (state.current.connected) trackPresence()
   }
@@ -662,6 +672,8 @@ export function useVoiceCall(supabase, user, onError) {
         current.screenAudioSource = null
         current.screen.getTracks().forEach((track) => { track.onended = null; track.stop() })
         current.screen = null
+        current.cinemaShare = false
+        updateAudioMute()
         setScreenStream(null)
         publishPeerStatus()
         playCallSound('screenStop')
@@ -673,69 +685,97 @@ export function useVoiceCall(supabase, user, onError) {
       await replaceVideoTrack(camera.getVideoTracks()[0])
     } catch (error) { if (error.name !== 'NotAllowedError') errorRef.current?.(error.message) }
   }
-  async function toggleScreen() {
+  async function stopScreen() {
     const current = state.current
-    if (!joined) return errorRef.current?.('Entre na call antes de transmitir a tela.')
-    if (current.screen) {
-      current.screenAudioSource?.disconnect()
-      current.screenAudioSource = null
-      current.screen.getTracks().forEach((track) => { track.onended = null; track.stop() })
-      current.screen = null
-      setScreenStream(null)
-      trackPresence()
-      publishPeerStatus()
-      playCallSound('screenStop')
-      await replaceVideoTrack(null)
-      return
-    }
-    prepareCallSounds()
+    current.screenCapture = null
+    if (!current.screen) return
+    current.screenAudioSource?.disconnect()
+    current.screenAudioSource = null
+    current.screen.getTracks().forEach((track) => { track.onended = null; track.stop() })
+    current.screen = null
+    current.cinemaShare = false
+    updateAudioMute()
+    setScreenStream(null)
+    trackPresence()
+    publishPeerStatus()
+    playCallSound('screenStop')
+    await replaceVideoTrack(null)
+  }
+  async function stopCinemaScreen() {
+    const current = state.current
+    if (current.screenCapture?.cinema) current.screenCapture = null
+    if (current.cinemaShare) await stopScreen()
+  }
+  async function startScreen({ cinema = false, verify = null } = {}) {
+    const current = state.current
+    if (!current.connected) { errorRef.current?.('Entre na chamada antes de transmitir a tela.'); return false }
+    if (current.screenCapture || current.screen) return false
+    const request = { cinema }
+    const generation = current.generation
+    current.screenCapture = request
+    const active = () => current.connected && current.generation === generation && current.screenCapture === request
+    let screen
     try {
+      prepareCallSounds()
       const preferences = voicePreferences()
-      // O Electron abre o seletor próprio; as opções escolhidas lá chegam após getDisplayMedia.
-      const screen = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
+      // O seletor precisa abrir diretamente a partir do clique.
+      screen = await navigator.mediaDevices.getDisplayMedia(cinema
+        ? { video: { displaySurface: 'browser' }, audio: true, selfBrowserSurface: 'exclude', systemAudio: 'exclude', surfaceSwitching: 'exclude' }
+        : { video: true, audio: true })
+      if (!active()) return false
       const chosen = (await window.polcordDesktop?.takeShareOptions?.()) || null
+      const track = screen.getVideoTracks()[0]
+      if (!track || track.readyState !== 'live') return false
+      const surface = track.getSettings?.().displaySurface
+      if (cinema && (surface === 'monitor' || (surface !== 'browser' && !window.polcordDesktop?.webview))) {
+        errorRef.current?.('Escolha só a aba do filme, nunca a tela inteira.')
+        return false
+      }
       const resolution = Number(chosen?.resolution || preferences.screenResolution || 720)
       const fps = Number(chosen?.fps || preferences.screenFps || 30)
-      const optimize = chosen?.optimize || preferences.screenOptimize || 'motion'
-      const wantAudio = chosen && typeof chosen.audio === 'boolean' ? chosen.audio : !!preferences.shareScreenAudio
-      if (!wantAudio) screen.getAudioTracks().forEach((track) => track.stop())
-      if (!state.current.channelId) { screen.getTracks().forEach((track) => track.stop()); return }
-      if (wantAudio && screen.getAudioTracks().length && current.gainContext && current.audioDestination) {
-        current.screenAudioSource = current.gainContext.createMediaStreamSource(new MediaStream(screen.getAudioTracks()))
+      try { await track.applyConstraints({ frameRate: { ideal: fps }, height: { ideal: resolution } }) } catch { /* a fonte pode não aceitar */ }
+      if (!active() || (verify && !(await verify())) || !active() || track.readyState !== 'live') return false
+      const wantAudio = cinema || (typeof chosen?.audio === 'boolean' ? chosen.audio : !!preferences.shareScreenAudio)
+      if (!wantAudio) screen.getAudioTracks().forEach((audioTrack) => audioTrack.stop())
+      const audioTracks = screen.getAudioTracks().filter((audioTrack) => audioTrack.readyState === 'live')
+      if (audioTracks.length && current.gainContext && current.audioDestination) {
+        current.screenAudioSource = current.gainContext.createMediaStreamSource(new MediaStream(audioTracks))
         current.screenAudioSource.connect(current.audioDestination)
+        void current.gainContext.resume().catch(() => {})
       }
+      if (cinema && !audioTracks.length) errorRef.current?.('Imagem sem som. Para tocar o áudio do filme, compartilhe uma aba com o áudio marcado.')
       if (current.camera) {
-        current.camera.getTracks().forEach((track) => { track.onended = null; track.stop() })
+        current.camera.getTracks().forEach((cameraTrack) => { cameraTrack.onended = null; cameraTrack.stop() })
         current.camera = null
         setCameraStream(null)
       }
-      const track = screen.getVideoTracks()[0]
-      if (track) {
-        try { await track.applyConstraints({ frameRate: { ideal: fps }, height: { ideal: resolution } }) } catch { /* o dispositivo pode ignorar o pedido */ }
-        if ('contentHint' in track) track.contentHint = optimize === 'detail' ? 'detail' : 'motion'
-      }
+      if ('contentHint' in track) track.contentHint = !cinema && (chosen?.optimize || preferences.screenOptimize) === 'detail' ? 'detail' : 'motion'
       current.screen = screen
-      trackPresence()
-      track.onended = () => { if (current.screen === screen) void toggleScreen() }
+      current.cinemaShare = cinema
+      updateAudioMute()
+      track.onended = () => { if (current.screen === screen) void stopScreen() }
       await replaceVideoTrack(track)
+      if (!active() || current.screen !== screen) return false
       setScreenStream(screen)
+      trackPresence()
       publishPeerStatus()
       playCallSound('screenStart')
+      return true
     } catch (error) {
-      if (current.screen) {
-        current.screenAudioSource?.disconnect()
-        current.screenAudioSource = null
-        current.screen.getTracks().forEach((track) => { track.onended = null; track.stop() })
-        current.screen = null
-        setScreenStream(null)
-        trackPresence()
-        publishPeerStatus()
-      }
+      if (screen && current.screen === screen) await stopScreen().catch(() => {})
       if (error.name !== 'NotAllowedError') errorRef.current?.(error.message)
+      return false
+    } finally {
+      if (screen && current.screen !== screen) screen.getTracks().forEach((track) => track.stop())
+      if (current.screenCapture === request) current.screenCapture = null
     }
   }
+  async function toggleScreen() {
+    if (state.current.screen) await stopScreen()
+    else await startScreen()
+  }
   useEffect(() => {
-    const updateGain = (event) => { if (state.current.gainNode) state.current.gainNode.gain.value = Math.max(0, Math.min(2, Number(event.detail?.microphoneGain ?? 100) / 100)) }
+    const updateGain = (event) => { if (state.current.gainNode && !mutedRef.current && !serverMutedRef.current) state.current.gainNode.gain.value = Math.max(0, Math.min(2, Number(event.detail?.microphoneGain ?? 100) / 100)) }
     window.addEventListener('polcord-settings-change', updateGain)
     return () => window.removeEventListener('polcord-settings-change', updateGain)
   }, [])
@@ -758,5 +798,5 @@ export function useVoiceCall(supabase, user, onError) {
     return () => { window.removeEventListener('beforeunload', onPageHide); window.removeEventListener('pagehide', onPageHide); data.subscription.unsubscribe() }
   }, [supabase])
   useEffect(() => () => { void leave() }, [])
-  return { joined, connecting, channelId, muted, serverMuted, deafened, remote, remoteMuted, remoteServerMuted, remoteVideo, speaking, quality, screenStream, cameraStream, join, leave, toggleMute, moderateMute, toggleDeafen, toggleCamera, toggleScreen, playRegisteredSound }
+  return { joined, connecting, channelId, muted, serverMuted, deafened, remote, remoteMuted, remoteServerMuted, remoteVideo, speaking, quality, screenStream, cameraStream, join, leave, toggleMute, moderateMute, toggleDeafen, toggleCamera, toggleScreen, startScreen, stopCinemaScreen, playRegisteredSound }
 }

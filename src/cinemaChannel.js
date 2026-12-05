@@ -17,3 +17,10 @@ export function saveCinemaRecent(channelId, item) {
   localStorage.setItem(`polcord.cinema.recents.${channelId}`, JSON.stringify(recents))
   return recents
 }
+
+export function cinemaAudienceStream({ joined, hosting, owner, remote = [], remoteVideo = {} }) {
+  if (!joined || hosting || !owner || !remoteVideo[owner]?.screen) return null
+  const peer = remote.find(peer => peer.id === owner)
+  if (!peer?.videoReady) return null
+  return peer.stream?.getVideoTracks().some(track => track.readyState === 'live' && !track.muted) ? peer.stream : null
+}

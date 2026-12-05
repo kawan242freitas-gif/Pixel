@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Clapperboard, Clock3, Grid2X2, Link2, Menu, Play, Popcorn, RefreshCw, X } from 'lucide-react'
-import { normalizeCinemaUrl, readCinemaRecents } from './cinemaChannel.js'
+import { ArrowLeft, ArrowRight, Clapperboard, Headphones, MonitorUp, Clock3, Grid2X2, Link2, Menu, Play, Popcorn, RefreshCw, X } from 'lucide-react'
+import { cinemaAudienceStream, normalizeCinemaUrl, readCinemaRecents } from './cinemaChannel.js'
 
 const services = [
   { id: 'netflix', name: 'Netflix', mark: 'N', url: 'https://www.netflix.com' },
@@ -13,7 +13,7 @@ const services = [
   { id: 'other', name: 'Outros Apps', mark: 'grid' },
 ]
 
-export default function CinemaChannel({ channel, call, onOpenChannels, onNotice }) {
+function CinemaBrowser({ channel, onOpenChannels, onNotice, onShare, onEnd, sharing, busy, onMute, muted }) {
   const [selected, setSelected] = useState('netflix')
   const [recents] = useState(() => readCinemaRecents(channel.id))
   const [browserUrl, setBrowserUrl] = useState('')
@@ -100,6 +100,7 @@ export default function CinemaChannel({ channel, call, onOpenChannels, onNotice 
         <input value={address} onChange={(event) => setAddress(event.target.value)} aria-label="Endereço do navegador" spellCheck="false" />
       </form>
       <span className="pc-cinema-browser-title">{browserTitle || 'Modo Cinema'}</span>
+      <CinemaControls {...{ onShare, onEnd, sharing, busy, onMute, muted }} />
       <button className="pc-cinema-browser-close" type="button" title="Voltar aos aplicativos" aria-label="Voltar aos aplicativos" onClick={() => setBrowserUrl('')}><X size={19} /></button>
     </div>
     <webview ref={browser} className="pc-cinema-webview" src={browserUrl} partition="persist:polcord-browser" />
@@ -108,9 +109,202 @@ export default function CinemaChannel({ channel, call, onOpenChannels, onNotice 
   return <section className="pc-cinema-page" aria-label="Modo Cinema">
     <button className="pc-mobile-menu pc-cinema-mobile-menu" title="Canais" onClick={onOpenChannels}><Menu size={20} /></button>
     <div className="pc-cinema-stage">
-      <div className="pc-cinema-heading"><Clapperboard size={46} /><h1>Modo Cinema</h1><p>Escolha um serviço de streaming para assistir em grupo</p><span className={call.joined && call.channelId === channel.id ? 'connected' : ''}>{call.connecting ? 'Conectando...' : call.joined && call.channelId === channel.id ? 'Chamada conectada' : 'Entre na chamada para assistir junto'}</span></div>
+      <div className="pc-cinema-heading"><Clapperboard size={46} /><h1>Modo Cinema</h1><p>Você é o anfitrião. Abra o filme e transmita só a aba do cinema.</p><CinemaControls {...{ onShare, onEnd, sharing, busy, onMute, muted }} /></div>
+      <form className="pc-cinema-custom" onSubmit={event => { event.preventDefault(); openBrowser(address) }}><input aria-label="Link do filme" placeholder="Cole um link do filme" value={address} onChange={event => setAddress(event.target.value)} /><button type="submit">Abrir link</button></form>
       <div className="pc-cinema-services">{services.map((item) => <button key={item.id} type="button" className={`pc-cinema-service ${item.id} ${selected === item.id ? 'selected' : ''}`} aria-pressed={selected === item.id} onClick={() => choose(item)}><span>{item.mark === 'grid' ? <Grid2X2 size={42} /> : item.mark}</span><b>{item.name}</b></button>)}</div>
       <section className="pc-cinema-recents"><h2><Clock3 size={20} /> Recentes</h2><div>{recents.length ? recents.map((item) => <button key={item.url} type="button" onClick={() => { setSelected(item.service || 'other'); openBrowser(item.url, item.name) }}><i><Popcorn size={24} /></i><span><b>{item.name}</b><small>{item.url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0]}</small></span><Play size={22} /></button>) : <p>Os links assistidos neste canal aparecerão aqui.</p>}</div></section>
     </div>
   </section>
+}
+
+function CinemaControls({ onShare, onEnd, sharing, busy, onMute, muted }) {
+  return <div className="pc-cinema-controls">
+    {sharing
+      ? <span role="status">Transmitindo ao vivo</span>
+      : <button disabled={busy} type="button" onClick={onShare}><MonitorUp size={17} /> Transmitir aba</button>}
+    <button type="button" onClick={onMute}>{muted ? 'Ativar microfone' : 'Silenciar microfone'}</button>
+    <button type="button" onClick={onEnd}>Encerrar sessão</button>
+  </div>
+}
+
+export default function CinemaChannel(props) {
+  return <CinemaRoom key={props.channel.id + ':' + props.userId} {...props} />
+}
+
+function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChannels, onNotice }) {
+  const joined = call.joined && call.channelId === channel.id
+  const canCapture = !!navigator.mediaDevices?.getDisplayMedia
+  const [owner, setOwner] = useState(null)
+  const [ready, setReady] = useState(false)
+  const [unavailable, setUnavailable] = useState(false)
+  const [hosting, setHosting] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [needsPlay, setNeedsPlay] = useState(false)
+  const video = useRef(null)
+  const lease = useRef(null)
+  const pending = useRef(null)
+  const lifecycle = useRef(0)
+  const callRef = useRef(call)
+  callRef.current = call
+  const rpc = (operation, token = null) => client.rpc('cinema_host', { target_channel: channel.id, operation, token })
+  function release(local = lease.current) {
+    if (!local) return
+    if (lease.current === local) {
+      lease.current = null
+      void callRef.current.stopCinemaScreen().catch(() => {})
+    }
+    void rpc('release', local.token).then(() => {}, () => {})
+  }
+
+  useEffect(() => {
+    const epoch = ++lifecycle.current
+    setOwner(null)
+    setHosting(false)
+    setReady(false)
+    setUnavailable(false)
+    setBusy(false)
+    if (!joined || !client || !userId) return
+    let loading = false
+    async function refresh() {
+      const local = lease.current
+      if (local && (performance.now() >= local.deadline || !canHost)) {
+        release(local)
+        setHosting(false)
+        setOwner(null)
+      }
+      if (loading || pending.current) return
+      loading = true
+      try {
+        const current = lease.current
+        const started = performance.now()
+        const { data, error } = await rpc(current ? 'renew' : 'read', current?.token)
+        if (epoch !== lifecycle.current || current !== lease.current || pending.current) return
+        if (error || (current && (data !== userId || performance.now() >= started + 20_000))) {
+          if (current) { release(current); setHosting(false) }
+          setOwner(null)
+          setUnavailable(!!error)
+          setReady(false)
+          return
+        }
+        if (current) current.deadline = started + 20_000
+        setOwner(data)
+        setUnavailable(false)
+        setReady(true)
+      } catch {
+        if (epoch !== lifecycle.current) return
+        release()
+        setOwner(null)
+        setHosting(false)
+        setReady(false)
+        setUnavailable(true)
+      } finally { loading = false }
+    }
+    void refresh()
+    const timer = window.setInterval(refresh, 3000)
+    return () => {
+      ++lifecycle.current
+      clearInterval(timer)
+      pending.current = null
+      release()
+    }
+  }, [channel.id, joined, client, userId, canHost])
+
+  async function claim() {
+    if (!ready || owner || !joined || !canHost || !canCapture || pending.current || lease.current) return
+    const epoch = lifecycle.current
+    const local = { token: crypto.randomUUID(), deadline: performance.now() + 20_000 }
+    pending.current = local
+    setBusy(true)
+    try {
+      const { data, error } = await rpc('claim', local.token)
+      if (epoch !== lifecycle.current || pending.current !== local || performance.now() >= local.deadline) {
+        if (data === userId) release(local)
+        return
+      }
+      if (error) return onNotice('Não foi possível iniciar o cinema. Tente novamente.')
+      if (data !== userId) {
+        setReady(false)
+        return onNotice('Outra pessoa já assumiu o cinema.')
+      }
+      lease.current = local
+      setOwner(userId)
+      setHosting(true)
+    } catch {
+      if (epoch === lifecycle.current) onNotice('Não foi possível iniciar o cinema. Tente novamente.')
+    } finally {
+      if (pending.current === local) { pending.current = null; setBusy(false) }
+    }
+  }
+
+  function end() {
+    release()
+    setHosting(false)
+    setBusy(false)
+    setOwner(null)
+    setReady(false)
+  }
+  async function share() {
+    const local = lease.current
+    if (!local || busy || !joined || !canHost) return
+    setBusy(true)
+    try {
+      await callRef.current.startScreen({ cinema: true, verify: async () => {
+        const started = performance.now()
+        const { data, error } = await rpc('renew', local.token)
+        if (error || data !== userId || lease.current !== local || performance.now() >= started + 20_000) return false
+        local.deadline = started + 20_000
+        return true
+      } })
+    } finally {
+      if (lease.current === local) setBusy(false)
+    }
+  }
+
+  const cast = cinemaAudienceStream({ joined, owner, hosting, remote: call.remote, remoteVideo: call.remoteVideo })
+  useEffect(() => {
+    const el = video.current
+    setNeedsPlay(false)
+    if (!el || !cast) return
+    let active = true
+    el.srcObject = cast
+    void el.play().catch(() => { if (active) setNeedsPlay(true) })
+    return () => { active = false; el.srcObject = null }
+  }, [cast])
+
+  const voiceTracks = joined ? call.remote.filter(peer => !cast || peer.id !== owner).map(peer => <CinemaVoice key={peer.id} stream={peer.stream} muted={call.deafened} />) : null
+  if (joined && canHost && hosting) return <>{voiceTracks}<CinemaBrowser {...{ channel, onOpenChannels, onNotice, onShare: share, onEnd: end, sharing: !!call.screenStream, busy, onMute: call.toggleMute, muted: call.muted || call.serverMuted }} /></>
+  return <section className="pc-cinema-page" aria-label="Modo Cinema">
+    <button className="pc-mobile-menu pc-cinema-mobile-menu" title="Canais" onClick={onOpenChannels}><Menu size={20} /></button>
+    {voiceTracks}<div className="pc-cinema-stage">
+      <div className="pc-cinema-heading"><Clapperboard size={46} /><h1>Modo Cinema</h1>
+        <p role="status">{!joined ? (call.connecting ? 'Conectando…' : 'Entre na chamada para assistir.')
+          : cast ? 'Ao vivo · modo espectador'
+          : owner ? 'O anfitrião está preparando a transmissão.'
+          : unavailable ? 'O cinema compartilhado está indisponível neste servidor.'
+          : !ready ? 'Verificando a sala…'
+          : 'Nenhum anfitrião. Uma pessoa navega e as outras assistem.'}</p>
+      </div>
+      {cast && <div className="pc-cinema-player"><video aria-label="Transmissão do anfitrião" ref={video} controls playsInline autoPlay muted={call.deafened} />
+        {needsPlay && <button type="button" onClick={() => void video.current?.play().then(() => setNeedsPlay(false), () => {})}>Reproduzir transmissão</button>}
+      </div>}
+      <div className="pc-cinema-controls">
+        {!joined && !call.connecting && <button type="button" onClick={onJoin}>Entrar na chamada</button>}
+        {joined && <><button type="button" onClick={call.toggleDeafen}><Headphones size={17} /> {call.deafened ? 'Ativar áudio' : 'Silenciar áudio'}</button>
+          <button type="button" onClick={call.toggleMute}>{call.muted || call.serverMuted ? 'Ativar microfone' : 'Silenciar microfone'}</button>
+          <button type="button" onClick={() => void call.leave()}>Sair</button></>}
+        {joined && ready && !owner && canHost && canCapture && <button type="button" disabled={busy} onClick={() => void claim()}>Assumir cinema</button>}
+        {joined && ready && !owner && canHost && !canCapture && <span>Abra o Vision X no computador para transmitir.</span>}
+      </div>
+    </div>
+  </section>
+}
+
+function CinemaVoice({ stream, muted }) {
+  const audio = useRef(null)
+  useEffect(() => {
+    const el = audio.current
+    el.srcObject = stream
+    return () => { el.srcObject = null }
+  }, [stream])
+  return <audio ref={audio} muted={muted} autoPlay />
 }

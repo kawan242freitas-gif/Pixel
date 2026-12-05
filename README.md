@@ -58,3 +58,7 @@ O projeto `vanillaunicorn/polcord` já foi criado e a prévia está publicada em
 4. Cadastre uma conta no site e crie o primeiro servidor.
 
 O build local pode ser conferido com `npm run build`. O arquivo `.env.local` é ignorado pelo Git. Como as chaves `VITE_` são incluídas no JavaScript entregue ao navegador, use somente a chave publicável do Supabase; a proteção dos dados está nas políticas RLS.
+
+### Modo Cinema compartilhado
+
+Aplique `supabase/migrations/20261205_cinema_host.sql` no banco do ambiente de testes antes de abrir a interface. Duas contas entram no mesmo canal Modo Cinema. No Chrome/Edge do computador, uma delas clica **Assumir cinema**, abre uma aba com conteúdo que tem permissão para transmitir e clica **Transmitir aba**. No seletor, escolha a aba do conteúdo e marque o áudio. Evite transmitir dados pessoais. Na outra conta, confirme imagem e som no player, sem catálogo/navegador; teste também entrando após a transmissão começar e silenciando o microfone do anfitrião. Se o autoplay for bloqueado, use **Reproduzir transmissão**. Teste dois cliques concorrentes em **Assumir cinema** e, após encerrar ou desconectar, confirme que outra pessoa pode assumir. Navegadores sem captura podem assistir; plataformas com vídeo protegido podem mostrar tela preta. A rede usa o WebRTC existente, indicado para salas pequenas; redes restritivas podem precisar de TURN.

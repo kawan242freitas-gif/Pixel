@@ -2239,7 +2239,7 @@ export default function App() {
       </aside>
 
       <main className="main pc-main">
-        {isCinemaChannel(channel) ? <DeferredScreen><CinemaChannel channel={channel} call={call} onOpenChannels={() => setMobileNav(true)} onNotice={notify} /></DeferredScreen>
+        {isCinemaChannel(channel) ? <DeferredScreen><CinemaChannel channel={channel} call={call} client={supabase} userId={user?.id} canHost={can('video') && can('connect')} onJoin={() => can('connect') ? void call.join(channel.id) : notify('Sem permissão para conectar a este canal.')} onOpenChannels={() => setMobileNav(true)} onNotice={notify} /></DeferredScreen>
           : channel?.type === 'voice' ? <div className="pc-voice-layout"><div className="pc-voice-page">
           <div className="pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Volume2 size={20} /><b>{channel.name}</b><div className="pc-head-spacer" /><button className={`pc-icon ${voiceChatOpen ? 'active' : ''}`} title="Chat do canal" aria-label="Abrir chat do canal" aria-pressed={voiceChatOpen} onClick={() => setVoiceChatOpen((open) => !open)}><MessagesSquare size={19} /></button>{can('manage_channels') && <button className="pc-icon" title="Configurações do canal" aria-label="Configurações do canal" onClick={() => channelAction('edit', channel)}><Cog size={19} /></button>}</div>
           <div className={`pc-voice-content ${callStage ? 'has-stage' : ''}`} data-participant-count={callParticipantCount || undefined} style={{ '--pc-call-columns': callGridColumns, '--pc-call-rows': callGridRows }}>
