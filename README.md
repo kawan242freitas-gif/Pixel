@@ -33,7 +33,7 @@ Para adicionar recados a um banco já criado, execute [20261124_custom_status.sq
 3. Em **Project Settings → API Keys**, copie a URL do projeto e a chave **publishable** (ou `anon`). Nunca use a chave `service_role` no navegador.
 4. Em **Authentication → URL Configuration**, configure a **Site URL** com o domínio final da Vercel. Inclua `http://127.0.0.1:5173/**` nos redirects locais durante os testes.
 
-Para habilitar **Login Alternativo → Criar uma conta beta** na publicação, adicione no Vercel a variável server-only `SUPABASE_SERVICE_ROLE_KEY` para Production (sem o prefixo `VITE_`). Ela é usada apenas pela rota `/api/beta-auth`, que confirma a conta beta sem enviar e-mail; nunca coloque essa chave no navegador ou no Git.
+Para habilitar **Login Alternativo → Criar uma conta beta** na publicação, adicione no Vercel a variável server-only `SUPABASE_SECRET_KEY` para Production (sem o prefixo `VITE_`). A chave legada `SUPABASE_SERVICE_ROLE_KEY` também é aceita por compatibilidade. Ela é usada apenas pela rota `/api/beta-auth`, que confirma a conta beta sem enviar e-mail; nunca coloque essa chave no navegador ou no Git.
 
 As tabelas `messages`, `call_peers` e `call_signals` já entram na publicação do Realtime pelo SQL acima. As políticas RLS limitam o acesso a membros do servidor ou participantes da call.
 
