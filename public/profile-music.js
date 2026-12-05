@@ -1,5 +1,6 @@
 (() => {
   const validId = /^[A-Za-z0-9_-]{11}$/
+  const validSpotifyId = /^[A-Za-z0-9]{10,40}$/
   const lyricsCache = new Map()
   let results = [], changing = false, previewOpen = false, showLyrics = false, durationPending = '', draftStart = null, editorPreviewOpen = false
   let previewPlayer = null, previewTimer = null, previewGeneration = 0, youtubeApiPromise = null, activeLyricIndex = -1
@@ -11,7 +12,7 @@
   const lengthFor = music => draftLength ?? savedLength(music)
   const timelineDuration = music => seconds(music.durationSeconds) || 300
   const maxStart = music => Math.max(0, timelineDuration(music) - lengthFor(music))
-  const selected = () => validId.test(state.music?.videoId || '') ? state.music : null
+  const selected = () => state.music?.provider === 'spotify' && validSpotifyId.test(state.music.spotifyId || '') ? state.music : validId.test(state.music?.videoId || '') ? state.music : null
   function youtubeApi() {
     if (window.YT?.Player) return Promise.resolve(window.YT)
     if (!youtubeApiPromise) youtubeApiPromise = new Promise((resolve, reject) => {
@@ -122,12 +123,13 @@
     if (!container) return
     const music = selected()
     if (!music) { editorPreviewOpen = false; container.replaceChildren(); container.hidden = true; return }
-    const title = esc(decode(music.title || 'Vídeo do YouTube'))
-    const channel = esc(decode(music.channel || 'YouTube'))
+    const title = esc(decode(music.title || (music.provider === 'spotify' ? 'Música do Spotify' : 'Vídeo do YouTube')))
+    const channel = esc(decode(music.channel || (music.provider === 'spotify' ? 'Spotify' : 'YouTube')))
+    const image = music.provider === 'spotify' ? music.imageUrl : `https://i.ytimg.com/vi/${music.videoId}/mqdefault.jpg`
     container.hidden = false
-    container.innerHTML = `<h3>Música</h3><div class="editor-music-card"><img src="https://i.ytimg.com/vi/${music.videoId}/mqdefault.jpg" alt=""><span class="editor-music-info"><strong title="${title}">${title}</strong><small title="${channel}">${channel}</small></span><button type="button" class="editor-music-play" aria-label="${editorPreviewOpen ? 'Parar música' : `Reproduzir ${title}`}" aria-pressed="${editorPreviewOpen}">${editorPreviewOpen ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>'}</button></div>`
+    container.innerHTML = `<h3>Música</h3><div class="editor-music-card"><img src="${esc(image || '')}" alt=""><span class="editor-music-info"><strong title="${title}">${title}</strong><small title="${channel}">${channel}</small></span>${music.provider === 'spotify' && music.externalUrl ? `<a class="editor-music-play" href="${esc(music.externalUrl)}" target="_blank" rel="noreferrer" aria-label="Abrir ${title} no Spotify">↗</a>` : `<button type="button" class="editor-music-play" aria-label="${editorPreviewOpen ? 'Parar música' : `Reproduzir ${title}`}" aria-pressed="${editorPreviewOpen}">${editorPreviewOpen ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>'}</button>`}</div>`
     container.querySelector('.editor-music-play').addEventListener('click', () => {
-      toast('A prévia de áudio não está disponível neste aparelho.')
+      if (music.provider !== 'spotify') toast('A prévia de áudio não está disponível neste aparelho.')
     })
   }
   function parseLyrics(lrc) {
@@ -193,11 +195,15 @@
     return `<div class="xp-play" id="musicTimeline"><div class="xp-play-head"><span>Duração <b id="clipSecondsLabel">${lengthFor(music)} s</b></span><strong id="musicTimelineValue">${time(start)} – ${time(Math.min(duration, start + lengthFor(music)))}</strong></div><div class="xp-play-track" id="musicTimelineTrack" role="slider" tabindex="0" aria-label="Trecho da música. Use esquerda e direita para mover, cima e baixo para ajustar a duração." aria-valuemin="0" aria-valuemax="${maxStart(music)}" aria-valuenow="${start}" aria-valuetext="${time(start)} até ${time(Math.min(duration, start + lengthFor(music)))}"><div class="xp-play-rail"></div>${ticks}${extraEnd}<div class="xp-play-selection" id="musicTimelineSelection" style="left:${start / duration * 100}%;width:${Math.min(lengthFor(music), duration) / duration * 100}%"><span class="xp-play-handle left" data-edge="left" title="Arrastar início"></span><span class="xp-play-handle right" data-edge="right" title="Arrastar fim"></span><span class="xp-play-playhead" id="musicTimelinePlayhead"></span></div></div></div>`
   }
   function selectedMarkup(music) {
+    if (music.provider === 'spotify') {
+      const title = esc(decode(music.title || 'Música do Spotify')), channel = esc(decode(music.channel || 'Spotify'))
+      return `<div class="music-selected"><div class="music-selected-head"><img src="${esc(music.imageUrl || '')}" alt=""><div class="music-selected-info"><strong title="${title}">${title}</strong><small title="${channel}">${channel}</small><div class="music-selected-actions"><button type="button" id="syncSpotify">Atualizar música atual</button><button type="button" id="removeMusic">Remover</button></div></div></div><div class="music-clip"><div class="music-clip-title"><strong>Spotify sincronizado</strong> <small>A faixa atual aparece no seu perfil.</small></div><p>O Vision X salva apenas o nome, artista e capa da faixa; a reprodução continua no Spotify.</p></div></div>`
+    }
     const start = Math.min(draftStart ?? seconds(music.startSeconds), maxStart(music)), duration = seconds(music.durationSeconds)
     const title = esc(decode(music.title || 'Vídeo do YouTube')), channel = esc(decode(music.channel || 'YouTube'))
     return `<div class="music-selected"><div class="music-selected-head"><img src="https://i.ytimg.com/vi/${music.videoId}/mqdefault.jpg" alt=""><div class="music-selected-info"><strong title="${title}">${title}</strong><small title="${channel}">${channel}</small><div class="music-selected-actions"><button type="button" id="changeMusic">Trocar música</button><button type="button" id="removeMusic">Remover</button></div></div></div><div class="music-clip"><div class="music-clip-title">Começa em <strong id="musicStartLabel">${time(start)}</strong> <small>de ${duration ? time(duration) : '--:--'}</small></div><div class="music-clip-actions"><button type="button" id="musicSaveStart" class="music-save-start" ${(draftStart ?? seconds(music.startSeconds)) === seconds(music.startSeconds) && lengthFor(music) === savedLength(music) ? 'disabled' : ''}>Salvar mudança</button><button type="button" class="music-primary" id="musicListen">${previewOpen && !showLyrics ? 'Parar trecho' : 'Ouvir trecho'}</button></div><div class="music-clip-actions"><button type="button" id="musicWithLyrics">${showLyrics && previewOpen ? 'Ocultar letra' : 'Ver com a letra'}</button><button type="button" id="musicEditLyrics">Corrigir a letra</button></div>${timelineMarkup(music)}<p>Ou clique na frase em que a música deve começar:</p><div class="music-lyrics-list ${showLyrics ? 'is-active' : ''}" id="musicLyricsList">${lyricMarkup(music)}</div>${music.lyricsOverride ? '<button type="button" class="music-reset-lyrics" id="musicResetLyrics">Restaurar letra encontrada</button>' : ''}<small class="music-lyrics-credit">Letra sincronizada: <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer">LRCLIB</a></small></div></div><dialog class="music-lyrics-dialog" id="musicLyricsDialog"><form method="dialog"><h3>Corrigir a letra</h3><p>Uma linha por frase, no formato [mm:ss.xx] Texto da frase.</p><textarea id="musicLyricsText" maxlength="12000" spellcheck="false"></textarea><div><button type="submit">Cancelar</button><button type="button" class="music-primary" id="musicSaveLyrics">Salvar letra</button></div></form></dialog>`
   }
-  const searchMarkup = () => '<form class="music-search" id="musicSearch"><input id="musicQuery" type="text" autocomplete="off" aria-label="Buscar música ou colar link do YouTube" placeholder="Nome da música ou link do YouTube" required><button type="submit">Buscar</button></form><div class="music-help" id="musicHelp">Você também pode colar o link de um vídeo.</div><div class="music-results" id="musicResults"></div>'
+  const searchMarkup = () => `<form class="music-search" id="musicSearch"><input id="musicQuery" type="text" autocomplete="off" aria-label="Buscar música ou colar link do YouTube" placeholder="Nome da música ou link do YouTube" required><button type="submit">Buscar</button></form><div class="music-help" id="musicHelp">Você também pode colar o link de um vídeo.</div><div class="music-results" id="musicResults"></div><div class="spotify-connect"><button type="button" id="connectSpotify">${window.PolcordSpotify?.isConnected?.() ? 'Sincronizar Spotify' : 'Conectar Spotify'}</button><small>${window.PolcordSpotify?.hasClientId?.() ? 'Mostre no perfil a música que está tocando agora.' : 'Configure VITE_SPOTIFY_CLIENT_ID para ativar esta opção.'}</small></div>`
   function bindLyricButtons() {
     document.querySelectorAll('[data-lyric-second]').forEach(button => button.addEventListener('click', () => setStart(button.dataset.lyricSecond)))
   }
@@ -275,6 +281,22 @@
     document.querySelector('#musicSearch')?.addEventListener('submit', search)
     document.querySelector('#changeMusic')?.addEventListener('click', () => { previewOpen = false; changing = true; renderMusicTab(); document.querySelector('#musicQuery')?.focus() })
     document.querySelector('#removeMusic')?.addEventListener('click', () => { changing = false; save(null) })
+    document.querySelector('#connectSpotify')?.addEventListener('click', async () => {
+      try {
+        if (!window.PolcordSpotify?.hasClientId?.()) throw new Error('Configure VITE_SPOTIFY_CLIENT_ID antes de conectar o Spotify.')
+        if (!window.PolcordSpotify.isConnected()) return await window.PolcordSpotify.startAuth()
+        const current = await window.PolcordSpotify.currentPlayback()
+        if (!current) { toast('Nenhuma música está tocando no Spotify agora.'); return }
+        save(current, 'Música do Spotify sincronizada')
+      } catch (error) { toast(error.message || 'Não foi possível conectar ao Spotify.') }
+    })
+    document.querySelector('#syncSpotify')?.addEventListener('click', async () => {
+      try {
+        const current = await window.PolcordSpotify.currentPlayback()
+        if (!current) { toast('Nenhuma música está tocando no Spotify agora.'); return }
+        save(current, 'Música do Spotify sincronizada')
+      } catch (error) { toast(error.message || 'Não foi possível consultar o Spotify.') }
+    })
     document.querySelector('#musicSaveStart')?.addEventListener('click', saveStart)
     if (music) bindTimeline(music)
     bindLyricButtons()
@@ -291,9 +313,9 @@
       save({ ...music, lyricsOverride: value }, 'Letra atualizada')
     })
     document.querySelector('#musicResetLyrics')?.addEventListener('click', () => save({ ...music, lyricsOverride: '' }, 'Letra restaurada'))
-    if (music && !music.lyricsOverride) void loadLyrics(music)
-    if (music && !music.durationSeconds) void loadDuration(music)
-    if (music && previewOpen) void trackPreview(music)
+    if (music?.provider !== 'spotify' && music && !music.lyricsOverride) void loadLyrics(music)
+    if (music?.provider !== 'spotify' && music && !music.durationSeconds) void loadDuration(music)
+    if (music?.provider !== 'spotify' && music && previewOpen) void trackPreview(music)
   }
   async function search(event) {
     event.preventDefault()

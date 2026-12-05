@@ -55,6 +55,10 @@
 .music-search input { flex: 1; min-width: 0; padding: 11px 12px; border: 1px solid #ffffff20; border-radius: 9px; background: #1b1b1f; color: #eee; outline: none; }
 .music-search button, .music-result button, .music-remove { padding: 9px 12px; border-radius: 8px; background: #303035; color: #fff; font-weight: 650; font-size: 12px; }
 .music-search button:hover, .music-result button:hover, .music-remove:hover { background: #424249; }
+.spotify-connect { display: grid; gap: 5px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #ffffff12; }
+.spotify-connect button { justify-self: start; padding: 9px 12px; border: 1px solid #1ed76066; border-radius: 8px; background: #1ed760; color: #07150b; font-weight: 750; font-size: 12px; }
+.spotify-connect button:hover { background: #35e875; }
+.spotify-connect small { color: #aaa; font-size: 11px; }
 .music-help { color: #aaa; font-size: 12px; }
 .music-help a { color: #b7c7ff; }
 .music-results { display: flex; flex-direction: column; gap: 7px; }
@@ -113,13 +117,14 @@
 .editor-music-preview[hidden] { display: none; }
 .editor-music-preview h3 { margin: 0 0 9px; color: #d7d7db; font-size: 11px; font-weight: 650; }
 .editor-music-card { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 7px; border: 1px solid #5d474c; border-radius: 12px; background: #282024; }
-.editor-music-card > img { width: 40px; height: 40px; flex: none; border-radius: 7px; object-fit: cover; }
+.editor-music-card > img { width: 40px; height: 40px; flex: none; border-radius: 7px; object-fit: cover; background: #18181b; }
 .editor-music-info { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .editor-music-info strong, .editor-music-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-music-info strong { font-size: 12px; line-height: 1.15; }
 .editor-music-info small { color: #b9aeb1; font-size: 11px; line-height: 1.15; }
 .editor-music-play { display: grid; place-items: center; width: 30px; height: 30px; flex: none; padding: 0; border-radius: 50%; background: #ec3053; color: #fff; }
 .editor-music-play:hover { background: #ff4264; }
+.editor-music-play[href] { display: grid; place-items: center; color: #fff; text-decoration: none; }
 .editor-music-play svg { width: 15px; height: 15px; fill: currentColor; }
 .editor-music-audio { position: fixed; top: 0; left: 0; width: 200px; height: 200px; border: 0; clip-path: inset(50%); pointer-events: none; }
 
@@ -260,4 +265,4 @@ $('#dialogForm').addEventListener('submit',e=>{e.preventDefault();if(submitHandl
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.tab){hidePopup();active=b.dataset.tab;renderTab();return}if(b?.dataset.action){if(!['profile-menu','more','status','widget-menu'].includes(b.dataset.action))hidePopup();handle(b.dataset.action,b);return}if(!e.target.closest('#popup'))hidePopup();if(e.target===$('#overlay'))handle('close')});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#dialog').open){if(!$('#popup').hidden){const anchor=popupAnchor;hidePopup();anchor?.focus();return}if(!$('#overlay').hidden)handle('close')}if(e.target.matches('[role=tab]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const tabs=[...document.querySelectorAll('.tabs .tab')];const index=tabs.indexOf(e.target);const next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tabs[next].click();tabs[next].focus()}});window.addEventListener('resize',hidePopup);document.addEventListener('scroll',hidePopup,true);$('#dialog').addEventListener('click',e=>{if(e.target===$('#dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}});render();
 </script>
-<script src="/profile-bridge.js"></script><script src="/profile-music.js"></script><script src="/profile-color-picker.js"></script></body></html>
+<script src="/spotify-client.js"></script><script src="/profile-bridge.js"></script><script src="/profile-music.js"></script><script src="/profile-color-picker.js"></script></body></html>

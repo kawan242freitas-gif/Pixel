@@ -1,0 +1,15 @@
+import { useEffect, useState } from 'react'
+
+export default function SpotifyCallback() {
+  const [message, setMessage] = useState('Conectando ao Spotify…')
+  useEffect(() => {
+    let active = true
+    window.PolcordSpotify?.completeAuth().then(returnPath => {
+      if (active) window.location.assign(returnPath || '/')
+    }).catch(error => {
+      if (active) setMessage(error.message || 'Não foi possível conectar ao Spotify.')
+    })
+    return () => { active = false }
+  }, [])
+  return <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 24, background: '#080808', color: '#f5f5f5', fontFamily: 'system-ui, sans-serif' }}><section style={{ maxWidth: 420, textAlign: 'center' }}><h1 style={{ fontSize: 22 }}>Spotify</h1><p style={{ color: '#aaa' }}>{message}</p>{message !== 'Conectando ao Spotify…' && <a href="/" style={{ color: '#9db5ff' }}>Voltar ao Vision X</a>}</section></main>
+}

@@ -13,7 +13,16 @@ Reconstrução independente da interface do POLCORD para uma nova instalação. 
 
 ## Limites atuais
 
-A nova aplicação ainda não reproduz todos os recursos do site original. DMs, amigos, anexos, cargos detalhados, atividades, Spotify, pesquisa de todo o servidor, notificações push e moderação avançada ainda não foram implementados. A call usa apenas STUN público: redes que exigem TURN podem impedir a conexão, e salas com muitos participantes precisam de um SFU. A integração não deve ser apresentada como equivalente à infraestrutura de mídia do site original antes desses testes e ajustes.
+A nova aplicação ainda não reproduz todos os recursos do site original. DMs, amigos, anexos, cargos detalhados, pesquisa de todo o servidor, notificações push e moderação avançada ainda não foram implementados. A call usa apenas STUN público: redes que exigem TURN podem impedir a conexão, e salas com muitos participantes precisam de um SFU. A integração não deve ser apresentada como equivalente à infraestrutura de mídia do site original antes desses testes e ajustes.
+
+## Spotify no perfil
+
+Defina `VITE_SPOTIFY_CLIENT_ID` no ambiente do Vercel e localmente. No painel do Spotify, cadastre exatamente estas Redirect URIs:
+
+- produção: `https://polcord.vercel.app/spotify/callback`
+- desenvolvimento: `http://127.0.0.1:5173/spotify/callback`
+
+O Client Secret não deve ser enviado ao navegador nem adicionado ao Vercel como variável `VITE_`. A conexão usa Authorization Code com PKCE e salva no perfil apenas os metadados públicos da faixa atual.
 
 ## Supabase
 

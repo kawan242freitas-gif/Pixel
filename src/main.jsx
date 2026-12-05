@@ -2,12 +2,15 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import AppErrorBoundary from './AppErrorBoundary.jsx'
+import SpotifyCallback from './SpotifyCallback.jsx'
 import './polcord-base.css'
 import './app.css'
 import './settings-panel.css'
 import './cinema-channel.css'
 import './light-theme.css'
 import './mobile.css'
+
+window.__POLCORD_SPOTIFY_CLIENT_ID = String(import.meta.env.VITE_SPOTIFY_CLIENT_ID || '').trim()
 
 // Migração: remove posts de teste legados do Home em qualquer conta.
 try {
@@ -23,4 +26,5 @@ try {
 
 if (window.polcordDesktop?.isDesktop) document.documentElement.dataset.desktop = 'true'
 
-createRoot(document.getElementById('root')).render(<AppErrorBoundary><App /></AppErrorBoundary>)
+const rootView = window.location.pathname === '/spotify/callback' ? <SpotifyCallback /> : <AppErrorBoundary><App /></AppErrorBoundary>
+createRoot(document.getElementById('root')).render(rootView)

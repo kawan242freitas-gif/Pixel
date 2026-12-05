@@ -138,12 +138,15 @@ function ActivityCard({ activity, compact = false }) {
 function cleanAppearance(value = {}) {
   const color = (input, fallback) => /^#[0-9a-f]{6}$/i.test(input || '') ? input : fallback
   const text = (input, max) => typeof input === 'string' ? input.slice(0, max) : ''
-  const music = value.music && /^[A-Za-z0-9_-]{11}$/.test(value.music.videoId || '')
-    ? { videoId: value.music.videoId, title: text(value.music.title, 150), channel: text(value.music.channel, 100),
-        clipSeconds: Math.min(30, Math.max(1, Math.floor(Number(value.music.clipSeconds) || 30))),
-        startSeconds: Math.max(0, Math.min(86400, Math.floor(Number(value.music.startSeconds) || 0))),
-        durationSeconds: Number(value.music.durationSeconds) > 0 ? Math.min(86400, Math.floor(Number(value.music.durationSeconds))) : null,
-        lyricsOverride: text(value.music.lyricsOverride, 12000) } : null
+  const musicValue = value.music || null
+  const spotifyMusic = musicValue?.provider === 'spotify' && /^[A-Za-z0-9]{10,40}$/.test(musicValue.spotifyId || '')
+    ? { provider: 'spotify', spotifyId: musicValue.spotifyId, title: text(musicValue.title, 150), channel: text(musicValue.channel, 100), imageUrl: /^(https?:\/\/|\/)/i.test(musicValue.imageUrl || '') ? musicValue.imageUrl : '', externalUrl: /^(https?:\/\/|\/)/i.test(musicValue.externalUrl || '') ? musicValue.externalUrl : '', isPlaying: Boolean(musicValue.isPlaying) } : null
+  const music = spotifyMusic || (musicValue && /^[A-Za-z0-9_-]{11}$/.test(musicValue.videoId || '')
+    ? { provider: 'youtube', videoId: musicValue.videoId, title: text(musicValue.title, 150), channel: text(musicValue.channel, 100),
+        clipSeconds: Math.min(30, Math.max(1, Math.floor(Number(musicValue.clipSeconds) || 30))),
+        startSeconds: Math.max(0, Math.min(86400, Math.floor(Number(musicValue.startSeconds) || 0))),
+        durationSeconds: Number(musicValue.durationSeconds) > 0 ? Math.min(86400, Math.floor(Number(musicValue.durationSeconds))) : null,
+        lyricsOverride: text(musicValue.lyricsOverride, 12000) } : null)
   const decoration = value.decoration && typeof value.decoration === 'object' && /^(https?:\/\/|\/)/i.test(value.decoration.assetUrl || '')
     ? { id: text(value.decoration.id, 80), name: text(value.decoration.name, 100), type: ['avatar', 'effect', 'banner', 'bundle'].includes(value.decoration.type) ? value.decoration.type : 'effect', assetUrl: value.decoration.assetUrl, accent: color(value.decoration.accent, '#c8d5ff') }
     : null
@@ -172,9 +175,15 @@ function Avatar({ profile, size = 32, className = '', showPresence = true, freez
 
 function ProfileMusicPlayer({ music, ownerName }) {
   const [playing, setPlaying] = useState(false)
-  useEffect(() => setPlaying(false), [music.videoId])
-  const title = new DOMParser().parseFromString(music.title || 'Vídeo do YouTube', 'text/html').body.textContent || 'Vídeo do YouTube'
-  const channel = new DOMParser().parseFromString(music.channel || 'YouTube', 'text/html').body.textContent || 'YouTube'
+  useEffect(() => setPlaying(false), [music.provider, music.videoId, music.spotifyId])
+  const fallbackTitle = music.provider === 'spotify' ? 'Música do Spotify' : 'Vídeo do YouTube'
+  const title = new DOMParser().parseFromString(music.title || fallbackTitle, 'text/html').body.textContent || fallbackTitle
+  const channel = new DOMParser().parseFromString(music.channel || (music.provider === 'spotify' ? 'Spotify' : 'YouTube'), 'text/html').body.textContent || (music.provider === 'spotify' ? 'Spotify' : 'YouTube')
+  if (music.provider === 'spotify') return <div className="pc-profile-music-card">
+    {music.imageUrl ? <img src={music.imageUrl} alt="" loading="lazy" /> : <span className="pc-profile-music-art-fallback">♫</span>}
+    <div className="pc-profile-music-info"><b title={title}>{title}</b><span title={channel}>{channel}</span></div>
+    {music.externalUrl && <a className="pc-profile-music-play" href={music.externalUrl} target="_blank" rel="noreferrer" aria-label={`Abrir ${title} no Spotify`} title="Abrir no Spotify">↗</a>}
+  </div>
   return <>
     <div className="pc-profile-music-card">
       <img src={`https://i.ytimg.com/vi/${music.videoId}/mqdefault.jpg`} alt="" loading="lazy" />
@@ -306,8 +315,8 @@ export default function App() {
     if (!profile?.id) return
     const localMusic = savedAppearance(profile.id).music
     const fallback = localMusic?.videoId === profile.music_video_id ? localMusic : null
-    const hasMusic = Object.prototype.hasOwnProperty.call(profile, 'music_video_id')
-    const music = hasMusic ? cleanAppearance({ music: profile.music_video_id ? { videoId: profile.music_video_id, title: profile.music_title || '', channel: profile.music_channel || '', clipSeconds: profile.music_clip_seconds ?? fallback?.clipSeconds, startSeconds: profile.music_start_seconds ?? fallback?.startSeconds, durationSeconds: profile.music_duration_seconds ?? fallback?.durationSeconds, lyricsOverride: profile.music_lyrics_override ?? fallback?.lyricsOverride } : null }).music : undefined
+    const hasMusic = Object.prototype.hasOwnProperty.call(profile, 'music_video_id') || Object.prototype.hasOwnProperty.call(profile, 'music_provider')
+    const music = hasMusic ? cleanAppearance({ music: profile.music_provider === 'spotify' ? { provider: 'spotify', spotifyId: profile.music_spotify_id, title: profile.music_title || '', channel: profile.music_channel || '', imageUrl: profile.music_image_url || '', externalUrl: profile.music_external_url || '' } : profile.music_video_id ? { provider: 'youtube', videoId: profile.music_video_id, title: profile.music_title || '', channel: profile.music_channel || '', clipSeconds: profile.music_clip_seconds ?? fallback?.clipSeconds, startSeconds: profile.music_start_seconds ?? fallback?.startSeconds, durationSeconds: profile.music_duration_seconds ?? fallback?.durationSeconds, lyricsOverride: profile.music_lyrics_override ?? fallback?.lyricsOverride } : null }).music : undefined
     setProfileAppearance(current => ({
       ...current,
       ...(Object.prototype.hasOwnProperty.call(profile, 'pronouns') ? { pronouns: profile.pronouns || '' } : {}),
@@ -315,7 +324,28 @@ export default function App() {
       ...(Object.prototype.hasOwnProperty.call(profile, 'bio') ? { bio: profile.bio || '' } : {}),
       ...(hasMusic ? { music } : {}),
     }))
-  }, [profile?.id, profile?.pronouns, profile?.profile_tag, profile?.bio, profile?.music_video_id, profile?.music_title, profile?.music_channel, profile?.music_clip_seconds, profile?.music_start_seconds, profile?.music_duration_seconds, profile?.music_lyrics_override])
+  }, [profile?.id, profile?.pronouns, profile?.profile_tag, profile?.bio, profile?.music_provider, profile?.music_video_id, profile?.music_spotify_id, profile?.music_title, profile?.music_channel, profile?.music_image_url, profile?.music_external_url, profile?.music_clip_seconds, profile?.music_start_seconds, profile?.music_duration_seconds, profile?.music_lyrics_override])
+  const spotifySyncRef = useRef('')
+  useEffect(() => {
+    spotifySyncRef.current = ''
+    if (!user?.id || !supabase || !window.PolcordSpotify?.isConnected?.()) return undefined
+    let cancelled = false
+    async function syncSpotifyMusic() {
+      try {
+        const music = await window.PolcordSpotify.currentPlayback()
+        if (cancelled || !music?.spotifyId || spotifySyncRef.current === music.spotifyId) return
+        const changes = { music_provider: 'spotify', music_spotify_id: music.spotifyId, music_video_id: null, music_title: music.title, music_channel: music.channel, music_image_url: music.imageUrl || null, music_external_url: music.externalUrl || null }
+        const { error } = await supabase.from('profiles').update(changes).eq('id', user.id)
+        if (error || cancelled) return
+        spotifySyncRef.current = music.spotifyId
+        setProfile(current => ({ ...current, ...changes }))
+        setMembers(current => current.map(member => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...changes } } : member))
+      } catch { /* Spotify pode não estar tocando ou estar indisponível. */ }
+    }
+    void syncSpotifyMusic()
+    const timer = window.setInterval(syncSpotifyMusic, 30000)
+    return () => { cancelled = true; window.clearInterval(timer) }
+  }, [user?.id])
   const profileEditorRef = useRef(null)
   const [statusMenuOpen, setStatusMenuOpen] = useState(false)
   const [hideMutedChannels, setHideMutedChannels] = useState(false)
@@ -556,8 +586,10 @@ export default function App() {
     const assignedIds = new Set(assignedRoles.map((role) => role.id))
     const availableRoles = serverRoles.filter((role) => !role.is_everyone && !assignedIds.has(role.id)
       && String(role.name || '').toLocaleLowerCase('pt-BR').includes(roleSearch.toLocaleLowerCase('pt-BR')))
-    const music = /^[A-Za-z0-9_-]{11}$/.test(person.music_video_id || '') ? {
-      videoId: person.music_video_id, title: person.music_title, channel: person.music_channel,
+    const music = person.music_provider === 'spotify' && /^[A-Za-z0-9]{10,40}$/.test(person.music_spotify_id || '') ? {
+      provider: 'spotify', spotifyId: person.music_spotify_id, title: person.music_title, channel: person.music_channel, imageUrl: person.music_image_url, externalUrl: person.music_external_url,
+    } : /^[A-Za-z0-9_-]{11}$/.test(person.music_video_id || '') ? {
+      provider: 'youtube', videoId: person.music_video_id, title: person.music_title, channel: person.music_channel,
       clipSeconds: person.music_clip_seconds, startSeconds: person.music_start_seconds, durationSeconds: person.music_duration_seconds,
     } : null
     return <section className={`pc-member-preview ${embedded ? 'pc-member-preview-embedded' : ''} ${memberDecoration ? 'has-store-decoration' : ''}`} style={{ ...style, '--pc-profile-decoration': memberDecoration ? `url("${memberDecoration.assetUrl}")` : 'none', '--pc-profile-decoration-accent': memberDecoration?.accent || '#c8d5ff' }} aria-label={`Perfil de ${displayName(person)}`} onClick={(event) => event.stopPropagation()}>
@@ -806,11 +838,12 @@ export default function App() {
       if (event.data?.type === 'polcord-profile-music-update') {
         const music = cleanAppearance({ music: event.data.music }).music
         if (!user?.id) return
-        const changes = { music_video_id: music?.videoId || null, music_title: music?.title || null, music_channel: music?.channel || null,
+        const changes = { music_provider: music?.provider || 'youtube', music_video_id: music?.provider === 'youtube' ? music.videoId : null, music_spotify_id: music?.provider === 'spotify' ? music.spotifyId : null, music_title: music?.title || null, music_channel: music?.channel || null, music_image_url: music?.provider === 'spotify' ? music.imageUrl || null : null, music_external_url: music?.provider === 'spotify' ? music.externalUrl || null : null,
           music_clip_seconds: music?.clipSeconds || 30, music_start_seconds: music?.startSeconds || 0, music_duration_seconds: music?.durationSeconds || null, music_lyrics_override: music?.lyricsOverride || null }
         if (supabase) {
           const { error } = await supabase.from('profiles').update(changes).eq('id', user.id)
           if (error) {
+            if (music?.provider === 'spotify') { notify('Aplique a migração do Spotify no Supabase antes de salvar.'); return }
             const { error: legacyError } = await supabase.from('profiles').update({ music_video_id: changes.music_video_id, music_title: changes.music_title, music_channel: changes.music_channel }).eq('id', user.id)
             if (legacyError) { notify(legacyError.message); return }
             notify('Trecho salvo neste aparelho. A sincronização completa aguarda a migração do Supabase.')

@@ -439,13 +439,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-activity-copy b { font-size: 12px; }
 .pc-activity-copy small { color: var(--text-2); font-size: 11px; font-weight: 500; }
 .pc-profile-music-card { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; padding: 7px; border: 1px solid #5d474c; border-radius: 12px; background: #282024; }
-.pc-profile-music-card > img { display: block; width: 40px; height: 40px; flex: none; object-fit: cover; border-radius: 7px; background: #18181b; }
+.pc-profile-music-card > img, .pc-profile-music-art-fallback { display: grid; place-items: center; width: 40px; height: 40px; flex: none; object-fit: cover; border-radius: 7px; background: #18181b; }
+.pc-profile-music-art-fallback { color: #1ed760; font-size: 22px; }
 .pc-profile-music-info { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
 .pc-profile-music-info b, .pc-profile-music-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-profile-music-info b { color: #f5f1f2; font-size: 12px; line-height: 1.15; }
 .pc-profile-music .pc-profile-music-info span { color: #b9aeb1; font-size: 11px; font-weight: 400; line-height: 1.15; letter-spacing: 0; }
 .pc-profile-music-play { display: grid; place-items: center; width: 30px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 50%; background: #ec3053; color: white; cursor: pointer; }
 .pc-profile-music-play:hover { background: #ff4264; }
+.pc-profile-music-play[href] { display: grid; place-items: center; color: #fff; text-decoration: none; }
 .pc-profile-music-play svg { display: block; }
 .pc-profile-music .pc-profile-music-audio { position: fixed; top: 0; left: 0; width: 200px; height: 200px; clip-path: inset(50%); pointer-events: none; border: 0; }
 .pc-profile-recado { position: relative; display: flex; align-items: flex-start; gap: 5px; flex: 0 1 auto; width: max-content; max-width: calc(100% - 84px); min-width: 0; min-height: 36px; max-height: 58px; padding: 8px 10px; border: 1px solid #393b40; border-radius: 14px; background: #202124; color: #bcbcbc; text-align: left; font-size: 12px; line-height: 1.35; font-style: italic; cursor: pointer; }
