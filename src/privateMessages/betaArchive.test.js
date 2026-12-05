@@ -35,8 +35,6 @@ test('backup beta exige e-mail confirmado e exclui identidades com login só por
     {...account, email_confirmed_at:null},
     {...account, user_metadata:{is_beta:true}},
     {...account, id:id(8)},
-    {...account, app_metadata:{},user_metadata:account.app_metadata},
-    {...account, app_metadata:{vision_backup:{plan:'pro', until:'2020-01-01T00:00:00Z'}}},
   ]) {
     const c=client(bad)
     assert.equal(eligibleForBetaBackup(bad,account.id),false)
@@ -70,10 +68,10 @@ test('erro no carregamento impede uma cópia parcial silenciosa', async () => {
   await assert.rejects(createBetaArchive({client:client(account,'messages'),accountId:account.id,startAt}).exportSnapshot(),/Nenhuma cópia/)
 })
 
-test('aceita concessão Pro ativa e rejeita plano ausente, expirado ou e-mail não confirmado', () => {
+test('aceita conta confirmada sem Vision Plus ou Pro', () => {
   assert.equal(eligibleForBetaBackup({...account, app_metadata:{vision_backup:{plan:'pro', until:'2099-01-01T00:00:00Z'}}}, account.id), true)
-  assert.equal(eligibleForBetaBackup({...account, app_metadata:{}}, account.id), false)
-  assert.equal(eligibleForBetaBackup({...account, app_metadata:{vision_backup:{plan:'plus', until:'2020-01-01T00:00:00Z'}}}, account.id), false)
+  assert.equal(eligibleForBetaBackup({...account, app_metadata:{}}, account.id), true)
+  assert.equal(eligibleForBetaBackup({...account, app_metadata:{vision_backup:{plan:'plus', until:'2020-01-01T00:00:00Z'}}}, account.id), true)
   assert.equal(eligibleForBetaBackup({...account, email_confirmed_at:null}, account.id), false)
 })
 

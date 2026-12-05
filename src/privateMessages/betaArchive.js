@@ -2,12 +2,11 @@ import { betaAuthDomain } from '../betaAccounts.js'
 import { createPrivateHistory } from './history.js'
 
 const PAGE_LIMIT = 250
-export function eligibleForBetaBackup(user, accountId, now = Date.now()) {
+export function eligibleForBetaBackup(user, accountId) {
   const email = user?.email?.toLowerCase().trim()
-  const grant = user?.app_metadata?.vision_backup
   return !!(accountId && user?.id === accountId && user.email_confirmed_at && email
     && !email.endsWith('@' + betaAuthDomain) && !user.user_metadata?.is_beta && !user.user_metadata?.beta_account
-    && ['plus','pro'].includes(grant?.plan) && Date.parse(grant?.until) > now)
+  )
 }
 
 export function createBetaArchive({ client, accountId, startAt, indexedDB }) {
@@ -17,7 +16,7 @@ export function createBetaArchive({ client, accountId, startAt, indexedDB }) {
   async function verify() {
     const { data, error } = await client.auth.getUser()
     if (error || !eligibleForBetaBackup(data?.user, accountId)) {
-      throw new Error('O backup exige conta com e-mail confirmado e Vision Plus ou Pro ativo.')
+      throw new Error('O backup exige uma conta com e-mail confirmado.')
     }
   }
   return {
