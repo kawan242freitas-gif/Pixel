@@ -13,6 +13,22 @@ export function betaUserFromUsername(username) {
   return { id: `beta-${slug}`, username: display, display_name: display, status: 'online' }
 }
 
+// Beta accounts use a deterministic, non-deliverable identity only to bridge
+// the username-only UI to Supabase Auth. The resulting user is still a real
+// auth.users/profile row and therefore receives the same RLS permissions.
+export const betaAuthDomain = 'beta.visionx.test'
+
+export function betaAuthCredentials(username) {
+  const user = betaUserFromUsername(username)
+  if (user.username.length < 2) return { error: 'Use pelo menos 2 caracteres no nome de usuário.' }
+  const slug = user.id.replace(/^beta-/, '') || 'user'
+  return {
+    user,
+    email: `beta+${slug}@${betaAuthDomain}`,
+    password: `VisionX-Beta-${slug}-2026`,
+  }
+}
+
 export function betaAccountAction(username, accounts, create = false) {
   const nextUser = betaUserFromUsername(username)
   if (nextUser.username.length < 2) return { error: 'Use pelo menos 2 caracteres no nome de usuário.' }

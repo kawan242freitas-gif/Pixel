@@ -28,7 +28,7 @@ import { applyDiscordTemplate, fetchDiscordTemplate, templateCode } from './disc
 import { inviteCodeFromText, serverInviteIsMember } from './serverInvite.js'
 import ServerInviteCard from './ServerInviteCard.jsx'
 import { createSignedUrlCached, fetchInvitePreviewsCached, fetchProfilesCached } from './queryCache.js'
-import { betaAccountsKey, betaAccountAction, readBetaAccounts } from './betaAccounts.js'
+import { betaAccountsKey, betaAccountAction, betaAuthCredentials, readBetaAccounts } from './betaAccounts.js'
 
 import HomeHub from './HomeHub.jsx'
 
@@ -262,7 +262,7 @@ function AuthScreen({ onNotice, onAuthenticated, onTester, onBetaLogin, onCancel
   return <div className="auth-page"><form className="auth-card" onSubmit={submit}>
     <div className="auth-mark">P</div>
     <h1>{alternativeMode ? 'Login Alternativo' : mode === 'login' ? 'Boas-vindas de volta!' : 'Criar uma conta'}</h1>
-    <p>{alternativeMode ? 'Conta beta local: sem e-mail, senha ou confirmação.' : switchingAccount ? 'Entre com a conta que deseja usar.' : 'Entre para conversar nos seus servidores.'}</p>
+    <p>{alternativeMode ? 'Conta beta real no Supabase: acesse pelo nome de usuário, sem digitar e-mail.' : switchingAccount ? 'Entre com a conta que deseja usar.' : 'Entre para conversar nos seus servidores.'}</p>
     {alternativeMode ? <>
       <label>Nome de usuário<input required autoFocus value={username} onChange={(e) => setUsername(e.target.value)} maxLength={40} placeholder="Ex.: Beta Tester" /></label>
       <button className="primary-button" disabled={working}>{working ? 'Aguarde...' : alternativeAction === 'register' ? 'Criar conta beta' : 'Entrar como beta'}</button>
@@ -285,30 +285,32 @@ function AuthScreen({ onNotice, onAuthenticated, onTester, onBetaLogin, onCancel
 
 export default function App() {
   const [testerMode, setTesterMode] = useState(() => {
-    try { return sessionStorage.getItem('polcord.tester-mode') === '1' } catch { return false }
+    try { return !hasSupabaseConfigured && sessionStorage.getItem('polcord.tester-mode') === '1' } catch { return false }
   })
   const [betaUser, setBetaUser] = useState(() => {
     try {
+      if (hasSupabaseConfigured) return null
       const active = sessionStorage.getItem('polcord.beta-user')
       return active ? readBetaAccounts().find((item) => item.id === active) || null : null
     } catch { return null }
   })
   const betaMode = !!betaUser && !testerMode
-  const hasSupabase = hasSupabaseConfigured && !testerMode && !betaMode
-  const supabase = testerMode || betaMode ? null : supabaseClient
+  const hasSupabase = hasSupabaseConfigured && !testerMode
+  const supabase = testerMode ? null : supabaseClient
   const [session, setSession] = useState(null)
   const demoAccount = testerMode ? testerUser : betaMode ? betaUser : demoUser
-  const user = session?.user || (testerMode || betaMode ? demoAccount : (hasSupabase ? null : demoUser))
+  const user = session?.user || (hasSupabase ? null : demoAccount)
   const [authReady, setAuthReady] = useState(() => testerMode || betaMode || !hasSupabaseConfigured)
-  const [profile, setProfile] = useState(testerMode || betaMode ? demoAccount : (hasSupabase ? null : demoUser))
-  const [servers, setServers] = useState(testerMode || betaMode ? demoServers : (hasSupabase ? [] : demoServers))
-  const [serverId, setServerId] = useState(testerMode || betaMode ? 'sample2' : (hasSupabase ? routeChannel?.[1] || null : 'sample2'))
-  const [categories, setCategories] = useState(testerMode || betaMode ? demoCategories : (hasSupabase ? [] : demoCategories))
-  const [channels, setChannels] = useState(testerMode || betaMode ? demoChannels : (hasSupabase ? [] : demoChannels))
-  const [members, setMembers] = useState(testerMode || betaMode ? [{ user_id: demoAccount.id, role: 'owner', profiles: demoAccount }] : (hasSupabase ? [] : demoMembers))
+  const localDemoMode = testerMode || (!hasSupabaseConfigured && betaMode)
+  const [profile, setProfile] = useState(localDemoMode ? demoAccount : (hasSupabase ? null : demoUser))
+  const [servers, setServers] = useState(localDemoMode ? demoServers : (hasSupabase ? [] : demoServers))
+  const [serverId, setServerId] = useState(localDemoMode ? 'sample2' : (hasSupabase ? routeChannel?.[1] || null : 'sample2'))
+  const [categories, setCategories] = useState(localDemoMode ? demoCategories : (hasSupabase ? [] : demoCategories))
+  const [channels, setChannels] = useState(localDemoMode ? demoChannels : (hasSupabase ? [] : demoChannels))
+  const [members, setMembers] = useState(localDemoMode ? [{ user_id: demoAccount.id, role: 'owner', profiles: demoAccount }] : (hasSupabase ? [] : demoMembers))
   const [voicePeers, setVoicePeers] = useState([])
   const [voiceModeration, setVoiceModeration] = useState({})
-  const [channelId, setChannelId] = useState(testerMode || betaMode ? 'general' : (hasSupabase ? routeChannel?.[2] || null : 'general'))
+  const [channelId, setChannelId] = useState(localDemoMode ? 'general' : (hasSupabase ? routeChannel?.[2] || null : 'general'))
   const [messages, setMessages] = useState(testerMode ? testerMessages : betaMode ? betaMessagesFor(betaUser) : (hasSupabase ? [] : demoMessages))
   const [invitePreviews, setInvitePreviews] = useState({})
   const [pinnedMessageIds, setPinnedMessageIds] = useState([])
@@ -980,9 +982,14 @@ export default function App() {
   }, [serversLoaded, serverId, homeOpen])
   useEffect(() => {
     if (!supabase) return
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true) })
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      setBetaUser(data.session?.user?.user_metadata?.is_beta ? data.session.user : null)
+      setAuthReady(true)
+    })
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next)
+      setBetaUser(next?.user?.user_metadata?.is_beta ? next.user : null)
       if (next) setKnownAccounts(rememberAccount(next))
     })
     return () => data.subscription.unsubscribe()
@@ -1990,7 +1997,7 @@ export default function App() {
       setDialog(null); setProfileOpen(false)
       return
     }
-    if (betaMode) {
+    if (betaMode && !hasSupabase) {
       disableBetaMode()
       setDialog(null); setProfileOpen(false)
       return
@@ -2033,6 +2040,30 @@ export default function App() {
   }
 
   async function authenticateBeta(username, create) {
+    if (hasSupabaseConfigured && accountAuth && supabaseClient) {
+      const credentials = betaAuthCredentials(username)
+      if (credentials.error) return notify(credentials.error)
+      const metadata = {
+        username: credentials.user.username,
+        display_name: credentials.user.display_name,
+        is_beta: true,
+        beta_account: true,
+      }
+      let isNew = create
+      let result = create
+        ? await accountAuth.auth.signUp({ email: credentials.email, password: credentials.password, options: { data: metadata } })
+        : await accountAuth.auth.signInWithPassword({ email: credentials.email, password: credentials.password })
+      if (result.error && create && /already registered|already exists|already been registered/i.test(result.error.message || '')) {
+        isNew = false
+        result = await accountAuth.auth.signInWithPassword({ email: credentials.email, password: credentials.password })
+      }
+      if (result.error) return notify(result.error.message)
+      if (!result.data.session) return notify('A conta beta foi criada, mas o Supabase exige confirmação de e-mail. Desative essa confirmação para as contas beta e tente novamente.')
+      setBetaUser(result.data.user)
+      try { sessionStorage.setItem('polcord.beta-user', result.data.user.id) } catch { /* sessão temporária indisponível */ }
+      await addAccountSession(result.data.session, isNew)
+      return
+    }
     const accounts = readBetaAccounts()
     const result = betaAccountAction(username, accounts, create)
     if (result.error) return notify(result.error)
@@ -2056,7 +2087,11 @@ export default function App() {
     setServersLoaded(false)
   }
 
-  function enableTesterMode() {
+  async function enableTesterMode() {
+    if (hasSupabaseConfigured) {
+      await authenticateBeta('Beta Tester', true)
+      return
+    }
     try { sessionStorage.setItem('polcord.tester-mode', '1') } catch { /* sessão local indisponível */ }
     setTesterMode(true)
     setSession(null)

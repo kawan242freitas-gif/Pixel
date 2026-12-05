@@ -4,6 +4,7 @@ create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   username text not null,
   display_name text not null,
+  account_type text not null default 'email' check (account_type in ('email', 'beta')),
   avatar_url text,
   banner_url text,
   pronouns text check (pronouns is null or char_length(pronouns) <= 32),
@@ -248,11 +249,12 @@ $$;
 create or replace function public.on_new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  insert into public.profiles(id, username, display_name)
+  insert into public.profiles(id, username, display_name, account_type)
   values (
     new.id,
     coalesce(nullif(new.raw_user_meta_data ->> 'username',''), split_part(new.email,'@',1), 'usuário'),
-    coalesce(nullif(new.raw_user_meta_data ->> 'display_name',''), split_part(new.email,'@',1), 'Usuário')
+    coalesce(nullif(new.raw_user_meta_data ->> 'display_name',''), split_part(new.email,'@',1), 'Usuário'),
+    case when new.raw_user_meta_data ->> 'is_beta' = 'true' then 'beta' else 'email' end
   );
   return new;
 end;
