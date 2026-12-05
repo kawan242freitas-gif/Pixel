@@ -9,6 +9,7 @@
 .xp-side button { width: 42px; min-height: 42px; display: grid; place-items: center; margin: 0 auto 5px; padding: 4px; border: 0; border-radius: 8px; background: transparent; color: #bfb9c5; font-size: 11px; font-weight: 700; text-align: left; cursor: pointer; }
 .xp-side button:hover, .xp-side button.active { background: #ffffff12; color: #fff; }
 .xp-side button > svg:last-child { margin-left: auto; color: #88828f; }
+.xp-side button.xp-recent > svg { margin-left: 0; justify-self: center; }
 .xp-server-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 9px; color: #fff; font-size: 11px; font-weight: 800; overflow: hidden; }
 .xp-server-icon img { width: 100%; height: 100%; object-fit: cover; }
 .xp-empty-side { margin: 10px 6px; color: #7f7986; font-size: 11px; line-height: 1.4; }
