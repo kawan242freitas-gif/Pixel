@@ -935,8 +935,8 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     {storyComposer && <div className="pc-story-compose-backdrop" onClick={() => setStoryComposer(false)}><div className="pc-story-compose" role="dialog" aria-modal="true" aria-label="Adicionar história" onClick={(event) => event.stopPropagation()}>
       <header><h2>Adicionar história</h2><button type="button" aria-label="Fechar" onClick={() => setStoryComposer(false)}><X /></button></header>
       {storyCreateMode === 'options' && <div className="pc-story-compose-options">
-        <button type="button" onClick={() => { setStoryCreateMode('file'); if (storyFileRef.current) { storyFileRef.current.accept = 'image/*'; storyFileRef.current.click() } }}><ImageIcon size={22} /><span><b>Imagem</b><small>Escolha uma imagem do seu dispositivo</small></span></button>
-        <button type="button" onClick={() => { setStoryCreateMode('file'); if (storyFileRef.current) { storyFileRef.current.accept = 'video/*'; storyFileRef.current.click() } }}><Video size={22} /><span><b>Vídeo</b><small>Escolha um vídeo do seu dispositivo</small></span></button>
+        <button type="button" onClick={() => { if (storyFileRef.current) { storyFileRef.current.accept = 'image/*'; storyFileRef.current.click() } }}><ImageIcon size={22} /><span><b>Imagem</b><small>Escolha uma imagem do seu dispositivo</small></span></button>
+        <button type="button" onClick={() => { if (storyFileRef.current) { storyFileRef.current.accept = 'video/*'; storyFileRef.current.click() } }}><Video size={22} /><span><b>Vídeo</b><small>Escolha um vídeo do seu dispositivo</small></span></button>
         <button type="button" onClick={() => setStoryCreateMode('poll')}><ListChecks size={22} /><span><b>Enquete</b><small>Faça uma pergunta para seus amigos</small></span></button>
         <input ref={storyFileRef} type="file" accept="image/*" hidden onChange={(event) => { chooseStoryFile(event.target.files?.[0]); event.target.value = '' }} />
       </div>}
