@@ -93,7 +93,11 @@ export default async function handler(request, response) {
           message: message.slice(0, 160),
         })
         if (!message.includes('already') && !message.includes('exist') && createResponse.status !== 422) {
-          return response.status(502).json({ error: 'Não foi possível criar a conta beta.' })
+          return response.status(502).json({
+            error: 'Não foi possível criar a conta beta.',
+            provider_status: createResponse.status,
+            provider_code: error.code || error.error || 'unknown',
+          })
         }
       }
     }
