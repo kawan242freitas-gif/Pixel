@@ -206,6 +206,12 @@ export default function CallControls({ call, onChange, onNotice }) {
   const screenOn = !!call.screenStream
 
   useEffect(() => {
+    const sync = (event) => setPushToTalk(!!event.detail?.pushToTalk)
+    window.addEventListener('polcord-settings-change', sync)
+    return () => window.removeEventListener('polcord-settings-change', sync)
+  }, [])
+
+  useEffect(() => {
     if (!pushToTalk) return undefined
     let releasedByPtt = false
     const ignoredTarget = (target) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target?.isContentEditable

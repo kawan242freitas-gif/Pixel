@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState, useEffect } from 'react'
+import { useMemo, useRef, useState, useEffect } from 'react'
 import {
   Bell, Bookmark, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Compass, Copy, FileText, Film, Heart, Home, Image as ImageIcon,
   ListChecks, MessageCircle, MoreHorizontal, Paperclip, Phone, Search, Send, Share2, Smile,
@@ -14,6 +14,7 @@ import SearchField from './SearchField.jsx'
 import { autoResizeTextarea } from './autoResize.js'
 import { createSignedUrlCached, directConversationKey, fetchInvitePreviewsCached, fetchProfilesCached } from './queryCache.js'
 import { deletePostMedia, loadPostMedia, savePostMedia, serializePosts } from './postMediaStorage.js'
+import ExpressionPicker from './ExpressionPicker.jsx'
 import './home-hub.css'
 import './friends.css'
 
@@ -21,7 +22,6 @@ const sectionLabels = { feed: 'Pulse X', discover: 'Descobrir', friends: 'Amigos
 const storageKey = (id) => `polcord.home.posts.${id || 'local'}`
 const directSummaryCache = new Map()
 const directHistoryCache = new Map()
-const ExpressionPicker = lazy(() => import('./ExpressionPicker.jsx'))
 
 function nameOf(person) { return person?.display_name || person?.username || 'Usuário' }
 function initials(person) { return nameOf(person).split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() }
@@ -1075,7 +1075,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
       </form>}
       {myStory && <button type="button" className="pc-story-compose-remove" onClick={() => void removeMyStory()}>Remover história atual</button>}
     </div></div>}
-    {expressionPicker && <Suspense fallback={null}><ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickDirectExpression} onClose={() => setExpressionPicker(null)} /></Suspense>}
+    {expressionPicker && <ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickDirectExpression} onClose={() => setExpressionPicker(null)} />}
     {storyPerson && <StoryViewer person={storyPerson} viewerId={profile?.id} people={storyPeople} interaction={currentStory} comment={storyComment} onCommentChange={setStoryComment} onComment={replyStory} onLike={toggleStoryLike} onVote={voteStory} onMove={moveStory} onFinish={finishStory} onDelete={removeMyStory} onClose={() => setStoryPerson(null)} />}
   </section>
 }

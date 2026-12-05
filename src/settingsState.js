@@ -4,7 +4,7 @@ const defaults = {
   showServerTheme: true, theme: 'mono-black', textSize: 100, density: 'comfortable',
   chatFrames: 'hover', motion: 'system', clock24: true, spellcheck: true,
   systemNotifications: false, mentionsOnly: false, sounds: true, soundVolume: 60, sound: 'bubble',
-  inAppAlerts: true, eventSounds: {}, microphoneId: '', speakerId: '', microphoneGain: 100,
+  inAppAlerts: true, eventSounds: {}, microphoneId: '', speakerId: '', cameraId: '', microphoneGain: 100,
   autoGain: true, echoCancellation: true, noiseSuppression: true, screenResolution: '720',
   screenFps: 30, screenOptimize: 'motion', shareScreenAudio: false, pushToTalk: false,
   activityEnabled: true, activityCustomGames: [],

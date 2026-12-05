@@ -31,11 +31,11 @@ import { createSignedUrlCached, fetchInvitePreviewsCached, fetchProfilesCached }
 import { betaAccountsKey, betaAccountAction, betaAuthCredentials, readBetaAccounts } from './betaAccounts.js'
 
 import HomeHub from './HomeHub.jsx'
+import ExpressionPicker from './ExpressionPicker.jsx'
 
 const SettingsPanel = lazy(() => import('./SettingsPanel.jsx'))
 const Soundboard = lazy(() => import('./Soundboard.jsx'))
 const CallControls = lazy(() => import('./CallControls.jsx'))
-const ExpressionPicker = lazy(() => import('./ExpressionPicker.jsx'))
 const Onboarding = lazy(() => import('./Onboarding.jsx'))
 const ServerSettings = lazy(() => import('./ServerSettings.jsx'))
 const CinemaChannel = lazy(() => import('./CinemaChannel.jsx'))

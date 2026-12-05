@@ -655,7 +655,8 @@ export function useVoiceCall(supabase, user, onError) {
       return
     }
     try {
-      const camera = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+      const preferences = voicePreferences()
+      const camera = await navigator.mediaDevices.getUserMedia({ video: preferences.cameraId ? { deviceId: { exact: preferences.cameraId } } : true, audio: false })
       if (!state.current.channelId) { camera.getTracks().forEach((track) => track.stop()); return }
       if (current.screen) {
         current.screenAudioSource?.disconnect()
