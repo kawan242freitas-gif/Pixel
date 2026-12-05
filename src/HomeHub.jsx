@@ -11,6 +11,8 @@ import UserDock from './UserDock.jsx'
 import { adjacentStory, readStoryInteractions, saveStoryInteractions, storyId } from './storyInteractions.js'
 import { useAvatarImage } from './avatarImage.js'
 import SearchField from './SearchField.jsx'
+import { DIRECT_PAGE_SIZE, directExpressionAsset, parseDirectContent, selectRecentDirectMessages, summarizeRecentDirectMessages } from './directContent.js'
+import { openScopedSubscription } from './chatSession.js'
 import { autoResizeTextarea } from './autoResize.js'
 import { createSignedUrlCached, directConversationKey, fetchInvitePreviewsCached, fetchProfilesCached } from './queryCache.js'
 import './home-hub.css'
@@ -20,6 +22,10 @@ const sectionLabels = { feed: 'Pulse X', discover: 'Descobrir', friends: 'Amigos
 const storageKey = (id) => `polcord.home.posts.${id || 'local'}`
 const directSummaryCache = new Map()
 const directHistoryCache = new Map()
+const directStorageOrigin = (() => {
+  try { return new URL(import.meta.env.VITE_SUPABASE_URL).origin }
+  catch { return null }
+})()
 const ExpressionPicker = lazy(() => import('./ExpressionPicker.jsx'))
 
 function nameOf(person) { return person?.display_name || person?.username || 'Usuário' }
@@ -28,32 +34,18 @@ function directExpressionToken(item) {
   if ((!item?.url && !item?.storage_path) || !item?.expressionType) return null
   return `[[polcord-expression|${item.expressionType}|${encodeURIComponent(item.url || '')}|${encodeURIComponent(item.name || item.expressionType)}|${encodeURIComponent(item.storage_path || '')}]]`
 }
-function parseDirectExpression(value) {
-  const match = String(value || '').match(/^\[\[polcord-expression\|([^|]+)\|([^|]*)\|([^|\]]+)(?:\|([^\]]*))?\]\]$/)
-  if (!match) return null
-  return { type: match[1], url: decodeURIComponent(match[2]), name: decodeURIComponent(match[3]), storagePath: decodeURIComponent(match[4] || '') }
-}
 function Avatar({ person, size = 40, showPresence = false }) {
   const imageUrl = useAvatarImage(person?.avatar_url)
   return <span className="pc-hub-avatar" style={{ width: size, height: size }}>{imageUrl ? <img src={imageUrl} alt="" /> : initials(person)}{showPresence && person?.status && <i className={`pc-hub-presence ${person.status}`} />}</span>
 }
 function DirectExpression({ expression }) {
-  const [src, setSrc] = useState(expression.url || '')
-  const [failed, setFailed] = useState(!expression.url)
+  const asset = useMemo(() => directExpressionAsset(expression, directStorageOrigin),
+    [expression.type, expression.storagePath, expression.url])
+  const initialUrl = asset?.url || ''
+  const [src, setSrc] = useState(initialUrl)
+  const [failed, setFailed] = useState(!initialUrl)
   const retriedRef = useRef(false)
-  const storageRef = useMemo(() => {
-    if (expression.storagePath) return { bucket: expression.type === 'sticker' ? 'server-stickers' : 'server-emojis', path: expression.storagePath }
-    try {
-      const url = new URL(expression.url)
-      const marker = '/storage/v1/object/sign/'
-      const start = url.pathname.indexOf(marker)
-      if (start < 0) return null
-      const value = url.pathname.slice(start + marker.length)
-      const separator = value.indexOf('/')
-      if (separator < 0) return null
-      return { bucket: decodeURIComponent(value.slice(0, separator)), path: decodeURIComponent(value.slice(separator + 1)) }
-    } catch { return null }
-  }, [expression.storagePath, expression.type, expression.url])
+  const storageRef = asset
   const refreshUrl = async () => {
     if (!supabase || !storageRef) return false
     const signedUrl = await createSignedUrlCached(supabase, storageRef.bucket, storageRef.path, 3600)
@@ -64,16 +56,21 @@ function DirectExpression({ expression }) {
   }
   useEffect(() => {
     retriedRef.current = false
-    setSrc(expression.url || '')
-    setFailed(!expression.url)
-    if (!expression.url) void refreshUrl()
-  }, [expression.name, expression.storagePath, expression.type, expression.url])
+    setSrc(initialUrl)
+    setFailed(!initialUrl)
+    if (!initialUrl && asset) void refreshUrl().catch(() => setFailed(true))
+  }, [initialUrl, asset])
   const handleError = () => {
     if (retriedRef.current) { setFailed(true); return }
     retriedRef.current = true
     void refreshUrl().then((refreshed) => { if (!refreshed) setFailed(true) }).catch(() => setFailed(true))
   }
   return <div className={`pc-hub-direct-expression ${expression.type === 'sticker' ? 'is-sticker' : ''} ${failed ? 'is-fallback' : ''}`}>{!failed && src && <img src={src} alt="" onError={handleError} />}{failed && <span className="pc-hub-direct-expression-fallback">:{expression.name}:</span>}</div>
+}
+function DirectContent({ parts }) {
+  return parts.map(({ text, expression }, index) => expression
+    ? <DirectExpression key={index} expression={expression} />
+    : /\S/.test(text) ? <p key={index} className="pc-hub-direct-text">{text}</p> : null)
 }
 function useViewportAutoplay(videoRef, enabled) {
   useEffect(() => {
@@ -244,24 +241,22 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
         return
       }
       // Compatibilidade: projetos que ainda não aplicaram a migration continuam funcionais.
-      const fallback = await supabase.from('direct_messages').select('*').or(`sender_id.eq.${profile.id},recipient_id.eq.${profile.id}`).order('created_at', { ascending: true }).limit(500)
+      const fallback = await selectRecentDirectMessages(supabase.from('direct_messages')
+        .select('id,sender_id,recipient_id,content,created_at,read_at').or(`sender_id.eq.${profile.id},recipient_id.eq.${profile.id}`))
       if (!active || fallback.error) return onNotice('Não foi possível carregar as conversas.')
-      const summaries = new Map()
-      for (const message of fallback.data || []) {
-        const peerId = message.sender_id === profile.id ? message.recipient_id : message.sender_id
-        const current = summaries.get(peerId)
-        summaries.set(peerId, { peer_id: peerId, last_message_id: message.id, last_content: message.content, last_created_at: message.created_at, unread_count: (current?.unread_count || 0) + (message.recipient_id === profile.id && !message.read_at ? 1 : 0) })
-      }
-      const rows = [...summaries.values()]
+      const rows = summarizeRecentDirectMessages(fallback.data || [], profile.id)
       setDirectSummaries(rows)
       directSummaryCache.set(profile.id, { data: rows, expiresAt: Date.now() + 30_000 })
     }
     if (!cached || cached.expiresAt <= Date.now()) void loadDirectSummaries()
-    const channel = supabase.channel(`direct-messages:${profile.id}`)
+    const channel = openScopedSubscription(supabase, 'direct-messages', profile.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, ({ eventType, new: row, old }) => {
         const id = row?.id || old?.id
-        if (!id) return
+        if (!active || !id) return
         if (eventType === 'DELETE') {
+          for (const [cacheKey, value] of directHistoryCache) {
+            if (value.data.some(item => item.id === id)) directHistoryCache.delete(cacheKey)
+          }
           setDirectMessages((current) => current.filter((item) => item.id !== id))
           void loadDirectSummaries()
           return
@@ -273,10 +268,6 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   }, [profile?.id, onNotice])
 
   useEffect(() => {
-    if (profile?.id && directSummaries.length) directSummaryCache.set(profile.id, { data: directSummaries, expiresAt: Date.now() + 30_000 })
-  }, [directSummaries, profile?.id])
-
-  useEffect(() => {
     if (!hasSupabase || !profile?.id || !selectedPerson?.id) { if (!hasSupabase) setDirectMessages([]); return undefined }
     let active = true
     const key = directConversationKey(profile.id, selectedPerson.id)
@@ -284,10 +275,13 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     setDirectMessages(cached?.data || [])
     if (cached && cached.expiresAt > Date.now()) return undefined
     async function loadHistory() {
-      let result = await supabase.from('direct_messages').select('*').eq('conversation_key', key).order('created_at', { ascending: true }).limit(500)
-      if (result.error) result = await supabase.from('direct_messages').select('*').or(`and(sender_id.eq.${profile.id},recipient_id.eq.${selectedPerson.id}),and(sender_id.eq.${selectedPerson.id},recipient_id.eq.${profile.id})`).order('created_at', { ascending: true }).limit(500)
-      if (!active || result.error) return
-      const rows = result.data || []
+      let result = await selectRecentDirectMessages(supabase.from('direct_messages').select('*').eq('conversation_key', key))
+      if (!active) return
+      if (result.error) result = await selectRecentDirectMessages(supabase.from('direct_messages').select('*')
+        .or(`and(sender_id.eq.${profile.id},recipient_id.eq.${selectedPerson.id}),and(sender_id.eq.${selectedPerson.id},recipient_id.eq.${profile.id})`))
+      if (!active) return
+      if (result.error) return onNotice('Não foi possível carregar as mensagens desta conversa.')
+      const rows = [...(result.data || [])].reverse()
       directHistoryCache.set(key, { data: rows, expiresAt: Date.now() + 30_000 })
       setDirectMessages(rows)
     }
@@ -738,9 +732,15 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   function rememberDirectMessage(message) {
     const peerId = message.sender_id === profile?.id ? message.recipient_id : message.sender_id
     const key = directConversationKey(profile?.id, peerId)
-    const previous = directHistoryCache.get(key)?.data || []
-    const history = previous.some((item) => item.id === message.id) ? previous.map((item) => item.id === message.id ? { ...item, ...message } : item) : [...previous, message]
-    directHistoryCache.set(key, { data: history, expiresAt: Date.now() + 30_000 })
+    const cached = directHistoryCache.get(key)
+    if (cached) {
+      const previous = cached.data
+      const history = previous.some((item) => item.id === message.id)
+        ? previous.map((item) => item.id === message.id ? { ...item, ...message } : item)
+        : [...previous, message].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)).slice(-DIRECT_PAGE_SIZE)
+      directHistoryCache.set(key, { ...cached, data: history })
+    }
+    directSummaryCache.delete(profile?.id)
     setDirectMessages((current) => current.some((item) => item.id === message.id) ? current.map((item) => item.id === message.id ? { ...item, ...message } : item) : [...current, message])
     setDirectSummaries((current) => [{ peer_id: peerId, last_message_id: message.id, last_content: message.content, last_created_at: message.created_at, unread_count: message.recipient_id === profile?.id && !message.read_at ? 1 : 0 }, ...current.filter((item) => item.peer_id !== peerId)])
   }
@@ -948,16 +948,19 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
           {!selectedMessages.length && <div className="pc-hub-direct-empty"><Avatar person={selectedPerson} size={68} /><h2>{nameOf(selectedPerson)}</h2><p>Este é o começo da conversa entre vocês.</p></div>}
           {selectedMessages.map((item, index) => {
             const own = item.sender_id === profile?.id
+            const contentParts = parseDirectContent(item.content)
+            const inviteCode = contentParts.some(part => part.expression) ? null : inviteCodeFromText(item.content)
+            const accessibleContent = contentParts.map(part => part.expression ? `:${part.expression.name}:` : part.text).join('')
             const grouped = selectedMessages[index - 1]?.sender_id === item.sender_id
             const sender = own ? profile : selectedPerson
-            return <article key={item.id} className={`pc-hub-direct-row ${own ? 'own' : ''} ${grouped ? 'grouped' : ''}`} aria-label={`${nameOf(sender)}: ${item.content}`} data-from={own ? 'user' : 'assistant'}>
+            return <article key={item.id} className={`pc-hub-direct-row ${own ? 'own' : ''} ${grouped ? 'grouped' : ''}`} aria-label={`${nameOf(sender)}: ${accessibleContent}`} data-from={own ? 'user' : 'assistant'}>
               <Avatar person={sender} size={34} />
               <div className="pc-hub-direct-content">
                 <div className="pc-hub-direct-meta">{!grouped && <b>{nameOf(sender)}</b>}<time dateTime={item.created_at}>{new Date(item.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time></div>
                 {item.story_reply && typeof item.story_reply === 'object' ? <div className={`pc-hub-story-reply-card ${own ? 'own' : ''}`}>
                   <div className="pc-hub-story-reply-head"><span><b>{own ? 'Você' : item.story_reply.name || 'Status'}</b> • Status</span><i style={item.story_reply.image ? { backgroundImage: `url("${String(item.story_reply.image).replaceAll('"', '%22')}")` } : undefined} /></div>
                   <p>{item.content}</p>
-                </div> : inviteCodeFromText(item.content) ? <ServerInviteCard preview={invitePreviews[inviteCodeFromText(item.content)]} isMember={serverInviteIsMember(invitePreviews[inviteCodeFromText(item.content)], servers)} onJoin={onJoinServer} onOpen={onOpenServer} /> : parseDirectExpression(item.content) ? <DirectExpression expression={parseDirectExpression(item.content)} /> : <p className="pc-hub-direct-text">{item.content}</p>}
+                </div> : inviteCode ? <ServerInviteCard preview={invitePreviews[inviteCode]} isMember={serverInviteIsMember(invitePreviews[inviteCode], servers)} onJoin={onJoinServer} onOpen={onOpenServer} /> : <DirectContent parts={contentParts} />}
               </div>
             </article>
           })}
