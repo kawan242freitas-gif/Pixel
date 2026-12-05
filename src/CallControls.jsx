@@ -20,7 +20,7 @@ function Toggle({ label, checked, onChange }) {
   return <label className="cc-toggle"><span>{label}</span><input type="checkbox" checked={!!checked} onChange={(event) => onChange(event.target.checked)} /><i /></label>
 }
 
-function MicPanel({ onNotice }) {
+function MicPanel({ onNotice, onPushToTalkChange }) {
   const [settings, setSettings] = useState(readSettings)
   const [devices, setDevices] = useState([])
   const [testing, setTesting] = useState(false)
@@ -103,6 +103,7 @@ function MicPanel({ onNotice }) {
       <Toggle label="Tratamento de voz" checked={settings.autoGain} onChange={(value) => change('autoGain', value)} />
       <Toggle label="Cancelamento de eco" checked={settings.echoCancellation} onChange={(value) => change('echoCancellation', value)} />
       <Toggle label="RNNoise" checked={settings.noiseSuppression} onChange={(value) => change('noiseSuppression', value)} />
+      <Toggle label="Apertar para falar (Espaço)" checked={settings.pushToTalk} onChange={(value) => { change('pushToTalk', value); onPushToTalkChange?.(value) }} />
     </div>
   </>
 }
@@ -195,10 +196,35 @@ function ScreenPanel({ screenStream, onNotice, onStop }) {
 export default function CallControls({ call, onChange, onNotice }) {
   const rootRef = useRef(null)
   const [openMenu, setOpenMenu] = useState(null)
+  const [pushToTalk, setPushToTalk] = useState(() => !!readSettings().pushToTalk)
+  const callRef = useRef(call)
+  callRef.current = call
   const [indicator, setIndicator] = useState({ x: 0, width: 0, ready: false })
   const muted = !!call.muted || !!call.serverMuted
   const deafened = !!call.deafened
   const screenOn = !!call.screenStream
+
+  useEffect(() => {
+    if (!pushToTalk) return undefined
+    let releasedByPtt = false
+    const ignoredTarget = (target) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target?.isContentEditable
+    const onKeyDown = (event) => {
+      const currentCall = callRef.current
+      if (event.code !== 'Space' || event.repeat || ignoredTarget(event.target) || !currentCall.joined || currentCall.serverMuted || !currentCall.muted) return
+      event.preventDefault()
+      currentCall.toggleMute()
+      releasedByPtt = true
+    }
+    const onKeyUp = (event) => {
+      if (event.code !== 'Space' || !releasedByPtt) return
+      event.preventDefault()
+      releasedByPtt = false
+      if (!callRef.current.muted) callRef.current.toggleMute()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp) }
+  }, [pushToTalk, call.joined, call.serverMuted])
 
   useEffect(() => {
     if (!openMenu) return undefined
@@ -219,7 +245,7 @@ export default function CallControls({ call, onChange, onNotice }) {
   }, [muted, deafened, screenOn, call.cameraStream])
 
   const items = [
-    { value: 'mute', title: call.serverMuted ? 'Microfone silenciado pela moderação' : muted ? 'Ativar microfone' : 'Desativar microfone', icon: muted ? <MicOff /> : <Mic />, tone: muted ? 'off' : '', disabled: call.serverMuted, menuActive: !muted, menu: <MicPanel onNotice={onNotice} /> },
+    { value: 'mute', title: call.serverMuted ? 'Microfone silenciado pela moderação' : muted ? 'Ativar microfone' : 'Desativar microfone', icon: muted ? <MicOff /> : <Mic />, tone: muted ? 'off' : '', disabled: call.serverMuted, menuActive: true, menu: <MicPanel onNotice={onNotice} onPushToTalkChange={(value) => { setPushToTalk(value); if (value && call.joined && !call.serverMuted && !call.muted) call.toggleMute() }} /> },
     { value: 'deafen', title: deafened ? 'Ativar áudio' : 'Desativar áudio', icon: deafened ? <HeadphoneOff /> : <Headphones />, tone: deafened ? 'off' : '', menuActive: !deafened, menu: <AudioPanel onNotice={onNotice} /> },
     { value: 'camera', title: call.cameraStream ? 'Desligar câmera' : 'Ligar câmera', icon: <Video />, tone: call.cameraStream ? 'on' : '' },
     { value: 'screen', title: screenOn ? 'Parar transmissão' : 'Transmitir tela', icon: <MonitorUp />, tone: screenOn ? 'on' : '', menuActive: screenOn, menu: <ScreenPanel screenStream={call.screenStream} onNotice={onNotice} onStop={() => { setOpenMenu(null); onChange?.('screen') }} /> },

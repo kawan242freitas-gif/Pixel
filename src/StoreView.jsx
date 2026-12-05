@@ -28,7 +28,10 @@ export default function StoreView({ profile, onClose, onNotice, onAcquire }) {
   const [sort, setSort] = useState('featured')
   const [showPlans, setShowPlans] = useState(false)
   const [storePanel, setStorePanel] = useState(null)
-  const [wishlist, setWishlist] = useState(() => new Set())
+  const [planDetails, setPlanDetails] = useState(null)
+  const [wishlist, setWishlist] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(`polcord.store.wishlist.${profile?.id || 'local'}`) || '[]')) } catch { return new Set() }
+  })
   const [bag, setBag] = useState(() => new Set())
   const [collection, setCollection] = useState(() => {
     try { return new Set(JSON.parse(localStorage.getItem(`polcord.store.collection.${profile?.id || 'local'}`) || '[]')) } catch { return new Set() }
@@ -49,6 +52,7 @@ export default function StoreView({ profile, onClose, onNotice, onAcquire }) {
   const toggleWishlist = (id) => setWishlist((current) => {
     const next = new Set(current)
     next.has(id) ? next.delete(id) : next.add(id)
+    localStorage.setItem(`polcord.store.wishlist.${profile?.id || 'local'}`, JSON.stringify([...next]))
     return next
   })
 
@@ -95,13 +99,14 @@ export default function StoreView({ profile, onClose, onNotice, onAcquire }) {
 
   const PlansView = () => <main className="pc-store-plans">
     <div className="pc-store-plans-heading"><span className="pc-store-eyebrow"><i /> VISION X MEMBERSHIP</span><h1>Escolha sua experiência<span>.</span></h1><p>Desbloqueie mais possibilidades com um plano criado para o seu jeito de viver o Vision X.</p></div>
-    <div className="pc-store-plan-grid">{plans.map((plan, index) => <article className={`pc-store-plan-card ${index === 1 ? 'featured' : ''}`} key={plan.id}><span className="pc-store-plan-label">{index === 1 ? 'EXPERIÊNCIA COMPLETA' : 'PARA COMEÇAR'}</span><h2>{plan.name}</h2><p className="pc-store-plan-description">{plan.description}</p><div className="pc-store-plan-price"><strong>{plan.price}</strong><small>/ mês</small></div><ul>{plan.features.map((feature) => <li key={feature}><Check size={16} />{feature}</li>)}</ul><button type="button" className="pc-store-plan-cta" onClick={() => onNotice?.(`${plan.name} estará disponível em breve.`)}>Escolher plano <ArrowRight size={16} /></button></article>)}</div>
+    <div className="pc-store-plan-grid">{plans.map((plan, index) => <article className={`pc-store-plan-card ${index === 1 ? 'featured' : ''}`} key={plan.id}><span className="pc-store-plan-label">{index === 1 ? 'EXPERIÊNCIA COMPLETA' : 'PARA COMEÇAR'}</span><h2>{plan.name}</h2><p className="pc-store-plan-description">{plan.description}</p><div className="pc-store-plan-price"><strong>{plan.price}</strong><small>/ mês</small></div><ul>{plan.features.map((feature) => <li key={feature}><Check size={16} />{feature}</li>)}</ul><button type="button" className="pc-store-plan-cta" onClick={() => setPlanDetails(plan)}>Ver detalhes <ArrowRight size={16} /></button></article>)}</div>
   </main>
 
   return <div className="pc-store-shell" role="dialog" aria-modal="true" aria-label="Vision Store">
     <section className="pc-store-main">
       <header className="pc-store-header"><button type="button" className="pc-store-title-button" onClick={() => showPlans ? setShowPlans(false) : onClose?.()} aria-label={showPlans ? 'Voltar para a loja' : 'Voltar para a tela anterior'}>Vision X</button><label className={`pc-store-search ${showPlans ? 'disabled' : ''}`}><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar na loja..." aria-label="Buscar na loja" disabled={showPlans} /></label><div className="pc-store-header-actions"><button type="button" disabled={showPlans} className={`pc-store-header-button ${storePanel === 'wishlist' ? 'active' : ''}`} aria-label="Produtos favoritos" aria-pressed={storePanel === 'wishlist'} onClick={() => setStorePanel((current) => current === 'wishlist' ? null : 'wishlist')}><Heart size={18} />{wishlist.size > 0 && <span className="pc-store-header-count">{wishlist.size}</span>}</button><button type="button" disabled={showPlans} className={`pc-store-header-button pc-store-bag ${storePanel === 'bag' ? 'active' : ''}`} aria-label="Sacola" aria-pressed={storePanel === 'bag'} onClick={() => setStorePanel((current) => current === 'bag' ? null : 'bag')}><ShoppingBag size={18} />{bag.size > 0 && <span>{bag.size}</span>}</button></div></header>
       <StorePanel />
+      {planDetails && <div className="pc-store-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPlanDetails(null) }}><section className="pc-store-panel pc-store-plan-details" role="dialog" aria-modal="true" aria-label={`Detalhes do ${planDetails.name}`}><header><div><small>VISION X MEMBERSHIP</small><h2>{planDetails.name}</h2></div><button type="button" className="pc-store-panel-close" onClick={() => setPlanDetails(null)} aria-label="Fechar">×</button></header><div className="pc-store-checkout"><div className="pc-store-checkout-note"><strong>Sem cobrança neste momento</strong><span>Esta tela é apenas informativa. Nenhum pagamento será realizado.</span></div><p>{planDetails.description}</p><ul>{planDetails.features.map((feature) => <li key={feature}><Check size={16} />{feature}</li>)}</ul><button type="button" className="pc-store-checkout-button" onClick={() => setPlanDetails(null)}>Entendi</button></div></section></div>}
       {showPlans ? <PlansView /> : <main className="pc-store-content">
         <div className="pc-store-intro"><div><span className="pc-store-eyebrow"><i /> PLANOS PARA VIVER O VISION X</span><h1>Escolha seu plano<span>.</span></h1><p>Tenha mais recursos, benefícios exclusivos e uma experiência completa no Vision X.</p></div><button className="pc-store-outline" onClick={() => setStorePanel('collection')}><Box size={16} /> Minha coleção</button></div>
         <section className="pc-store-hero"><div className="pc-store-hero-copy"><span className="pc-store-hero-kicker"><Sparkles size={14} /> VISION X PLUS <i /> MEMBERSHIP</span><h2>Eleve sua<br /><em>experiência.</em></h2><p>Desbloqueie recursos premium, mais personalização e benefícios exclusivos dentro do Vision X.</p><button className="pc-store-primary" onClick={() => setShowPlans(true)} >Ver mais <ArrowRight size={16} /></button></div><div className="pc-store-hero-art"><span className="pc-store-hero-orb" /><span className="pc-store-hero-x">X</span><small>THE PREMIUM EXPERIENCE <b>01 / VX</b></small></div></section>

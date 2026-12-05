@@ -20,6 +20,7 @@ const defaults = {
   inAppAlerts: true, eventSounds: {}, microphoneId: '', speakerId: '', microphoneGain: 100,
   autoGain: true, echoCancellation: true, noiseSuppression: true, screenResolution: '720',
   screenFps: 30, screenOptimize: 'motion', shareScreenAudio: false,
+  pushToTalk: false,
   activityEnabled: true, activityCustomGames: [],
 }
 const wallpapers = [
