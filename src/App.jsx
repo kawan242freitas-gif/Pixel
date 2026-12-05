@@ -228,6 +228,7 @@ function AuthScreen({ onNotice, onAuthenticated, onCancel, switchingAccount = fa
 
 export default function App() {
   const [session, setSession] = useState(null)
+  const user = session?.user || (hasSupabase ? null : demoUser)
   const [authReady, setAuthReady] = useState(!hasSupabase)
   const [profile, setProfile] = useState(hasSupabase ? null : demoUser)
   const [servers, setServers] = useState(hasSupabase ? [] : demoServers)
@@ -434,7 +435,6 @@ export default function App() {
   const messageEndRef = useRef(null)
   const messageLoadVersionRef = useRef(0)
 
-  const user = session?.user || (hasSupabase ? null : demoUser)
   const onlineUserIds = useOnlinePresence(supabase, user?.id)
   const visibleMembers = useMemo(() => members.map((member) => ({ ...member, profiles: profileWithPresence(member.profiles, onlineUserIds, user?.id) })), [members, onlineUserIds, user?.id])
   const activeMembers = useMemo(() => activeServerMembers(visibleMembers), [visibleMembers])
