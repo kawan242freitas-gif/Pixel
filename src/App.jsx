@@ -147,7 +147,9 @@ function cleanAppearance(value = {}) {
         startSeconds: Math.max(0, Math.min(86400, Math.floor(Number(musicValue.startSeconds) || 0))),
         durationSeconds: Number(musicValue.durationSeconds) > 0 ? Math.min(86400, Math.floor(Number(musicValue.durationSeconds))) : null,
         lyricsOverride: text(musicValue.lyricsOverride, 12000) } : null)
-  const decoration = value.decoration && typeof value.decoration === 'object' && /^(https?:\/\/|\/)/i.test(value.decoration.assetUrl || '')
+  const decorationUrl = value.decoration?.assetUrl || ''
+  const decorationRemoved = /(?:^|\/)angry-avatar-frame\.gif$/i.test(decorationUrl)
+  const decoration = !decorationRemoved && value.decoration && typeof value.decoration === 'object' && /^(https?:\/\/|\/)/i.test(decorationUrl)
     ? { id: text(value.decoration.id, 80), name: text(value.decoration.name, 100), type: ['avatar', 'effect', 'banner', 'bundle'].includes(value.decoration.type) ? value.decoration.type : 'effect', assetUrl: value.decoration.assetUrl, accent: color(value.decoration.accent, '#c8d5ff') }
     : null
   return {
