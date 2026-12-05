@@ -39,6 +39,7 @@ const ExpressionPicker = lazy(() => import('./ExpressionPicker.jsx'))
 const Onboarding = lazy(() => import('./Onboarding.jsx'))
 const ServerSettings = lazy(() => import('./ServerSettings.jsx'))
 const CinemaChannel = lazy(() => import('./CinemaChannel.jsx'))
+const PrivateChatPilot = lazy(() => import('./privateMessages/Pilot.jsx'))
 const StoreView = lazy(() => import('./StoreView.jsx'))
 const DeferredScreen = ({ children }) => <Suspense fallback={<div className="loading-page" aria-live="polite">Carregando...</div>}>{children}</Suspense>
 
@@ -2122,6 +2123,9 @@ export default function App() {
     {notice && <div className="toast">{notice}</div>}
   </>
   if (hasSupabase && (!session || addingAccount)) return <><AuthScreen onNotice={notify} onAuthenticated={addAccountSession} onTester={addingAccount ? null : enableTesterMode} onBetaLogin={addingAccount ? null : authenticateBeta} onCancel={session && addingAccount ? () => setAddingAccount(false) : null} switchingAccount={addingAccount} />{notice && <div className="toast">{notice}</div>}</>
+  if (import.meta.env.VITE_PRIVATE_CHAT_PILOT === 'qa-only' && location.pathname === '/mensagens-privadas-qa' && supabase && session?.user?.id) {
+    return <DeferredScreen><PrivateChatPilot key={session.user.id} client={supabase} accountId={session.user.id} /></DeferredScreen>
+  }
   const currentRecado = activeRecado(profile, recadoNow)
   const accountList = [...knownAccounts].sort((a, b) => Number(b.id === user?.id) - Number(a.id === user?.id))
   const currentCallParticipants = voiceParticipants[channel?.id] || []

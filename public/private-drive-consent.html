@@ -1,0 +1,38 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Vision X | Backup no Google Drive</title></head>
+<body style="color:#eee;background:#141216;font:17px system-ui;padding:24px">
+<h1>Backup do Vision X</h1><p>Permita o acesso somente à pasta de backups do Vision X no seu Drive.</p>
+<button id="authorize" disabled>Autorizar Google Drive</button><p id="status" role="status">Carregando configuração…</p>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script type="module">
+  const nonce = location.hash.slice(1)
+  history.replaceState(null,'',location.pathname)
+  const status = document.getElementById('status')
+  const button = document.getElementById('authorize')
+  const target = window.opener
+  const scope = 'https://www.googleapis.com/auth/drive.appdata'
+  const send = (origin, type, token) => { target?.postMessage({ nonce, type, ...(token ? { token } : {}) },origin) }
+  try {
+    const config = await fetch('./private-drive-config.json',{ cache:'no-store', redirect:'error' }).then(response => response.json())
+    const app = new URL(config.appOrigin)
+    if (app.protocol !== 'https:' || app.origin !== config.appOrigin || app.origin === location.origin ||
+      !/^[0-9]+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(config.googleClientId) ||
+      !/^[a-f0-9-]{36}$/.test(nonce) || !target) throw new Error()
+    if (!document.referrer || new URL(document.referrer).origin !== app.origin) throw new Error()
+    status.textContent = 'O Google vai pedir o seu consentimento.'
+    button.disabled = false
+    button.onclick = () => {
+      if (!window.google?.accounts?.oauth2) { status.textContent = 'O Google ainda está carregando. Tente novamente.'; return }
+      const oauth = google.accounts.oauth2.initTokenClient({
+        client_id: config.googleClientId, scope, include_granted_scopes:false,
+        callback: response => {
+          if (response.access_token && google.accounts.oauth2.hasGrantedAllScopes(response,scope)) send(app.origin,'vision-x-drive-token',response.access_token)
+          else send(app.origin,'vision-x-drive-error')
+        },
+        error_callback: () => send(app.origin,'vision-x-drive-error'),
+      })
+      oauth.requestAccessToken({ prompt:'select_account' })
+    }
+  } catch { status.textContent = 'Autorização não configurada ou origem inválida.' }
+</script>
+</body></html>

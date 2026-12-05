@@ -15,13 +15,14 @@ function cleanMessage(account, row) {
   const id = identifier(row.id)
   const sender = identifier(row.sender)
   const recipient = identifier(row.recipient)
-  if (sender === recipient || ![sender, recipient].includes(account)) throw new Error('A mensagem não pertence a esta conta.')
+  const kind = row.kind ?? 'dm'
+  if (!['dm','channel'].includes(kind) || (kind === 'dm' && (sender === recipient || ![sender, recipient].includes(account)))) throw new Error('A mensagem não pertence a esta conta.')
   if (typeof row.text !== 'string' || !row.text.length || row.text.length > 4000) throw new Error('Texto de mensagem inválido.')
   if (!Number.isSafeInteger(row.sentAt) || row.sentAt < 0 || row.sentAt > 8_640_000_000_000_000) throw new Error('Data de mensagem inválida.')
-  return { account, id, sender, recipient, text: row.text, sentAt: row.sentAt }
+  return { account, id, sender, recipient, ...(row.kind ? { kind } : {}), text: row.text, sentAt: row.sentAt }
 }
 function sameMessage(a, b) {
-  return a.text === b.text && a.sender === b.sender && a.recipient === b.recipient && a.sentAt === b.sentAt
+  return a.text === b.text && a.sender === b.sender && a.recipient === b.recipient && a.sentAt === b.sentAt && (a.kind || 'dm') === (b.kind || 'dm')
 }
 function openDB(indexedDB) {
   if (!indexedDB) throw new Error('O armazenamento local não está disponível.')
