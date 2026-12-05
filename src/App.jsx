@@ -23,6 +23,7 @@ import { activityIcon, activeActivity, useRichPresence } from './richPresence'
 import { registerCurrentDevice } from './deviceSessions'
 import { cursorMoved, shouldAutoAway } from './idlePresence'
 import { profileWithPresence, useOnlinePresence } from './profilePresence'
+import { advanceSpotifyProgress, clampSpotifyProgress } from './spotifyPlayback.js'
 import { useAvatarImage } from './avatarImage.js'
 import CinemaChannel from './CinemaChannel.jsx'
 import { hasVideo, selectCallStage, sortCallParticipants } from './callStage.js'
@@ -177,14 +178,28 @@ function Avatar({ profile, size = 32, className = '', showPresence = true, freez
 
 function ProfileMusicPlayer({ music, ownerName }) {
   const [playing, setPlaying] = useState(false)
+  const isSpotify = music.provider === 'spotify'
+  const duration = Number(music.durationSeconds) > 0 ? Number(music.durationSeconds) : 0
+  const [spotifyProgress, setSpotifyProgress] = useState(() => clampSpotifyProgress(music.progressSeconds, duration))
   useEffect(() => setPlaying(false), [music.provider, music.videoId, music.spotifyId])
+  useEffect(() => {
+    if (!isSpotify) return undefined
+    setSpotifyProgress(clampSpotifyProgress(music.progressSeconds, duration))
+    return undefined
+  }, [isSpotify, music.spotifyId, music.progressSeconds, music.durationSeconds])
+  useEffect(() => {
+    if (!isSpotify || !music.isPlaying) return undefined
+    const timer = window.setInterval(() => {
+      setSpotifyProgress((current) => advanceSpotifyProgress(current, duration, true))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [isSpotify, music.isPlaying, music.spotifyId, music.durationSeconds])
   const fallbackTitle = music.provider === 'spotify' ? 'Música do Spotify' : 'Vídeo do YouTube'
   const title = new DOMParser().parseFromString(music.title || fallbackTitle, 'text/html').body.textContent || fallbackTitle
   const channel = new DOMParser().parseFromString(music.channel || (music.provider === 'spotify' ? 'Spotify' : 'YouTube'), 'text/html').body.textContent || (music.provider === 'spotify' ? 'Spotify' : 'YouTube')
   const formatTime = (seconds) => Number.isFinite(seconds) && seconds >= 0 ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : '--:--'
   if (music.provider === 'spotify') {
-    const duration = Number(music.durationSeconds) > 0 ? music.durationSeconds : 0
-    const progress = duration ? Math.min(duration, Math.max(0, Number(music.progressSeconds) || 0)) : 0
+    const progress = clampSpotifyProgress(spotifyProgress, duration)
     return <div className="pc-profile-music-card pc-profile-music-spotify">
       <div className="pc-profile-music-topline"><span><Music2 size={12} /> Ouvindo Spotify</span>{music.externalUrl && <a href={music.externalUrl} target="_blank" rel="noreferrer" aria-label={`Abrir ${title} no Spotify`} title="Abrir no Spotify"><MoreHorizontal size={17} /></a>}</div>
       <div className="pc-profile-music-track"><div className="pc-profile-music-art">{music.imageUrl ? <img src={music.imageUrl} alt="" loading="lazy" /> : <span className="pc-profile-music-art-fallback">♫</span>}</div><div className="pc-profile-music-info"><b title={title}>{title}</b><span title={channel}>{channel}</span><div className="pc-profile-music-progress"><small>{formatTime(progress)}</small><span aria-hidden="true"><i style={{ width: `${duration ? (progress / duration) * 100 : 0}%` }} /></span><small>{formatTime(duration)}</small></div></div></div>
@@ -635,7 +650,7 @@ export default function App() {
           {!isSelf && !unavailable && (isFriend ? <button type="button" className="is-friend" onClick={() => void toggleFriendship(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m16.5 16.5 5 5" /><path d="M2 21a8 8 0 0 1 11.531-7.18" /><path d="m21.5 16.5-5 5" /><circle cx="10" cy="8" r="5" /></svg><span>Amigos</span></button> : incomingRequests.has(member.user_id) ? <><button type="button" className="is-accept" onClick={() => void respondFriendRequest(member.user_id, true)}><span>Aceitar</span></button><button type="button" className="is-decline" onClick={() => void respondFriendRequest(member.user_id, false)}><span>Recusar</span></button></> : sentRequests.has(member.user_id) ? <button type="button" className="is-pending" title="Cancelar pedido de amizade" onClick={() => void cancelFriendRequest(member.user_id)}><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-user-round-clock preview-icon" aria-hidden="true"><path d="M17 15.5v1.7l1 .625"/><path d="M2 21a8 8 0 016.898-7.924"/><path d="M8.987 12.897a5 5 0 116.008-4.673"/><circle cx="17" cy="17" r="5"/></svg><span>Pendente</span></button> : <button type="button" onClick={() => void sendFriendRequest(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.453 8.911a9 9 0 00-6.696-5.738" /><path d="M21 22a4 4 0 00-8 0" /><path d="M3 12a4 4 0 017.963-.543" /><path d="M3.889 15.9a9 9 0 005.247 4.632" /><circle cx="17" cy="15" r="3" /><circle cx="7" cy="5" r="3" /></svg><span>Adicionar</span></button>)}
           {!isSelf && <button type="button" disabled={unavailable} className={isBlocked ? 'is-blocked' : ''} onClick={() => void toggleBlock(member.user_id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></svg><span>{isBlocked ? 'Desbloquear' : 'Bloquear'}</span></button>}
         </div>
-        {music && <div className="pc-member-preview-detail pc-profile-music"><span>MÚSICA</span><ProfileMusicPlayer key={`${member.user_id}:${music.videoId}`} music={music} ownerName={displayName(person)} /></div>}
+        {music && <div className="pc-member-preview-detail pc-profile-music"><span>MÚSICA</span><ProfileMusicPlayer key={`${member.user_id}:${music.provider}:${music.spotifyId || music.videoId}`} music={music} ownerName={displayName(person)} /></div>}
         {!embedded && <div className="pc-member-preview-detail"><span>NO SERVIDOR</span><div className="pc-member-preview-roles">{memberRoleList.map((role) => <span className="pc-member-preview-role" key={role.id}><i style={{ background: role.color || '#99aab5' }} />{role.name}{canManageRoles && !role.fixed && <button type="button" className="pc-member-role-remove" title={`Remover ${role.name}`} aria-label={`Remover ${role.name}`} onClick={() => void changeMemberRole(member.user_id, role.id, true)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>}</span>)}
           {canManageRoles && <button type="button" className={`pc-member-role-add ${memberRoleList.length ? 'is-compact' : ''}`} aria-label="Adicionar cargo" onClick={() => { setRoleMenuFor((current) => current === member.user_id ? null : member.user_id); setRoleSearch('') }}>{memberRoleList.length ? '+' : '+ Adicionar cargo'}</button>}
           {!memberRoleList.length && !canManageRoles && <span className="pc-member-preview-role">Membro</span>}
@@ -2083,7 +2098,7 @@ export default function App() {
       <div className="pc-profile-body"><div className="pc-profile-avatar-row"><span className="pc-profile-avatar-stage"><Avatar profile={profile} size={72} showPresence={false} freezeGif={false} />{profileAppearance.decoration && (profileAppearance.decoration.type === 'avatar' || profileAppearance.decoration.type === 'bundle') && <img src={profileAppearance.decoration.assetUrl} alt="" aria-hidden="true" />}</span>{recadoEnabled ? <button type="button" className={`pc-profile-recado pc-recado-bubble ${currentRecado || profileAppearance.thought ? 'has-recado' : ''}`} onClick={() => setRecadoOpen(true)}>{currentRecado ? profile?.custom_status_emoji && <span className="pc-recado-emoji" aria-hidden="true">{profile.custom_status_emoji}</span> : profileAppearance.thought ? null : <span className="pc-recado-plus"><Plus size={12} /></span>}<span className="pc-recado-text">{currentRecado || profileAppearance.thought || 'Adicionar recado'}</span></button> : profileAppearance.thought && <div className="pc-profile-recado pc-recado-bubble has-recado"><span className="pc-recado-text">{profileAppearance.thought}</span></div>}</div><div className="pc-profile-name-row"><h2 style={{ fontWeight: profileAppearance.style === 'normal' ? 500 : 800, fontStyle: profileAppearance.style === 'italic' ? 'italic' : 'normal', letterSpacing: profileAppearance.style === 'spaced' ? '2px' : undefined }}>{displayName(profile)}</h2></div><p className="pc-profile-username"><span>{profile?.username || ''}</span>{profileAppearance.pronouns && <span className="pc-profile-pronouns"><span className="pc-profile-separator">•</span>{profileAppearance.pronouns}</span>}{profileAppearance.region && <button type="button" className="pc-profile-tag" style={tagStyle(serverTagInfo(profileAppearance.region))} aria-label={`Editar tag ${profileAppearance.region}`} onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><span>{[serverTagInfo(profileAppearance.region)?.tag_badge, profileAppearance.region].filter(Boolean).join(' ')}</span></button>}</p>
         {profileAppearance.bio && <div className="pc-profile-detail"><strong>Bio</strong><p>{profileAppearance.bio}</p></div>}
         {activeActivity(profile, recadoNow) && <div className="pc-profile-detail"><strong>Atividade</strong><ActivityCard activity={activeActivity(profile, recadoNow)} /></div>}
-        {profileAppearance.music && <div className="pc-profile-detail pc-profile-music"><strong>Música</strong><ProfileMusicPlayer key={profileAppearance.music.videoId} music={profileAppearance.music} ownerName={displayName(profile)} /></div>}
+        {profileAppearance.music && <div className="pc-profile-detail pc-profile-music"><strong>Música</strong><ProfileMusicPlayer key={`${profileAppearance.music.provider}:${profileAppearance.music.spotifyId || profileAppearance.music.videoId}`} music={profileAppearance.music} ownerName={displayName(profile)} /></div>}
         {profileAppearance.activity.length > 0 && <div className="pc-profile-detail"><strong>Atividades</strong>{profileAppearance.activity.map((item, index) => <p key={`${item.name}-${index}`}>{item.name}{item.date && <small> · {item.date}</small>}</p>)}</div>}
         <div className="pc-profile-actions">
           <button onClick={() => { setProfileOpen(false); setStatusMenuOpen(false); setProfileEditorOpen(true) }}><span className="pc-profile-action-icon"><Settings size={16} /></span>Editar perfil</button>
