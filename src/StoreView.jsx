@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Box, Check, Heart, Search, ShoppingBag, Sparkles } from 'lucide-react'
 
 const products = []
@@ -30,6 +30,8 @@ export default function StoreView({ profile, onClose, onNotice, onAcquire, onAct
   const [storePanel, setStorePanel] = useState(null)
   const [planDetails, setPlanDetails] = useState(null)
   const [activatingPlan, setActivatingPlan] = useState('')
+  const [acquiredPlan, setAcquiredPlan] = useState(profile?.membership_plan || '')
+  useEffect(() => { setAcquiredPlan(profile?.membership_plan || '') }, [profile?.membership_plan])
   const [wishlist, setWishlist] = useState(() => {
     try { return new Set(JSON.parse(localStorage.getItem(`polcord.store.wishlist.${profile?.id || 'local'}`) || '[]')) } catch { return new Set() }
   })
@@ -94,6 +96,7 @@ export default function StoreView({ profile, onClose, onNotice, onAcquire, onAct
     try {
       const activated = await onActivateMembership(plan.id)
       if (activated) {
+        setAcquiredPlan(plan.id)
         setPlanDetails(null)
         onNotice?.(`${plan.name} adquirido e aplicado à sua conta.`)
       }
@@ -125,7 +128,7 @@ export default function StoreView({ profile, onClose, onNotice, onAcquire, onAct
     <section className="pc-store-main">
       <header className="pc-store-header"><button type="button" className="pc-store-title-button" onClick={() => showPlans ? setShowPlans(false) : onClose?.()} aria-label={showPlans ? 'Voltar para a loja' : 'Voltar para a tela anterior'}>Vision X</button><label className={`pc-store-search ${showPlans ? 'disabled' : ''}`}><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar na loja..." aria-label="Buscar na loja" disabled={showPlans} /></label><div className="pc-store-header-actions"><button type="button" disabled={showPlans} className={`pc-store-header-button ${storePanel === 'wishlist' ? 'active' : ''}`} aria-label="Produtos favoritos" aria-pressed={storePanel === 'wishlist'} onClick={() => setStorePanel((current) => current === 'wishlist' ? null : 'wishlist')}><Heart size={18} />{wishlist.size > 0 && <span className="pc-store-header-count">{wishlist.size}</span>}</button><button type="button" disabled={showPlans} className={`pc-store-header-button pc-store-bag ${storePanel === 'bag' ? 'active' : ''}`} aria-label="Sacola" aria-pressed={storePanel === 'bag'} onClick={() => setStorePanel((current) => current === 'bag' ? null : 'bag')}><ShoppingBag size={18} />{bag.size > 0 && <span>{bag.size}</span>}</button></div></header>
       <StorePanel />
-      {planDetails && <div className="pc-store-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPlanDetails(null) }}><section className="pc-store-panel pc-store-plan-details" role="dialog" aria-modal="true" aria-label={`Detalhes do ${planDetails.name}`}><header><div><small>VISION X MEMBERSHIP</small><h2>{planDetails.name}</h2></div><button type="button" className="pc-store-panel-close" onClick={() => setPlanDetails(null)} aria-label="Fechar">×</button></header><div className="pc-store-checkout"><div className="pc-store-checkout-note"><strong>Sem cobrança neste momento</strong><span>Esta ativação é gratuita e aplica o VIP diretamente à sua conta.</span></div><p>{planDetails.description}</p><ul>{planDetails.features.map((feature) => <li key={feature}><Check size={16} />{feature}</li>)}</ul><button type="button" className="pc-store-checkout-button" disabled={activatingPlan === planDetails.id || profile?.membership_plan === planDetails.id} onClick={() => void activatePlan(planDetails)}>{profile?.membership_plan === planDetails.id ? 'Adquirido' : activatingPlan === planDetails.id ? 'Aplicando...' : 'Adquirir'}</button></div></section></div>}
+      {planDetails && <div className="pc-store-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPlanDetails(null) }}><section className="pc-store-panel pc-store-plan-details" role="dialog" aria-modal="true" aria-label={`Detalhes do ${planDetails.name}`}><header><div><small>VISION X MEMBERSHIP</small><h2>{planDetails.name}</h2></div><button type="button" className="pc-store-panel-close" onClick={() => setPlanDetails(null)} aria-label="Fechar">×</button></header><div className="pc-store-checkout"><div className="pc-store-checkout-note"><strong>Sem cobrança neste momento</strong><span>Esta ativação é gratuita e aplica o VIP diretamente à sua conta.</span></div><p>{planDetails.description}</p><ul>{planDetails.features.map((feature) => <li key={feature}><Check size={16} />{feature}</li>)}</ul><button type="button" className="pc-store-checkout-button" disabled={activatingPlan === planDetails.id || acquiredPlan === planDetails.id} onClick={() => void activatePlan(planDetails)}>{acquiredPlan === planDetails.id ? 'Adquirido' : activatingPlan === planDetails.id ? 'Aplicando...' : 'Adquirir'}</button></div></section></div>}
       {showPlans ? <PlansView /> : <main className="pc-store-content">
         <div className="pc-store-intro"><div><span className="pc-store-eyebrow"><i /> PLANOS PARA VIVER O VISION X</span><h1>Escolha seu plano<span>.</span></h1><p>Tenha mais recursos, benefícios exclusivos e uma experiência completa no Vision X.</p></div><button className="pc-store-outline" onClick={() => setStorePanel('collection')}><Box size={16} /> Minha coleção</button></div>
         <section className="pc-store-hero"><div className="pc-store-hero-copy"><span className="pc-store-hero-kicker"><Sparkles size={14} /> VISION X PLUS <i /> MEMBERSHIP</span><h2>Eleve sua<br /><em>experiência.</em></h2><p>Desbloqueie recursos premium, mais personalização e benefícios exclusivos dentro do Vision X.</p><button className="pc-store-primary" onClick={() => setShowPlans(true)} >Ver mais <ArrowRight size={16} /></button></div><div className="pc-store-hero-art"><span className="pc-store-hero-orb" /><span className="pc-store-hero-x">X</span><small>THE PREMIUM EXPERIENCE <b>01 / VX</b></small></div></section>

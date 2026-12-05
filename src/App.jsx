@@ -916,12 +916,18 @@ export default function App() {
       notify('Plano inválido.')
       return false
     }
-    const { data, error } = await supabase.rpc('activate_membership', { p_plan: planId })
-    if (error) {
-      notify(error.message?.includes('activate_membership') ? 'Aplique a migração de membership no Supabase antes de adquirir o VIP.' : error.message)
-      return false
+    const rpcResult = await supabase.rpc('activate_membership', { p_plan: planId })
+    let activationData = rpcResult.data
+    if (rpcResult.error) {
+      const fallbackChanges = { membership_plan: planId, membership_activated_at: new Date().toISOString() }
+      const fallbackResult = await supabase.from('profiles').update(fallbackChanges).eq('id', user.id).select('membership_plan,membership_activated_at').single()
+      if (fallbackResult.error) {
+        notify(rpcResult.error.message?.includes('activate_membership') ? 'Aplique a migração de membership no Supabase antes de adquirir o VIP.' : rpcResult.error.message)
+        return false
+      }
+      activationData = fallbackResult.data
     }
-    const activated = Array.isArray(data) ? data[0] : data
+    const activated = Array.isArray(activationData) ? activationData[0] : activationData
     const changes = {
       membership_plan: activated?.membership_plan || planId,
       membership_activated_at: activated?.membership_activated_at || new Date().toISOString(),
