@@ -6,6 +6,7 @@ import {
 import { hasSupabase, supabase } from './supabase'
 import { NotificationDetails, ShortcutsSettings, VoiceSettings } from './ExtraSettings.jsx'
 import SearchBar from './SearchBar.jsx'
+import BackupSettings, { useBackupHistory } from './privateMessages/BackupSettings.jsx'
 import { currentDeviceId, currentDeviceSummary, listUserDevices, registerCurrentDevice } from './deviceSessions'
 import { applySettings, playSettingsSound, readSettings, settingsKey } from './settingsState.js'
 
@@ -50,6 +51,11 @@ function PreferenceRow({ title, description, checked, onChange }) {
 function Segmented({ options, value, onChange }) {
   return <div className="pset-segment">{options.map(([id, label]) => <button type="button" key={id} className={value === id ? 'active' : ''} aria-pressed={value === id} onClick={() => onChange(id)}>{label}</button>)}</div>
 }
+function AccountBackup({ accountId }) {
+  const history = useBackupHistory(accountId)
+  return <BackupSettings accountId={accountId} history={history}/>
+}
+
 function AccountAvatar({ profile, size = 42 }) {
   return <span className="pset-avatar" style={{ width: size, height: size }}>
     {profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : (profile?.display_name || profile?.username || 'P').slice(0, 1).toUpperCase()}
@@ -58,6 +64,7 @@ function AccountAvatar({ profile, size = 42 }) {
 
 export default function SettingsPanel({ profile, appearance, onClose, onEditProfile, onNameChange, onLogout, onDeleteAccount, ownedServers = [], onNotice }) {
   const [section, setSection] = useState('account')
+  const privateBackup = hasSupabase && !!profile?.id && import.meta.env.VITE_PRIVATE_CHAT_PILOT === 'qa-only' && import.meta.env.VITE_SUPABASE_URL === 'https://wtmcxbosxyxqimdtnlhh.supabase.co'
   const [query, setQuery] = useState('')
   const [settings, setSettings] = useState(readSettings)
   const [editingName, setEditingName] = useState(false)
@@ -136,6 +143,7 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
   const nav = [
     ['profile', 'Editar perfil', Pencil], ['account', 'Minha conta', CircleUserRound],
     ['devices', 'Dispositivos', DevicesIcon], ['privacy', 'Privacidade', ShieldCheck],
+    ...(privateBackup ? [['backup', 'Backup', ShieldCheck]] : []),
     ['appearance', 'Aparência', Brush], ['activity', 'Atividades', Gamepad2], ['notifications', 'Notificações e sons', Bell],
     ['voice', 'Voz e vídeo', Mic], ['shortcuts', 'Atalhos', Keyboard],
     ['news', 'Novidades', Sparkles], ['developer', 'Portal do desenvolvedor', Code2],
@@ -244,6 +252,7 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
             <button type="button" className="pset-delete-account" onClick={() => { setDeletePassword(''); setDeleteError(''); setDeleteConfirm(true) }}><Trash2 size={17} /> Excluir conta</button>
           </div>
         </>}
+        {section === 'backup' && privateBackup && <AccountBackup key={profile.id} accountId={profile.id}/>}
         {section === 'privacy' && <><h2>Privacidade</h2><p className="pset-lead">Quem pode falar com você.</p><div className="pset-narrow"><label className="pset-label">Mensagens diretas</label><Segmented options={[["anyone", 'Qualquer pessoa'], ['friends', 'Só amigos']]} value={settings.dmAudience} onChange={(value) => change('dmAudience', value)} /><PreferenceRow title="Aceitar pedidos de amizade" description="Se desligar, ninguém consegue te adicionar." checked={settings.friendRequests} onChange={(value) => change('friendRequests', value)} /></div></>}
         {section === 'activity' && <><h2>Atividades</h2><p className="pset-lead">Mostre no perfil o jogo aberto no aplicativo Vision X para computador.</p><div className="pset-narrow"><PreferenceRow title="Mostrar atividade de jogo" description="Detecta jogos conhecidos automaticamente. Desative para ocultar sua atividade." checked={!!settings.activityEnabled} onChange={(value) => change('activityEnabled', value)} />{window.polcordDesktop?.listRunningProcesses ? <><h3>Jogos personalizados</h3><p className="pset-help">Se um jogo não for reconhecido, associe o processo aberto ao nome exibido.</p><form className="pset-activity-form" onSubmit={event => { event.preventDefault(); const process = chosenProcess.trim(), game = customGameName.trim(); if (!process || !game) return; change('activityCustomGames', [...(settings.activityCustomGames || []).filter(item => item.process !== process), { process, name: game.slice(0, 80) }]); setChosenProcess(''); setCustomGameName('') }}><select aria-label="Processo do jogo" value={chosenProcess} onChange={event => setChosenProcess(event.target.value)}><option value="">Selecione um processo aberto</option>{runningProcesses.map(process => <option key={process} value={process}>{process}</option>)}</select><input aria-label="Nome do jogo" placeholder="Nome do jogo" maxLength={80} value={customGameName} onChange={event => setCustomGameName(event.target.value)} /><button type="submit" disabled={!chosenProcess || !customGameName.trim()}>Adicionar</button></form>{(settings.activityCustomGames || []).map(item => <div className="pset-activity-game" key={item.process}><span><strong>{item.name}</strong><small>{item.process}</small></span><button type="button" onClick={() => change('activityCustomGames', settings.activityCustomGames.filter(game => game.process !== item.process))}>Remover</button></div>)}</> : <p className="pset-help">A detecção automática funciona no aplicativo Vision X para computador.</p>}</div></>}
         {section === 'appearance' && <><h2>Aparência</h2><p className="pset-lead">O tema vale só para este aparelho; o papel de parede segue a sua conta.</p><label className="pset-label">PAPEL DE PAREDE</label><div className="pset-wallpapers">{wallpapers.map(([id, label]) => <button key={id} type="button" className={`pset-wallpaper ${id} ${settings.wallpaper === id ? 'active' : ''}`} onClick={() => setSettings((current) => ({ ...current, wallpaper: id, wallpaperUrl: '' }))}><i /><b>{label}</b></button>)}</div><div className="pset-wallpaper-input"><button type="button" className="pset-primary" onClick={() => wallpaperInput.current?.click()}>Enviar imagem ou GIF</button><input ref={wallpaperInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={(event) => { void uploadWallpaper(event.target.files?.[0]); event.target.value = '' }} /><input value={wallpaperLink} onChange={(event) => setWallpaperLink(event.target.value)} placeholder="ou cole um link de imagem" aria-label="Link do papel de parede" /><button type="button" onClick={useWallpaperLink}>Usar link</button></div><p className="pset-help">Imagens e GIFs de até 10 MB.</p><PreferenceRow title="Mostrar o tema e o papel de parede dos servidores" description="Dentro de um servidor que escolheu um visual, ele aparece no lugar do seu." checked={settings.showServerTheme} onChange={(value) => change('showServerTheme', value)} /><label className="pset-label">TEMA</label><div className="pset-themes">{themes.map(([id, label, surface, background, accent]) => <button key={id} type="button" className={settings.theme === id ? 'active' : ''} onClick={() => change('theme', id)}><i style={{ background, color: accent }}><span style={{ background: surface }} /><em style={{ background: accent }} /></i><b>{label}</b></button>)}</div><div className="pset-narrow"><label className="pset-label" htmlFor="psetTextSize">Tamanho do texto: {settings.textSize}%</label><input id="psetTextSize" type="range" min="80" max="130" step="5" value={settings.textSize} onChange={(event) => change('textSize', Number(event.target.value))} /><label className="pset-label">Densidade das mensagens</label><Segmented options={[["comfortable", 'Confortável'], ['compact', 'Compacta']]} value={settings.density} onChange={(value) => change('density', value)} /><label className="pset-label">Molduras no chat</label><Segmented options={[["hover", 'Animar ao passar o mouse'], ['still', 'Paradas'], ['hidden', 'Esconder']]} value={settings.chatFrames} onChange={(value) => change('chatFrames', value)} /><label className="pset-label">Animações</label><Segmented options={[["system", 'Do sistema'], ['all', 'Todas'], ['reduced', 'Reduzidas']]} value={settings.motion} onChange={(value) => change('motion', value)} /><PreferenceRow title="Relógio de 24 horas" checked={settings.clock24} onChange={(value) => change('clock24', value)} /><PreferenceRow title="Corretor ortográfico" description="Mostra sugestões de correção enquanto você escreve." checked={settings.spellcheck} onChange={(value) => change('spellcheck', value)} /></div></>}

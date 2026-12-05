@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { generateBackupRecoveryKey, openBackup, sealBackup, BACKUP_MAX_SIZE } from './backup.js'
-import { uploadDriveBackup, listDriveBackups, restoreDriveBackup } from './driveBackup.js'
-import { requestDriveToken } from './driveConsent.js'
+import BackupSettings from './BackupSettings.jsx'
 import { createPilot } from './transport.js'
 import { ID } from './envelopes.js'
 import './pilot.css'
@@ -10,12 +8,10 @@ export default function Pilot({ client, accountId, indexedDB }) {
   const [pilot,setPilot]=useState(null), [kind,setKind]=useState('dm'), [scope,setScope]=useState('')
   const [room,setRoom]=useState(null), [roster,setRoster]=useState([]), [pending,setPending]=useState([])
   const [messages,setMessages]=useState([]), [draft,setDraft]=useState(''), [verify,setVerify]=useState('')
-  const [key,setKey]=useState(''), [backups,setBackups]=useState([]), [drive,setDrive]=useState(false)
   const [notice,setNotice]=useState(''), [busy,setBusy]=useState(false)
-  const token=useRef(''), file=useRef(null), lock=useRef(false), mounted=useRef(true)
-  const consent=import.meta.env.VITE_PRIVATE_DRIVE_CONSENT_URL
+  const lock=useRef(false), mounted=useRef(true)
 
-  useEffect(() => { mounted.current=true; return () => { mounted.current=false; token.current='' } },[])
+  useEffect(() => { mounted.current=true; return () => { mounted.current=false } },[])
   async function run(fn) {
     if (lock.current) return
     lock.current=true; setBusy(true); setNotice('')
@@ -51,35 +47,6 @@ export default function Pilot({ client, accountId, indexedDB }) {
     const normalized=scope.trim().toLowerCase()
     if (!ID.test(normalized)) return setNotice('Cole o ID do perfil amigo ou do canal de texto.')
     void run(async () => { const next={kind,scope:normalized}; await refreshRoom(next); setRoom(next) })
-  }
-  async function connect() {
-    const access=await requestDriveToken({consentUrl:consent})
-    if (!mounted.current) return
-    token.current=access; setDrive(true); setNotice('Google Drive autorizado para esta sessão.')
-  }
-  async function exportLocal() {
-    const payload=await pilot.history.exportSnapshot()
-    const bytes=await sealBackup({accountId,payload,recoveryKey:key})
-    const url=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}))
-    const a=document.createElement('a')
-    a.href=url; a.download='vision-x-conversas.vxb'; a.click()
-    setTimeout(() => URL.revokeObjectURL(url),10_000)
-    setNotice('Arquivo cifrado gerado. Guarde a chave separadamente.')
-  }
-  async function merge(snapshot) {
-    try { await pilot.history.mergeSnapshot(snapshot) }
-    finally { snapshot.fill(0) }
-    setMessages(await pilot.history.list())
-    setNotice('Histórico restaurado neste aparelho, sem sobrescrever conversas existentes.')
-  }
-  async function importLocal(event) {
-    const chosen=event.target.files?.[0]
-    event.target.value=''
-    if (!chosen) return
-    await run(async () => {
-      if (chosen.size > BACKUP_MAX_SIZE) throw new Error('O arquivo é maior que o limite do piloto.')
-      await merge(await openBackup({accountId,recoveryKey:key,encrypted:new Uint8Array(await chosen.arrayBuffer())}))
-    })
   }
   const visible=room ? messages.filter(m => room.kind==='channel'
     ? m.kind==='channel' && m.recipient===room.scope
@@ -127,32 +94,8 @@ export default function Pilot({ client, accountId, indexedDB }) {
           if(window.confirm('Revogar este outro aparelho? Ele deixará de receber novas mensagens.'))void run(async()=>{await pilot.revoke(row.id);await refreshRoom()})
         }}>Revogar meu outro aparelho {row.id.slice(0,8)}</button>)}
       </>}
-      <details><summary>Backup e restauração</summary>
-        <p>O backup inclui o histórico local do piloto, não as chaves dos aparelhos. Guarde a chave do backup fora do Vision X. Sem ela não há recuperação.</p>
-        <div className="vx-pilot-row">
-          <input aria-label="Chave de recuperação do backup" type="password" autoComplete="off" spellCheck={false} value={key} onChange={event=>setKey(event.target.value)} />
-          <button disabled={busy} onClick={() => {if(!key || window.confirm('Gerar outra chave? Backups anteriores continuarão exigindo a chave antiga.')){const next=generateBackupRecoveryKey();setKey(next);setNotice('Chave gerada. Use Copiar chave para guardá-la antes de sair.')}}}>Gerar chave</button>
-          <button disabled={busy || !key} onClick={() => void run(async()=>{await navigator.clipboard.writeText(key);setNotice('Chave copiada. Guarde-a num lugar seguro.')})}>Copiar chave</button>
-        </div>
-        <div className="vx-pilot-row">
-          <button disabled={busy || !key} onClick={() => void run(exportLocal)}>Baixar backup cifrado</button>
-          <button disabled={busy || !key} onClick={() => file.current?.click()}>Restaurar de um arquivo</button>
-          <input ref={file} type="file" accept=".vxb,application/octet-stream" hidden onChange={importLocal}/>
-        </div>
-        {consent ? <div className="vx-pilot-row">
-          <button disabled={busy} onClick={() => void run(connect)}>Autorizar Google Drive</button>
-          {drive && <>
-            <button disabled={busy || !key} onClick={() => void run(async()=>{
-              await uploadDriveBackup({accountId,recoveryKey:key,accessToken:token.current,payload:await pilot.history.exportSnapshot()})
-              setNotice('Backup cifrado salvo no Google Drive.')
-            })}>Salvar no Google Drive</button>
-            <button disabled={busy} onClick={() => void run(async()=>setBackups((await listDriveBackups({accessToken:token.current})).files || []))}>Listar backups</button>
-            <button disabled={busy} onClick={()=>{token.current='';setDrive(false);setBackups([])}}>Desconectar nesta sessão</button>
-          </>}
-        </div> : <p>Google Drive ainda não configurado neste ambiente. Use o arquivo cifrado para testar.</p>}
-        {backups.map(backup=><button key={backup.id} disabled={busy || !key} onClick={()=>void run(async()=>{
-          await merge(await restoreDriveBackup({accountId,fileId:backup.id,accessToken:token.current,recoveryKey:key}))
-        })}>Restaurar backup de {new Date(backup.createdTime).toLocaleString('pt-BR')}</button>)}
+      <details><summary>Configurações de backup</summary>
+        <BackupSettings key={accountId} accountId={accountId} history={pilot.history} onRestored={async()=>setMessages(await pilot.history.list())}/>
       </details>
     </>}
   </main>

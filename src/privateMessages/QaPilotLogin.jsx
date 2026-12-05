@@ -13,7 +13,7 @@ export default function QaPilotLogin() {
     auth:{storage:window.sessionStorage,storageKey:'vision-x-qa-auth-'+lane,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false},
   }) : null, [])
   const isolatedStorage = useMemo(() => ({
-    open(name, version) { return window.indexedDB.open(name + '-qa-' + lane, version) },
+    open(name, version) { return window.indexedDB.open(lane === 'padrao' ? name : name + '-qa-' + lane, version) },
   }), [])
   const [session,setSession] = useState(null)
   const [loading,setLoading] = useState(!!client)

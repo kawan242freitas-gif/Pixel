@@ -1,4 +1,5 @@
-export function requestDriveToken({ consentUrl, windowRef = window }) {
+export function requestDriveToken({ consentUrl, windowRef = window, signal }) {
+  signal?.throwIfAborted()
   const url = new URL(consentUrl)
   if (url.protocol !== 'https:' || url.origin === windowRef.location.origin || url.username || url.password) {
     throw new Error('Configure a autorização do Drive numa origem HTTPS separada.')
@@ -9,7 +10,12 @@ export function requestDriveToken({ consentUrl, windowRef = window }) {
   if (!popup) throw new Error('Permita a janela de autorização do Google Drive.')
   return new Promise((resolve,reject) => {
     let acknowledged = false
+    let settled = false
+    const abort = () => finish('Autorização do Google cancelada.')
     function finish(error, token) {
+      if (settled) return
+      settled = true
+      signal?.removeEventListener('abort', abort)
       windowRef.removeEventListener('message', handle)
       windowRef.clearInterval(poll)
       windowRef.clearTimeout(timeout)
@@ -32,5 +38,7 @@ export function requestDriveToken({ consentUrl, windowRef = window }) {
     const poll = windowRef.setInterval(() => { if (popup.closed) finish('Autorização do Google cancelada.') }, 500)
     const timeout = windowRef.setTimeout(() => finish('Tempo limite da autorização do Google.'), 120_000)
     windowRef.addEventListener('message',handle)
+    signal?.addEventListener('abort', abort, { once: true })
+    if (signal?.aborted) abort()
   })
 }

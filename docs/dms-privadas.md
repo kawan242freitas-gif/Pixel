@@ -32,3 +32,7 @@ O piloto usa formatos padronizados JWS/JWE no SDK [jose](https://github.com/panv
    {"appOrigin":"https://qa-vision-exemplo.com","googleClientId":"123-exemplo.apps.googleusercontent.com"}
    ```
    Depois, aponte `VITE_PRIVATE_DRIVE_CONSENT_URL` para a URL HTTPS dessa página. O Drive só é acessado após consentimento e clique explícito. O token fica em memória, nunca no IndexedDB. Se não houver credenciais, o fluxo de arquivo local funciona sem Google. Use a interface do Google para revogar a autorização persistente.
+
+## Backup manual do QA
+
+No Preview vinculado ao Supabase isolado, **Configurações → Backup** e **Configurações de backup** do laboratório usam o mesmo painel. Na sessão padrão do laboratório, o histórico local é o mesmo de Configurações. Sessões nomeadas de teste isolam o IndexedDB para simular outros aparelhos. O painel cifra a cópia antes de gravá-la no Google Drive, permite baixar/restaurar um arquivo local, lista cópias e não substitui nem apaga a anterior. Cópias novas são filtradas por um identificador derivado da conta; a cifra continua validando conta e chave, inclusive nas cópias de formato anterior. Falhas na rede, autorização expirada e chave errada não alteram o histórico local nem o último backup válido. O limite atual é de 4 MiB por cópia cifrada e o fluxo é manual. A produção não recebe mudanças; ativação futura requer separar OAuth e fazer revisão de segurança.
