@@ -4,7 +4,7 @@ import {
   AtSign, Bell, BellOff, Bookmark, CalendarDays, Camera, Check, ChevronDown, ChevronRight, Cog, Compass, Copy, FileText, Gamepad2, Gem, Hash, HeadphoneOff, Headphones, Image as ImageIcon, ListChecks,
   Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, Minus, MoreHorizontal, ArrowLeftRight,
   MessagesSquare, MonitorUp, Pencil, Play, Plus, Reply, Search, Send, Settings, Shield, Smile, SmilePlus, Sparkles, Square, Sticker, Store, Trash2, UserPlus, Users, Volume2,
-  Clock3, Forward, Link2, Pin,
+  Clock3, ExternalLink, Forward, Link2, Pin,
   Video, X, Popcorn, Music2,
 } from 'lucide-react'
 import { accountAuth, hasSupabase, supabase } from './supabase'
@@ -188,6 +188,7 @@ function ProfileMusicPlayer({ music, ownerName }) {
     return <div className="pc-profile-music-card pc-profile-music-spotify">
       <div className="pc-profile-music-topline"><span><Music2 size={12} /> Ouvindo Spotify</span>{music.externalUrl && <a href={music.externalUrl} target="_blank" rel="noreferrer" aria-label={`Abrir ${title} no Spotify`} title="Abrir no Spotify"><MoreHorizontal size={17} /></a>}</div>
       <div className="pc-profile-music-track"><div className="pc-profile-music-art">{music.imageUrl ? <img src={music.imageUrl} alt="" loading="lazy" /> : <span className="pc-profile-music-art-fallback">♫</span>}</div><div className="pc-profile-music-info"><b title={title}>{title}</b><span title={channel}>{channel}</span><div className="pc-profile-music-progress"><small>{formatTime(progress)}</small><span aria-hidden="true"><i style={{ width: `${duration ? (progress / duration) * 100 : 0}%` }} /></span><small>{formatTime(duration)}</small></div></div></div>
+      {music.externalUrl && <div className="pc-profile-music-actions"><a className="pc-profile-music-spotify-open" href={music.externalUrl} target="_blank" rel="noreferrer"><Music2 size={15} />Ouvir no Spotify</a><a className="pc-profile-music-spotify-icon" href={music.externalUrl} target="_blank" rel="noreferrer" aria-label={`Abrir ${title} no Spotify`} title="Abrir no Spotify"><ExternalLink size={15} /></a></div>}
     </div>
   }
   return <>
