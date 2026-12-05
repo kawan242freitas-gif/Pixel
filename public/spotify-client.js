@@ -46,6 +46,7 @@
       code_challenge: encode(digest),
       state,
       scope: scopes.join(' '),
+      show_dialog: 'true',
     }).toString()
     if (window.polcordDesktop?.isDesktop) {
       const authWindow = window.open(url.toString(), 'polcord-spotify-auth', 'popup,width=480,height=740')
