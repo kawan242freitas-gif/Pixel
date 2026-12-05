@@ -1,3 +1,4 @@
+import { openScopedSubscription, textComposerAccess } from './chatSession.js'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -509,7 +510,6 @@ export default function App() {
   const justReorderedRef = useRef(false)
   const canManageRef = useRef(false)
   const [channelDrop, setChannelDrop] = useState(null)
-  const membersChannelRef = useRef(null)
   const handleHomeUnread = useCallback((counts) => setHomeUnread(counts), [])
   const [mutes, setMutes] = useState(readMutes)
   const mutedChannels = Object.keys(mutes)
@@ -559,7 +559,7 @@ export default function App() {
       }
     }
     void load()
-    const channel = supabase.channel(`friend-requests:${user.id}`)
+    const channel = openScopedSubscription(supabase, 'friend-requests', user.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests' }, () => void load())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => void load())
       .subscribe()
@@ -744,13 +744,20 @@ export default function App() {
   }, [])
   const server = servers.find((item) => item.id === serverId)
   const serverTagInfo = (tag) => tag ? servers.find((item) => item.tag === tag) : null
-  const channel = channels.find((item) => item.id === channelId)
+  const [loadedServerKey, setLoadedServerKey] = useState(null)
+  const [serverLoadError, setServerLoadError] = useState(null)
+  const currentServerKey = user?.id && serverId ? `${user.id}:${serverId}` : null
+  const serverDataReady = !hasSupabase || (!!currentServerKey && loadedServerKey === currentServerKey)
+  const channel = serverDataReady ? channels.find((item) => item.id === channelId) : undefined
+  const serverSelection = useRef({})
+  serverSelection.current = { serverId, userId: user?.id, channelId: channel?.id }
+  const serverLoadVersion = useRef(0)
   useEffect(() => {
     setHideAnnouncementContent(localStorage.getItem(announcementVisibilityKey(user?.id, serverId)) === '1')
   }, [user?.id, serverId])
   const myRole = members.find((item) => item.user_id === user?.id)?.role
-  const ownerBypass = isServerOwner(myRole)
-  const isServerLeader = ownerBypass || myRole === 'admin' || !hasSupabase
+  const ownerBypass = (!!user?.id && server?.owner_id === user.id) || (serverDataReady && isServerOwner(myRole))
+  const isServerLeader = ownerBypass || (serverDataReady && myRole === 'admin') || !hasSupabase
   // Dono ignora cargos por completo: a regra vale antes de qualquer verificação de permissão.
   const myPerms = ownerBypass ? OWNER_PERMISSIONS : isServerLeader ? { administrator: true } : myRolePerms
   const effectivePerms = useMemo(() => resolveChannelPermissions({
@@ -762,7 +769,10 @@ export default function App() {
     memberId: user?.id,
   }), [channel?.permission_overwrites, memberRolesMap, serverRoles, myPerms, ownerBypass, user?.id])
   const can = (key) => hasPermission(channel ? effectivePerms : myPerms, key)
-  canManageRef.current = can('manage_channels')
+  const canManageChannels = !!serverId && serverDataReady && hasPermission(myPerms, 'manage_channels')
+  const { writable: composerWritable, attach: composerCanAttach, poll: composerCanPoll } =
+    textComposerAccess({ userId: user?.id, channel, hasPermission: can })
+  canManageRef.current = canManageChannels
   const canManage = can('manage_guild')
   const canManageRoles = can('manage_roles')
   const roleEditor = { isLeader: isServerLeader, isOwner: ownerBypass, position: myRolePosition, permissions: myPerms }
@@ -1013,6 +1023,7 @@ export default function App() {
       supabase.from('profiles').select('*').eq('id', user.id).single(),
       supabase.from('servers').select('id,icon_color'),
     ])
+    if (serverSelection.current.userId !== user.id) return
     if (error) return notify(error.message)
     const savedColors = readServerColors()
     const databaseColors = Object.fromEntries((colorsResult.data || []).map((item) => [item.id, item.icon_color]))
@@ -1037,19 +1048,30 @@ export default function App() {
   useEffect(() => { if (user) loadServers() }, [user?.id, loadServers])
 
   const loadServer = useCallback(async (id) => {
-    if (!supabase || !id) return
+    const userId = user?.id
+    if (!supabase || !id || !userId || serverSelection.current.serverId !== id) return
+    const version = ++serverLoadVersion.current
+    setServerLoadError(null)
     const [cat, chan, mem] = await Promise.all([
       supabase.from('categories').select('*').eq('server_id', id).order('position'),
       supabase.from('channels').select('*').eq('server_id', id).order('position'),
       supabase.from('server_members').select('user_id,role,profiles(*)').eq('server_id', id),
     ])
-    if (cat.error || chan.error || mem.error) return notify(cat.error?.message || chan.error?.message || mem.error?.message)
+    if (version !== serverLoadVersion.current || serverSelection.current.serverId !== id || serverSelection.current.userId !== userId) return
+    if (cat.error || chan.error || mem.error) {
+      setServerLoadError(`${userId}:${id}`)
+      return
+    }
     setCategories(cat.data || [])
     setChannels(chan.data || [])
     setMembers(mem.data || [])
+    setLoadedServerKey(`${userId}:${id}`)
     setChannelId((current) => chan.data.some((item) => item.id === current) ? current : chan.data.find((item) => item.type === 'text')?.id || chan.data[0]?.id || null)
-  }, [notify])
-  useEffect(() => { loadServer(serverId) }, [serverId, loadServer])
+  }, [supabase, user?.id, notify])
+  useEffect(() => {
+    void loadServer(serverId)
+    return () => { serverLoadVersion.current += 1 }
+  }, [serverId, loadServer])
 
   useEffect(() => {
     if (!supabase || !messages.length) return undefined
@@ -1065,7 +1087,7 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase || !serverId) return
-    const channel = supabase.channel(`profiles:${serverId}`)
+    const channel = openScopedSubscription(supabase, 'profiles', serverId)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, ({ new: updated }) => {
         if (updated.id === user?.id) setProfile((current) => ({ ...current, ...updated }))
         if (updated.is_unavailable) setMembers((current) => removeServerMember(current, updated.id))
@@ -1075,30 +1097,8 @@ export default function App() {
     return () => { supabase.removeChannel(channel) }
   }, [serverId, user?.id])
 
-  // Reusa o canal já inscrito (ou cria um e mantém em cache) para avisar entradas/saídas na hora.
-  const notifyServerMembersChanged = useCallback(async (targetServerId, payload) => {
-    if (!supabase || !targetServerId) return
-    let channel = null
-    const cached = membersChannelRef.current
-    if (cached?.serverId === targetServerId && cached.channel?.state === 'joined') channel = cached.channel
-    if (!channel) {
-      channel = supabase.channel(`server-members:${targetServerId}`)
-      await new Promise((resolve) => {
-        const timer = window.setTimeout(resolve, 900)
-        channel.subscribe((status) => {
-          if (status === 'SUBSCRIBED' || ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
-            window.clearTimeout(timer)
-            resolve()
-          }
-        })
-      })
-      membersChannelRef.current = { serverId: targetServerId, channel }
-    }
-    try { await channel.send({ type: 'broadcast', event: 'members-changed', payload }) } catch { /* fallback pelo realtime do banco */ }
-  }, [])
-
   useEffect(() => {
-    if (!supabase || !serverId) return undefined
+    if (!supabase || !serverId || !user?.id) return undefined
     let active = true
     let eventVersion = 0
     let pendingSync = false
@@ -1114,7 +1114,7 @@ export default function App() {
         pendingSync = false
       }
     }
-    const channel = supabase.channel(`server-members:${serverId}`)
+    const channel = openScopedSubscription(supabase, 'server-members', serverId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'server_members', filter: `server_id=eq.${serverId}` }, async ({ eventType, new: row, old }) => {
         const userId = row?.user_id || old?.user_id
         if (!userId || !active) return
@@ -1134,20 +1134,7 @@ export default function App() {
         }
         setMembers((current) => upsertServerMember(current, row))
       })
-      .on('broadcast', { event: 'members-changed' }, ({ payload }) => {
-        if (!active || !payload) return
-        eventVersion += 1
-        if (payload.action === 'leave' && payload.userId) {
-          setMembers((current) => removeServerMember(current, payload.userId))
-          setMemberRolesMap((current) => { const next = { ...current }; delete next[payload.userId]; return next })
-          return
-        }
-        if (payload.action === 'join' && payload.userId && payload.profile) {
-          setMembers((current) => upsertServerMember(current, { server_id: serverId, user_id: payload.userId, role: payload.role || 'member', profiles: payload.profile }))
-        }
-        void refreshMembers()
-      })
-      .subscribe((status) => { if (status === 'SUBSCRIBED') { membersChannelRef.current = { serverId, channel }; void refreshMembers() } })
+      .subscribe((status) => { if (status === 'SUBSCRIBED') void refreshMembers() })
     const onVisible = () => { if (document.visibilityState === 'visible') void refreshMembers() }
     window.addEventListener('focus', onVisible)
     document.addEventListener('visibilitychange', onVisible)
@@ -1157,14 +1144,13 @@ export default function App() {
       window.clearInterval(refreshTimer)
       window.removeEventListener('focus', onVisible)
       document.removeEventListener('visibilitychange', onVisible)
-      if (membersChannelRef.current?.channel === channel) membersChannelRef.current = null
       void supabase.removeChannel(channel)
     }
-  }, [serverId])
+  }, [supabase, serverId, user?.id])
 
   useEffect(() => {
     const voiceChannelIds = channels.filter(isCallChannel).map((item) => item.id)
-    if (!supabase || !serverId || !voiceChannelIds.length) { setVoicePeers([]); setVoiceModeration({}); return }
+    if (!supabase || !serverId || !serverDataReady || !voiceChannelIds.length) { setVoicePeers([]); setVoiceModeration({}); return }
     let active = true
     let eventVersion = 0
     let moderationVersion = 0
@@ -1184,7 +1170,7 @@ export default function App() {
       if (!active || error || startedAtVersion !== moderationVersion) return
       setVoiceModeration(Object.fromEntries((data || []).map((row) => [`${row.channel_id}:${row.user_id}`, true])))
     }
-    const realtime = supabase.channel(`voice-participants:${serverId}`)
+    const realtime = openScopedSubscription(supabase, 'voice-participants', serverId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'call_peers' }, ({ eventType, new: row, old }) => {
         const changed = row?.channel_id ? row : old
         if (!voiceChannelIds.includes(changed?.channel_id) || !changed.user_id) return
@@ -1202,14 +1188,17 @@ export default function App() {
       }).subscribe((status) => { if (status === 'SUBSCRIBED') { void loadVoicePeers(); void loadVoiceModeration() } })
     const refresh = window.setInterval(() => { void loadVoicePeers(); void loadVoiceModeration() }, 5_000)
     return () => { active = false; clearInterval(refresh); void supabase.removeChannel(realtime) }
-  }, [serverId, channels, notify])
+  }, [supabase, serverId, channels, serverDataReady, notify])
 
   const loadMessages = useCallback(async (id) => {
-    if (!supabase || !id) return
+    const userId = user?.id
+    if (!supabase || !id || !userId || serverSelection.current.channelId !== id) return
     const version = ++messageLoadVersionRef.current
+    const isCurrent = () => version === messageLoadVersionRef.current && serverSelection.current.channelId === id && serverSelection.current.userId === userId
     const { data, error } = await supabase.from('messages')
       .select('id,channel_id,author_id,content,kind,attachment_path,attachment_name,attachment_kind,attachment_mime,attachment_size,created_at,edited_at,profiles:profiles!messages_author_id_fkey(*)')
       .eq('channel_id', id).order('created_at', { ascending: false }).limit(50)
+    if (!isCurrent()) return
     if (error) return notify(error.message)
     const rows = (data || []).reverse()
     const messageIds = rows.map((item) => item.id)
@@ -1219,6 +1208,7 @@ export default function App() {
       pollIds.length ? supabase.from('message_poll_votes').select('message_id,user_id,option_id').in('message_id', pollIds) : Promise.resolve({ data: [] }),
       messageIds.length ? supabase.from('message_reactions').select('message_id,user_id,emoji').in('message_id', messageIds) : Promise.resolve({ data: [] }),
     ])
+    if (!isCurrent()) return
     if (optionsResult.error || votesResult.error || reactionsResult.error) return notify(optionsResult.error?.message || votesResult.error?.message || reactionsResult.error?.message)
     const enriched = await Promise.all(rows.map(async (item) => {
       const pollOptions = (optionsResult.data || []).filter((option) => option.message_id === item.id)
@@ -1228,20 +1218,22 @@ export default function App() {
       const attachmentUrl = await createSignedUrlCached(supabase, 'chat-attachments', item.attachment_path, 1800)
       return { ...item, pollOptions, pollVotes, reactions, attachmentUrl }
     }))
-    if (version === messageLoadVersionRef.current) {
+    if (isCurrent()) {
       setMessages(enriched)
       const pinsResult = await supabase.from('message_pins').select('message_id').eq('channel_id', id).order('created_at', { ascending: false })
-      if (!pinsResult.error) setPinnedMessageIds((pinsResult.data || []).map((pin) => pin.message_id))
+      if (isCurrent() && !pinsResult.error) setPinnedMessageIds((pinsResult.data || []).map((pin) => pin.message_id))
     }
-  }, [notify])
+  }, [supabase, user?.id, notify])
   useEffect(() => {
+    const channelId = channel?.id
     if (!supabase) { setMessages(demoMessages.filter((item) => item.channel_id === channelId)); setPinnedMessageIds([]); return }
-    if (!channelId) return
+    messageLoadVersionRef.current += 1
     setMessages([])
     setPinnedMessageIds([])
     setPinnedPanelOpen(false)
+    if (!channelId) return
     loadMessages(channelId)
-    const subscription = supabase.channel(`messages:${channelId}`)
+    const subscription = openScopedSubscription(supabase, 'messages', channelId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `channel_id=eq.${channelId}` }, ({ eventType, new: row }) => {
         void loadMessages(channelId)
         if (eventType !== 'INSERT' || row?.author_id === user?.id) return
@@ -1258,10 +1250,10 @@ export default function App() {
       .subscribe()
     const refreshLinks = window.setInterval(() => loadMessages(channelId), 20 * 60 * 1000)
     return () => { window.clearInterval(refreshLinks); void supabase.removeChannel(subscription) }
-  }, [channelId, loadMessages, user?.id, profile?.username])
+  }, [channel?.id, loadMessages, user?.id, profile?.username, supabase])
   useEffect(() => {
-    if (!supabase || !serverId || !channels.length) return
-    const subscription = supabase.channel(`alerts:${serverId}`)
+    if (!supabase || !serverId || !serverDataReady || !channels.length) return
+    const subscription = openScopedSubscription(supabase, 'alerts', serverId)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, ({ new: row }) => {
         if (row.author_id === user?.id || row.channel_id === channelId) return
         const target = channels.find((item) => item.id === row.channel_id)
@@ -1274,17 +1266,17 @@ export default function App() {
         if (document.hidden && settings.systemNotifications && window.Notification?.permission === 'granted') new Notification(`Mensagem em #${target.name}`, { body: (row.content || 'Nova mensagem').slice(0, 120) })
       }).subscribe()
     return () => { void supabase.removeChannel(subscription) }
-  }, [serverId, channels, channelId, user?.id, profile?.username, notify])
+  }, [supabase, serverId, serverDataReady, channels, channelId, user?.id, profile?.username, notify])
   useEffect(() => { messageEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [messages.length, channelId])
   useEffect(() => {
-    if (hasSupabase && serverId && channelId && !location.pathname.startsWith('/invite/')) {
+    if (hasSupabase && serverId && channel?.id && !location.pathname.startsWith('/invite/')) {
       history.replaceState(null, '', `/server/${serverId}/channel/${channelId}`)
     }
-  }, [serverId, channelId])
+  }, [serverId, channel?.id, hasSupabase])
 
-  const canViewChannels = can('view_channels')
+  const canViewChannels = serverDataReady && (!hasSupabase ? can('view_channels') : channels.length > 0)
   const groups = useMemo(() => {
-    if (!canViewChannels) return []
+    if (!serverDataReady || !canViewChannels) return []
     const sorted = [...channels].sort((a, b) => a.position - b.position)
     const result = []
     for (const type of ['text', 'voice']) {
@@ -1296,7 +1288,7 @@ export default function App() {
       result.push({ id: category.id, name: category.name, items })
     }
     return result
-  }, [channels, categories, canViewChannels])
+  }, [channels, categories, canViewChannels, serverDataReady])
 
   async function reorderChannel(dragId, targetGroupId, targetItemId, after) {
     if (!dragId || !requireBackend() || !can('manage_channels')) return
@@ -1397,12 +1389,19 @@ export default function App() {
     }
   }, [])
 
-  const filteredMessages = useMemo(() => search.trim()
-    ? messages.filter((item) => item.content.toLowerCase().includes(search.toLowerCase()))
-    : messages, [messages, search])
+  const filteredMessages = useMemo(() => channel?.id
+    ? messages.filter((item) => item.channel_id === channel.id && (!search.trim() || item.content.toLowerCase().includes(search.toLowerCase())))
+    : [], [channel?.id, messages, search])
   const [recentEmojis, setRecentEmojis] = useState(readRecentEmojis)
   const [expressionPicker, setExpressionPicker] = useState(null)
   const [messageMenu, setMessageMenu] = useState(null)
+  useEffect(() => {
+    setAttachmentMenuOpen(false)
+    setExpressionPicker(null)
+    setSelectedAttachment(null)
+    setPollOpen(false)
+    setDraft('')
+  }, [user?.id, serverId, channel?.id])
   const messageMenuRef = useRef(null)
   const messagePressTimerRef = useRef(null)
   const messageSheetDragRef = useRef(null)
@@ -1424,8 +1423,8 @@ export default function App() {
 
   async function submitMessage(event) {
     event?.preventDefault()
-    if (!can('send_messages')) return notify('Você não tem permissão para enviar mensagens neste servidor.')
-    if (sendingMessage || (!draft.trim() && !selectedAttachment) || !channel || channel.type !== 'text' || !user || !requireBackend()) return
+    if (!composerWritable || sendingMessage || (!draft.trim() && !selectedAttachment) || !requireBackend()) return
+    if (selectedAttachment && !composerCanAttach) return notify('Você não tem permissão para anexar arquivos neste canal.')
     setSendingMessage(true)
     let uploadedPath = null
     let messageSaved = false
@@ -1561,12 +1560,13 @@ export default function App() {
   function openExpressionPicker(event, tab) {
     event.preventDefault()
     event.stopPropagation()
+    if (!composerWritable) return
     const rect = event.currentTarget?.getBoundingClientRect?.()
     const left = rect ? Math.max(12, Math.min(rect.left - 180, window.innerWidth - 572)) : 12
     setExpressionPicker({ tab, left, bottom: rect ? window.innerHeight - rect.top + 10 : 60 })
   }
   async function pickExpression(item) {
-    if (!item) return
+    if (!item || !composerWritable) { setExpressionPicker(null); return }
     if (item.emoji) {
       setDraft((value) => value + item.emoji)
       rememberEmoji(item.emoji)
@@ -1576,8 +1576,7 @@ export default function App() {
       return
     }
     setExpressionPicker(null)
-    if (!can('send_messages')) return notify('Você não tem permissão para enviar mensagens neste servidor.')
-    if (!channel || channel.type !== 'text' || !user || !requireBackend() || !item.url) return notify('Não foi possível enviar a figurinha.')
+    if (!requireBackend() || !item.url) return notify('Não foi possível enviar a figurinha.')
     try {
       const response = await fetch(item.url)
       if (!response.ok) throw new Error('Não foi possível baixar a figurinha.')
@@ -1683,7 +1682,7 @@ export default function App() {
     event.preventDefault()
     const question = pollQuestion.trim()
     const options = pollOptions.map((option) => option.trim()).filter(Boolean)
-    if (creatingPoll || !question || options.length < 2 || !channel || channel.type !== 'text' || !user || !requireBackend()) return
+    if (!composerCanPoll || creatingPoll || !question || options.length < 2 || !requireBackend()) return
     setCreatingPoll(true)
     try {
       const { data: message, error } = await supabase.from('messages').insert({ channel_id: channel.id, author_id: user.id, content: question, kind: 'poll' }).select('id').single()
@@ -1715,7 +1714,7 @@ export default function App() {
   function chooseAttachment(event, kind) {
     const file = event.target.files?.[0]
     event.target.value = ''
-    if (!file) return
+    if (!file || !composerCanAttach) return
     const extension = file.name.split('.').pop()?.toLowerCase()
     if (!(kind === 'photo' ? photoExtensions : documentExtensions).has(extension) || file.size < 1 || file.size > 10 * 1024 * 1024) {
       notify('Escolha uma foto ou documento válido de até 10 MB.'); return
@@ -1748,14 +1747,13 @@ export default function App() {
       notify(`Modelo importado: ${imported.roles} cargos, ${imported.categories} categorias e ${imported.channels} canais.`)
     }
     await loadServers()
-    await loadServer(data.id)
     setServerId(data.id)
     setHomeOpen(false)
     setDialog(null)
   }
   async function createChannel(name, type = 'text', categoryId = null) {
     if (!requireBackend() || !serverId) return
-    if (!can('manage_channels')) return notify('Você não tem permissão para gerenciar canais neste servidor.')
+    if (!canManageChannels) return notify('Você não tem permissão para gerenciar canais neste servidor.')
     const existingCinema = type === 'voice' && name.trim().toLocaleLowerCase('pt-BR') === 'modo cinema'
       ? channels.find(isCinemaChannel)
       : null
@@ -1772,7 +1770,7 @@ export default function App() {
     setDialog(null)
   }
   async function createCategory(name) {
-    if (!requireBackend() || !serverId) return
+    if (!requireBackend() || !serverId || !canManageChannels) return
     const { error } = await supabase.from('categories').insert({ server_id: serverId, name, position: categories.length })
     if (error) return notify(error.message)
     await loadServer(serverId)
@@ -1783,7 +1781,6 @@ export default function App() {
     const parsed = code.trim().split('/').pop()
     const { data, error } = await supabase.rpc('join_server_by_code', { invite_code: parsed })
     if (error) return notify(error.message)
-    void notifyServerMembersChanged(data, { action: 'join', userId: user.id, role: 'member', profile })
     await loadServers()
     setServerId(data)
     setHomeOpen(false)
@@ -1807,7 +1804,6 @@ export default function App() {
     const leavingServerId = serverId
     const { error } = await supabase.from('server_members').delete().eq('server_id', leavingServerId).eq('user_id', user.id)
     if (error) return notify(error.message)
-    await notifyServerMembersChanged(leavingServerId, { action: 'leave', userId: user.id })
     setServerMenu(false)
     setServers((current) => current.filter((item) => item.id !== leavingServerId))
     setCategories([])
@@ -2010,11 +2006,8 @@ export default function App() {
   }
   async function deleteAccount() {
     if (!supabase || !user?.id) return false
-    const serverIds = servers.map((item) => item.id).filter(Boolean)
-    const deletedUserId = user.id
     const { error } = await supabase.rpc('delete_user_account')
     if (error) { notify(error.message); return false }
-    await Promise.all(serverIds.map((id) => notifyServerMembersChanged(id, { action: 'leave', userId: deletedUserId })))
     await leaveAccount()
     notify('Conta excluída')
     return true
@@ -2200,8 +2193,10 @@ export default function App() {
             <button role="menuitem" onClick={() => { setServerMenu(false); createInvite() }}><Link size={16} /> Convidar para o servidor</button>
             <button role="menuitem" onClick={() => { setServerMenu(false); setServerSettingsOpen(true) }}><Settings size={16} /> Ajustes do servidor</button>
             <hr />
+            {canManageChannels && <>
             <button role="menuitem" onClick={() => { setServerMenu(false); setDialog({ kind: 'channel' }) }}><Plus size={16} /> Criar Canal</button>
             <button role="menuitem" onClick={() => { setServerMenu(false); setDialog({ kind: 'category' }) }}><Plus size={16} /> Criar Categoria</button>
+            </>}
             <button role="menuitem" onClick={() => { setServerMenu(false); setServerAlertsOpen(false); setHomeOpen(true); setHomeSectionRequest({ id: Date.now(), section: 'events' }) }}><CalendarDays size={16} /> Abrir agenda pessoal</button>
             <hr />
             <button role="menuitem" aria-expanded={serverAlertsOpen} onClick={() => setServerAlertsOpen((open) => !open)}><Bell size={16} /> Ajustes de notificações <ChevronRight size={15} style={{ transform: serverAlertsOpen ? 'rotate(90deg)' : undefined }} /></button>
@@ -2215,10 +2210,12 @@ export default function App() {
           </div>}
         </div>
         <div className="pc-channel-scroll">
-          {!canViewChannels && <div className="pc-no-channel-access">Você não tem permissão para ver os canais deste servidor.</div>}
+          {!canViewChannels && <div className="pc-no-channel-access">{serverId && currentServerKey && serverLoadError === currentServerKey
+            ? <>Não foi possível carregar os canais. <button onClick={() => void loadServer(serverId)}>Tentar novamente</button></>
+            : serverId && !serverDataReady ? 'Carregando canais…' : 'Nenhum canal disponível.'}</div>}
           {canViewChannels && <button className="pc-event-link" onClick={() => { setHomeOpen(true); setHomeSectionRequest({ id: Date.now(), section: 'events' }); setMobileNav(false) }}><CalendarDays size={24} strokeWidth={2} /> Eventos</button>}
           {groups.map((group) => <section key={group.id} data-group-id={group.id} className={`pc-channel-group ${channelDrop?.groupId === group.id && !channelDrop.itemId ? 'drop-group' : ''}`}>
-            <div className="pc-group-heading"><span>{group.name}</span>{can('manage_channels') && <button title={`Criar canal em ${group.name}`} onClick={() => setDialog({ kind: 'channel', categoryId: group.id === 'text' || group.id === 'voice' ? null : group.id, type: group.id === 'voice' ? 'voice' : 'text' })}><Plus size={16} /></button>}</div>
+            <div className="pc-group-heading"><span>{group.name}</span>{canManageChannels && <button title={`Criar canal em ${group.name}`} onClick={() => setDialog({ kind: 'channel', categoryId: group.id === 'text' || group.id === 'voice' ? null : group.id, type: group.id === 'voice' ? 'voice' : 'text' })}><Plus size={16} /></button>}</div>
             {group.items.filter((item) => !hideMutedChannels || !mutedChannels.includes(item.id)).map((item) => <div key={item.id}><div data-channel-id={item.id} className={`pc-channel-row ${isCallChannel(item) || can('manage_channels') ? 'has-actions' : ''} ${isCinemaChannel(item) ? 'cinema' : ''} ${channelDragId === item.id ? 'dragging' : ''} ${channelDrop?.itemId === item.id ? (channelDrop.after ? 'drop-after' : 'drop-before') : ''}`}><button className={`pc-channel ${channelId === item.id ? 'selected' : ''} ${unread[item.id] ? 'unread' : ''}`} onPointerDown={(event) => channelPointerDown(event, item)} onClick={() => { if (justReorderedRef.current) return; setChannelId(item.id); setMobileNav(false); if (isCallChannel(item) && !can('connect')) return notify('Você não tem permissão para conectar em canais de voz neste servidor.'); if (isCallChannel(item) && !call.connecting && (!call.joined || call.channelId !== item.id)) void call.join(item.id) }}
               onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setContext({ x: Math.min(event.clientX, innerWidth - 235), y: Math.min(event.clientY, innerHeight - 390), channel: item }) }}>
               {item.is_private ? <LockKeyhole size={17} /> : isCinemaChannel(item) ? <Popcorn size={18} /> : item.type === 'voice' ? <Volume2 size={18} /> : <Hash size={18} />}
@@ -2255,7 +2252,7 @@ export default function App() {
           {call.joined && call.channelId === channel.id && <div className="pc-call-actions"><DeferredScreen><CallControls call={call} onChange={onCallTabChange} onNotice={notify} /></DeferredScreen><button className="pc-call-hangup" onClick={() => void call.leave()} title="Encerrar chamada" aria-label="Encerrar chamada"><span className="pc-hangup-icon" aria-hidden="true" /></button></div>}
         </div>{voiceChatOpen && VoiceChatPanel()}</div>
           : <div className="chat pc-chat"><div className="chat-head pc-chat-head"><button className="pc-mobile-menu" title="Canais" onClick={() => setMobileNav(true)}><Menu size={20} /></button><Hash size={21} /><b className="chat-title">{channel?.name || 'Selecione um canal'}</b><span className="chat-topic">{server?.name}</span><div className="pc-head-spacer" /><button className="pc-icon" title="Notificações" onClick={() => notify('Configurações de notificação disponíveis por canal.')}><Bell size={19} /></button><button className={`pc-icon ${pinnedPanelOpen ? 'active' : ''}`} title="Mensagens fixadas" aria-label="Mensagens fixadas" aria-pressed={pinnedPanelOpen} onClick={() => setPinnedPanelOpen((open) => !open)}><Pin size={19} /></button><button className="pc-icon" title="Membros" aria-pressed={showMembers} onClick={() => setShowMembers(!showMembers)}><Users size={19} /></button><div className="pc-search"><Search size={16} /><SearchBar icon={false} placeholder={`Buscar em ${server?.name || 'Vision X'}`} value={search} onValueChange={setSearch} /></div>{pinnedPanelOpen && <div className="pc-pinned-panel"><header><Pin size={16} /><strong>Mensagens fixadas</strong></header>{pinnedMessageIds.length ? pinnedMessageIds.map((id) => { const pinned = messages.find((item) => item.id === id); return pinned ? <button type="button" key={id} onClick={() => { setPinnedPanelOpen(false); document.getElementById(`message-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}><span>{displayName(pinned.profiles)}</span><small>{pinned.content || pinned.attachment_name || 'Mensagem com anexo'}</small></button> : null }) : <p>Este canal não tem mensagens fixadas.</p>}</div>}</div>
-            <div key={channelId || 'empty-channel'} className="messages pc-messages"><div className="pc-chat-intro"><div className="pc-intro-symbol"><Hash size={27} /></div><h1>Bem-vindo a #{channel?.name || 'geral'}!</h1><p>Este é o começo deste canal.</p></div><div className={`pc-messages-content ${filteredMessages.length ? 'has-content' : ''}`}>{filteredMessages.map((item, index) => {
+            <div key={channelId || 'empty-channel'} className="messages pc-messages"><div className="pc-chat-intro"><div className="pc-intro-symbol"><Hash size={27} /></div><h1>{channel ? `Bem-vindo a #${channel.name}!` : 'Selecione um canal'}</h1><p>{channel ? 'Este é o começo deste canal.' : 'Abra um canal de texto para ver as mensagens.'}</p></div><div className={`pc-messages-content ${filteredMessages.length ? 'has-content' : ''}`}>{filteredMessages.map((item, index) => {
               const votes = item.pollVotes || []
               const ownVote = votes.find((vote) => vote.user_id === user?.id)?.option_id
               const isEmojiAttachment = item.attachment_kind === 'sticker' && item.attachment_name?.startsWith('emoji-')
@@ -2273,12 +2270,12 @@ export default function App() {
             })}<div ref={messageEndRef} /></div></div>
             <form className="pc-composer" onSubmit={submitMessage} onClick={(event) => event.stopPropagation()}>
               {selectedAttachment && <div className="pc-attachment-chip"><span>{selectedAttachment.kind === 'photo' ? <ImageIcon size={16} /> : <FileText size={16} />}{selectedAttachment.file.name}</span><button type="button" aria-label="Remover anexo" onClick={() => setSelectedAttachment(null)}><X size={15} /></button></div>}
-              <div className="pc-attachment-anchor"><button type="button" title="Anexos" aria-label="Anexos" aria-haspopup="menu" aria-expanded={attachmentMenuOpen} disabled={!can('attach_files') && !can('create_polls')} onClick={() => setAttachmentMenuOpen((open) => !open)}><Plus size={20} /></button>
-                {attachmentMenuOpen && <div className="pc-attachment-menu" role="menu" aria-label="Anexos">{can('attach_files') && <button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); photoInputRef.current?.click() }}><ImageIcon size={18} /> Foto</button>}{can('create_polls') && <button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); setPollOpen(true) }}><ListChecks size={18} /> Enquete</button>}{can('attach_files') && <button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); documentInputRef.current?.click() }}><FileText size={18} /> Documentos</button>}</div>}
+              <div className="pc-attachment-anchor"><button type="button" title="Anexos" aria-label="Anexos" aria-haspopup="menu" aria-expanded={attachmentMenuOpen} disabled={!composerCanAttach && !composerCanPoll} onClick={() => setAttachmentMenuOpen((open) => !open)}><Plus size={20} /></button>
+                {attachmentMenuOpen && (composerCanAttach || composerCanPoll) && <div className="pc-attachment-menu" role="menu" aria-label="Anexos">{composerCanAttach && <button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); photoInputRef.current?.click() }}><ImageIcon size={18} /> Foto</button>}{composerCanPoll && <button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); setPollOpen(true) }}><ListChecks size={18} /> Enquete</button>}{composerCanAttach && <button type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); documentInputRef.current?.click() }}><FileText size={18} /> Documentos</button>}</div>}
                 <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(event) => chooseAttachment(event, 'photo')} />
                 <input ref={documentInputRef} type="file" accept=".pdf,.doc,.docx,.txt,.odt,.rtf" hidden onChange={(event) => chooseAttachment(event, 'document')} />
               </div>
-              <textarea ref={composerInputRef} value={draft} maxLength={4000} spellCheck={readSettings().spellcheck} disabled={!can('send_messages')} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitMessage() } }} placeholder={can('send_messages') ? `Conversar em # ${channel?.name || 'canal'}` : 'Você não tem permissão para enviar mensagens neste canal'} rows={1} /><button type="button" className="pc-expr-trigger" title="Figurinhas" aria-label="Figurinhas" disabled={!can('send_messages')} onClick={(event) => openExpressionPicker(event, 'sticker')}><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-face-slightly-smiling-plus preview-icon"><path d="M13.267 2.08a10 10 0 108.653 8.653"/><path d="M15 10V9"/><path d="M16 5h6"/><path d="M16.472 15a6 6 0 01-8.943 0"/><path d="M19 2v6"/><path d="M9 10V9"/></svg></button><button type="submit" title="Enviar" disabled={!can('send_messages') || sendingMessage || (!draft.trim() && !selectedAttachment)}><Send size={18} /></button>
+              <textarea ref={composerInputRef} value={draft} maxLength={4000} spellCheck={readSettings().spellcheck} disabled={!composerWritable} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitMessage() } }} placeholder={!channel ? 'Selecione um canal de texto' : composerWritable ? `Conversar em # ${channel.name}` : 'Você não tem permissão para enviar mensagens neste canal'} rows={1} /><button type="button" className="pc-expr-trigger" title="Figurinhas" aria-label="Figurinhas" disabled={!composerWritable} onClick={(event) => openExpressionPicker(event, 'sticker')}><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-face-slightly-smiling-plus preview-icon"><path d="M13.267 2.08a10 10 0 108.653 8.653"/><path d="M15 10V9"/><path d="M16 5h6"/><path d="M16.472 15a6 6 0 01-8.943 0"/><path d="M19 2v6"/><path d="M9 10V9"/></svg></button><button type="submit" title="Enviar" disabled={!composerWritable || sendingMessage || (!draft.trim() && !selectedAttachment)}><Send size={18} /></button>
             </form>
           </div>}
       </main>
@@ -2317,7 +2314,7 @@ export default function App() {
           </div>}
     {accountsModalOpen && <div className="pc-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setAccountsModalOpen(false); setAccountOptionsId(null) } }} onClick={(event) => event.stopPropagation()}><section className="pc-modal pc-accounts-modal" role="dialog" aria-modal="true" aria-labelledby="pc-accounts-title"><div className="pc-modal-head"><h2 id="pc-accounts-title">Gerenciar contas</h2><button type="button" aria-label="Fechar" onClick={() => { setAccountsModalOpen(false); setAccountOptionsId(null) }}><X size={20} /></button></div><p>Troque de contas, entre ou saia.</p><div className="pc-accounts-list">{accountList.map((account) => <div className="pc-account-row" key={account.id}><button type="button" className="pc-account-identity" disabled={accountBusy} onClick={() => activateAccount(account)}><Avatar profile={{ display_name: account.name, avatar_url: account.avatarUrl }} size={40} showPresence={false} freezeGif /><span><strong>{account.name}</strong><small>{account.id === user?.id ? 'Conta ativa' : 'Trocar para esta conta'}</small></span></button><button type="button" className="pc-account-options-trigger" aria-label={`Opções de ${account.name}`} aria-expanded={accountOptionsId === account.id} onClick={() => setAccountOptionsId((id) => id === account.id ? null : account.id)}><MoreHorizontal size={22} /></button>{accountOptionsId === account.id && <div className="pc-account-options"><button type="button" disabled={accountBusy} onClick={() => removeAccount(account)}>Sair</button></div>}</div>)}</div><button type="button" className="pc-add-account" onClick={() => { setAccountsModalOpen(false); setAddingAccount(true) }}>Adicionar uma conta</button></section></div>}
     {recadoOpen && <RecadoDialog profile={profile} now={recadoNow} onClose={() => setRecadoOpen(false)} onSave={saveRecado} />}
-    {pollOpen && <div className="pc-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPollOpen(false) }} onClick={(event) => event.stopPropagation()}><form className="pc-modal pc-poll-modal" onSubmit={createPoll}><div className="pc-modal-head"><h2>Criar enquete</h2><button type="button" aria-label="Fechar" onClick={() => setPollOpen(false)}><X size={19} /></button></div><p>Publique uma pergunta para os membros votarem.</p><label>Pergunta<input autoFocus required maxLength={180} value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} placeholder="Qual é a sua pergunta?" /></label>{pollOptions.map((option, index) => <label key={index}>Opção {index + 1}<input required maxLength={100} value={option} onChange={(event) => setPollOptions((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} placeholder={`Resposta ${index + 1}`} /></label>)}{pollOptions.length < 5 && <button type="button" className="pc-poll-add" onClick={() => setPollOptions((current) => [...current, ''])}><Plus size={16} /> Adicionar opção</button>}<footer><button type="button" onClick={() => setPollOpen(false)}>Cancelar</button><button type="submit" className="primary-button" disabled={creatingPoll}>{creatingPoll ? 'Publicando...' : 'Publicar enquete'}</button></footer></form></div>}
+    {pollOpen && composerCanPoll && <div className="pc-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPollOpen(false) }} onClick={(event) => event.stopPropagation()}><form className="pc-modal pc-poll-modal" onSubmit={createPoll}><div className="pc-modal-head"><h2>Criar enquete</h2><button type="button" aria-label="Fechar" onClick={() => setPollOpen(false)}><X size={19} /></button></div><p>Publique uma pergunta para os membros votarem.</p><label>Pergunta<input autoFocus required maxLength={180} value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} placeholder="Qual é a sua pergunta?" /></label>{pollOptions.map((option, index) => <label key={index}>Opção {index + 1}<input required maxLength={100} value={option} onChange={(event) => setPollOptions((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} placeholder={`Resposta ${index + 1}`} /></label>)}{pollOptions.length < 5 && <button type="button" className="pc-poll-add" onClick={() => setPollOptions((current) => [...current, ''])}><Plus size={16} /> Adicionar opção</button>}<footer><button type="button" onClick={() => setPollOpen(false)}>Cancelar</button><button type="submit" className="primary-button" disabled={creatingPoll}>{creatingPoll ? 'Publicando...' : 'Publicar enquete'}</button></footer></form></div>}
     {callModerationMenu && <div className="pc-context pc-call-moderation-menu" style={{ left: callModerationMenu.x, top: callModerationMenu.y }} onClick={(event) => event.stopPropagation()}>
       <button onClick={async () => {
         const { targetId, targetChannel } = callModerationMenu
@@ -2350,7 +2347,7 @@ export default function App() {
       </fieldset>}<hr />
       {can('manage_channels') && <><button onClick={() => channelAction('edit', context.channel)}>Editar canal</button><button onClick={() => channelAction('duplicate', context.channel)}>Duplicar canal</button><button onClick={() => { setContext(null); setDialog({ kind: 'channel', type: isCinemaChannel(context.channel) ? 'cinema' : context.channel.type, value: isCinemaChannel(context.channel) ? 'Modo Cinema' : '' }) }}>Criar canal de {isCinemaChannel(context.channel) ? 'cinema' : context.channel.type === 'voice' ? 'voz' : 'texto'}</button><button className="danger" onClick={() => channelAction('delete', context.channel)}>Excluir canal</button></>}
     </div>}
-    {expressionPicker && <DeferredScreen><ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickExpression} onClose={() => setExpressionPicker(null)} /></DeferredScreen>}
+    {expressionPicker && composerWritable && <DeferredScreen><ExpressionPicker servers={servers} initialTab={expressionPicker.tab} position={expressionPicker} onPick={pickExpression} onClose={() => setExpressionPicker(null)} /></DeferredScreen>}
     {MessageMenu()}
     {serverSettingsOpen && <DeferredScreen><ServerSettings server={server} canManage={canManage} perms={myPerms} roleEditor={roleEditor} members={activeMembers} userId={user?.id} onClose={() => setServerSettingsOpen(false)} onNotice={notify} onServersChanged={loadServers} onRolesChanged={loadServers} onCreateInvite={createInvite} /></DeferredScreen>}
     <div className={`pc-profile-editor-backdrop ${profileEditorOpen && profileEditorReady ? '' : 'is-hidden'}`} aria-hidden={!profileEditorOpen}><iframe ref={profileEditorRef} className="pc-profile-editor-frame" title="Editar perfil" src="/perfil-interativo.html?v=20261130k" onLoad={(event) => {
