@@ -23,11 +23,7 @@ returns table (
   last_created_at timestamptz,
   unread_count bigint
 )
-language sql
-stable
-security invoker
-set search_path = public
-as $$
+as $function$
   with ranked as (
     select dm.id,
       dm.content,
@@ -48,6 +44,10 @@ as $$
   from ranked
   where position = 1
   order by created_at desc;
-$$;
+$function$
+language sql
+stable
+security invoker
+set search_path = public;
 
 grant execute on function public.get_direct_conversation_summaries() to authenticated;

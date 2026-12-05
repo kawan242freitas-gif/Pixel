@@ -58,3 +58,18 @@ O projeto `vanillaunicorn/polcord` já foi criado e a prévia está publicada em
 4. Cadastre uma conta no site e crie o primeiro servidor.
 
 O build local pode ser conferido com `npm run build`. O arquivo `.env.local` é ignorado pelo Git. Como as chaves `VITE_` são incluídas no JavaScript entregue ao navegador, use somente a chave publicável do Supabase; a proteção dos dados está nas políticas RLS.
+
+## Publicação do site e do aplicativo
+
+O aplicativo Electron abre o mesmo endereço `https://polcord.vercel.app`, então as mudanças do site chegam ao aplicativo depois de um novo carregamento. O código nativo fica em [desktop](desktop) e usa os GitHub Releases para atualizações do instalador.
+
+Para lançar uma versão do aplicativo junto com o site:
+
+1. Faça as alterações no site e, quando necessário, no diretório `desktop`.
+2. Atualize `desktop/package.json` para a próxima versão, por exemplo `1.0.2`.
+3. Faça commit e envie para `main` para a Vercel publicar o site.
+4. Crie uma tag com o mesmo número: `git tag desktop-v1.0.2` e `git push origin desktop-v1.0.2`.
+
+A Action [desktop-release.yml](.github/workflows/desktop-release.yml) roda os testes e o build do site, gera o instalador Windows e publica o release. O aplicativo atualizado busca `latest.yml` e o instalador nesse release.
+
+A versão atualmente instalada antes dessa integração ainda aponta para o feed Railway. Ela precisa receber uma instalação de transição uma vez; depois disso, as versões seguintes serão atualizadas pelo GitHub Release. A Microsoft Store continua sendo atualizada pela própria Store.

@@ -1,0 +1,55 @@
+{
+  "name": "polcord-desktop",
+  "productName": "POLCORD",
+  "version": "1.0.1",
+  "description": "POLCORD para computador",
+  "main": "main.js",
+  "author": "POLCORD",
+  "private": true,
+  "scripts": {
+    "dist": "electron-builder --win nsis",
+    "assets:store": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/generate-store-assets.ps1",
+    "dist:store": "npm run assets:store && electron-builder --win appx --x64 --config electron-builder.store.cjs"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9"
+  },
+  "devDependencies": {
+    "electron": "^39.2.4",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.polcord.desktop",
+    "productName": "POLCORD",
+    "asar": true,
+    "directories": {
+      "output": "../dist/desktop",
+      "buildResources": "build"
+    },
+    "files": [
+      "**/*",
+      "!node_modules/.cache/**"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "POLCORD-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "POLCORD"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "kawan242freitas-gif",
+      "repo": "Pixel",
+      "releaseType": "release"
+    }
+  }
+}

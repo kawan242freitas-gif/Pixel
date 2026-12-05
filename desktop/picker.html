@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+  <title>Transmitir</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { position: fixed; inset: 0; margin: 0; padding: 18px; min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: #0f0f12; color: #eee; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    .close { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #aaa; font-size: 20px; line-height: 1; cursor: pointer; }
+    .close:hover { background: #ffffff12; color: #fff; }
+    h1 { margin: 0 0 4px; font-size: 1.15rem; }
+    p { margin: 0 0 14px; color: #8d8894; font-size: .85rem; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .tabs button { padding: 7px 14px; border-radius: 9px; border: 0; font-weight: 700; background: #1d1d21; color: #b9b4c0; cursor: pointer; }
+    .tabs button.on { background: #fff; color: #000; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; max-height: 292px; overflow-y: auto; padding-right: 2px; }
+    .grid::-webkit-scrollbar { width: 7px; }
+    .grid::-webkit-scrollbar-thumb { background: #34343c; border-radius: 9px; }
+    .src { display: grid; gap: 6px; padding: 8px; border-radius: 12px; border: 2px solid transparent; background: #1a1a1e; cursor: pointer; text-align: left; color: inherit; transition: border-color .15s, background .15s; }
+    .src:hover { border-color: #5b5b66; background: #202026; }
+    .src.on { border-color: #5865f2; background: #22222b; }
+    .src img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; border-radius: 8px; }
+    .src span { font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Painel de qualidade — fica abaixo das telas/janelas */
+    .opts { margin-top: 16px; padding: 14px 16px 12px; border: 1px solid #ffffff17; border-radius: 14px; background: linear-gradient(180deg, #1a1a20 0%, #151519 100%); box-shadow: 0 10px 30px #0006; }
+    .opts-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .opts-head .opt-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 9px; background: #5865f226; color: #9aa3ff; }
+    .opts-head h2 { margin: 0; font-size: 13px; font-weight: 800; color: #f3f1f6; }
+    .opts-head p { margin: 2px 0 0; font-size: 11px; color: #8d8894; }
+    .opt-row { display: grid; grid-template-columns: 152px 1fr; align-items: center; gap: 12px; padding: 6px 0; }
+    .opt-row > span { color: #b9b4c0; font-size: 12px; font-weight: 700; }
+    .seg { display: flex; gap: 3px; justify-self: start; padding: 3px; border: 1px solid #ffffff12; border-radius: 10px; background: #101013; }
+    .seg button { padding: 6px 13px; border: 0; border-radius: 7px; background: transparent; color: #98939f; font-size: 11px; font-weight: 800; cursor: pointer; transition: background .15s, color .15s; }
+    .seg button:hover { background: #ffffff0f; color: #efedf2; }
+    .seg button.on { background: #5865f2; color: #fff; box-shadow: 0 2px 9px #5865f266; }
+    .opt-audio { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding-top: 11px; border-top: 1px solid #ffffff10; cursor: pointer; }
+    .opt-audio input { appearance: none; -webkit-appearance: none; position: relative; width: 34px; height: 19px; flex: none; margin: 0; border-radius: 99px; background: #3a3a42; cursor: pointer; transition: background .15s; }
+    .opt-audio input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: transform .15s; }
+    .opt-audio input:checked { background: #5865f2; }
+    .opt-audio input:checked::after { transform: translateX(15px); }
+    .opt-audio > span { display: grid; gap: 2px; }
+    .opt-audio b { font-size: 12px; font-weight: 700; color: #e4e1e8; }
+    .opt-audio small { font-size: 10px; color: #85808c; }
+
+    footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 14px; }
+    footer button { padding: 9px 18px; border-radius: 10px; border: 0; font-weight: 800; cursor: pointer; }
+    #cancel { background: #2a2a2e; color: #ddd; }
+    #go { background: #5865f2; color: #fff; }
+    #go:hover:not(:disabled) { background: #6b76ff; }
+    #go:disabled { opacity: .4; cursor: default; }
+  </style>
+</head>
+<body>
+  <button id="close" class="close" type="button" aria-label="Fechar">×</button>
+  <h1>O que você quer transmitir?</h1>
+  <p>Escolha uma tela inteira ou uma janela.</p>
+  <div class="tabs"><button data-t="screen" class="on">Telas</button><button data-t="window">Janelas</button></div>
+  <div class="grid" id="grid"></div>
+  <section class="opts">
+    <div class="opts-head">
+      <span class="opt-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+      <div><h2>Qualidade da transmissão</h2><p>Ajuste a imagem e o som antes de compartilhar.</p></div>
+    </div>
+    <div class="opt-row"><span>Qualidade</span><div class="seg" data-group="resolution"><button type="button" data-v="720" class="on">720p</button><button type="button" data-v="1080">1080p</button></div></div>
+    <div class="opt-row"><span>Quadros por segundo</span><div class="seg" data-group="fps"><button type="button" data-v="30" class="on">30 fps</button><button type="button" data-v="60">60 fps</button></div></div>
+    <div class="opt-row"><span>Otimizar para</span><div class="seg" data-group="optimize"><button type="button" data-v="motion" class="on">Jogos/vídeo</button><button type="button" data-v="detail">Texto e código</button></div></div>
+    <label class="opt-audio"><input type="checkbox" id="share-audio"><span><b>Compartilhar áudio da tela</b><small>Transmite o som do computador junto com a imagem.</small></span></label>
+  </section>
+  <footer><button id="cancel">Cancelar</button><button id="go" disabled>Transmitir</button></footer>
+  <script>
+    const option = (group) => document.querySelector(`.seg[data-group="${group}"] .on`)?.dataset.v;
+    const shareOptions = () => ({ resolution: option('resolution') || '720', fps: Number(option('fps') || 30), optimize: option('optimize') || 'motion', audio: document.getElementById('share-audio').checked });
+    document.querySelectorAll('.seg').forEach((seg) => seg.addEventListener('click', (event) => {
+      const button = event.target.closest('button'); if (!button) return;
+      seg.querySelectorAll('button').forEach((item) => item.classList.toggle('on', item === button));
+    }));
+    let all = [], kind = 'screen', picked = null;
+    const grid = document.getElementById('grid'), go = document.getElementById('go');
+    function render() {
+      grid.innerHTML = '';
+      for (const s of all.filter((x) => (kind === 'screen') === x.screen)) {
+        const b = document.createElement('button');
+        b.className = 'src' + (picked === s.id ? ' on' : '');
+        const img = document.createElement('img'); img.src = s.thumb;
+        const name = document.createElement('span'); name.textContent = s.name;
+        b.append(img, name);
+        b.onclick = () => { picked = s.id; go.disabled = false; render(); };
+        b.ondblclick = () => window.polcordPicker.choose(s.id, shareOptions());
+        grid.append(b);
+      }
+    }
+    document.querySelectorAll('.tabs button').forEach((t) => t.onclick = () => {
+      kind = t.dataset.t; document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === t)); render();
+    });
+    go.onclick = () => picked && window.polcordPicker.choose(picked, shareOptions());
+    document.getElementById('cancel').onclick = () => window.polcordPicker.choose(null, shareOptions());
+    document.getElementById('close').onclick = () => window.polcordPicker.choose(null, shareOptions());
+    addEventListener('keydown', (e) => e.key === 'Escape' && window.polcordPicker.choose(null, shareOptions()));
+    window.polcordPicker.list().then((l) => { all = l; render(); });
+  </script>
+</body>
+</html>

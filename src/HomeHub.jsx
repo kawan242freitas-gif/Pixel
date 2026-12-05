@@ -13,6 +13,7 @@ import { useAvatarImage } from './avatarImage.js'
 import SearchField from './SearchField.jsx'
 import { autoResizeTextarea } from './autoResize.js'
 import { createSignedUrlCached, directConversationKey, fetchInvitePreviewsCached, fetchProfilesCached } from './queryCache.js'
+import { deletePostMedia, loadPostMedia, savePostMedia, serializePosts } from './postMediaStorage.js'
 import './home-hub.css'
 import './friends.css'
 
@@ -74,6 +75,24 @@ function DirectExpression({ expression }) {
     void refreshUrl().then((refreshed) => { if (!refreshed) setFailed(true) }).catch(() => setFailed(true))
   }
   return <div className={`pc-hub-direct-expression ${expression.type === 'sticker' ? 'is-sticker' : ''} ${failed ? 'is-fallback' : ''}`}>{!failed && src && <img src={src} alt="" onError={handleError} />}{failed && <span className="pc-hub-direct-expression-fallback">:{expression.name}:</span>}</div>
+}
+
+function DirectAttachment({ message }) {
+  const [url, setUrl] = useState(message.attachment_url || '')
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!message.attachment_path || !supabase) return undefined
+    let active = true
+    void createSignedUrlCached(supabase, 'direct-attachments', message.attachment_path, 1800).then((signed) => {
+      if (!active) return
+      if (signed) setUrl(signed)
+      else setFailed(true)
+    }).catch(() => { if (active) setFailed(true) })
+    return () => { active = false }
+  }, [message.attachment_path])
+  if (!url) return <span className="pc-hub-direct-file">{failed ? 'Anexo indisponível' : 'Carregando anexo…'}</span>
+  if (message.attachment_mime?.startsWith('image/')) return <a className="pc-hub-direct-image" href={url} target="_blank" rel="noreferrer" aria-label={`Abrir ${message.attachment_name || 'imagem'}`}><img src={url} alt={message.attachment_name || 'Imagem enviada'} /></a>
+  return <a className="pc-hub-direct-file" href={url} target="_blank" rel="noreferrer"><Paperclip size={16} />{message.attachment_name || 'Abrir anexo'}</a>
 }
 function useViewportAutoplay(videoRef, enabled) {
   useEffect(() => {
@@ -162,6 +181,9 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   const [selectedProfile, setSelectedProfile] = useState(null)
   const [selectedPostId, setSelectedPostId] = useState(null)
   const [directDraft, setDirectDraft] = useState('')
+  const [directAttachment, setDirectAttachment] = useState(null)
+  const directFileInput = useRef(null)
+  useEffect(() => { setDirectAttachment(null) }, [selectedPerson?.id])
   const [expressionPicker, setExpressionPicker] = useState(null)
   useEffect(() => {
     if (!expressionPicker) return undefined
@@ -180,7 +202,38 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   useEffect(() => { autoResizeTextarea(hubComposerRef.current) }, [draft])
   const [audience, setAudience] = useState('Público')
   const [attachment, setAttachment] = useState(null)
+  useEffect(() => () => {
+    if (attachment?.url?.startsWith('blob:')) URL.revokeObjectURL(attachment.url)
+  }, [attachment?.url])
   const [posts, setPosts] = useState(() => readPosts(profile, people))
+  useEffect(() => {
+    let active = true
+    const stored = readPosts(profile)
+    void Promise.all(stored.map(async (post) => {
+      const media = post.attachment
+      if (!media || !['image', 'video'].includes(media.kind)) return null
+      try {
+        if (media.mediaKey) {
+          const blob = await loadPostMedia(media.mediaKey)
+          return blob ? { id: post.id, mediaKey: media.mediaKey, url: URL.createObjectURL(blob) } : null
+        }
+        if (media.url?.startsWith('data:')) {
+          const blob = await fetch(media.url).then((response) => response.blob())
+          await savePostMedia(post.id, blob)
+          return { id: post.id, mediaKey: post.id, url: URL.createObjectURL(blob) }
+        }
+      } catch { /* Mantém a publicação mesmo se a mídia antiga não puder ser recuperada. */ }
+      return null
+    })).then((loaded) => {
+      if (!active) { loaded.forEach((item) => item?.url && URL.revokeObjectURL(item.url)); return }
+      const byId = new Map(loaded.filter(Boolean).map((item) => [item.id, item]))
+      if (byId.size) setPosts((current) => current.map((post) => {
+        const media = byId.get(post.id)
+        return media ? { ...post, attachment: { ...post.attachment, mediaKey: media.mediaKey, url: media.url } } : post
+      }))
+    })
+    return () => { active = false }
+  }, [profile?.id])
   useEffect(() => {
     const videos = [...document.querySelectorAll('.pc-explore-grid video, .pc-saved-grid video')]
     if (!videos.length || typeof IntersectionObserver === 'undefined') return undefined
@@ -226,7 +279,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   const fileKind = useRef('image')
   const directEnd = useRef(null)
   useEffect(() => {
-    try { localStorage.setItem(storageKey(profile?.id), JSON.stringify(posts)) }
+    try { localStorage.setItem(storageKey(profile?.id), serializePosts(posts)) }
     catch { /* O feed continua utilizável mesmo quando o armazenamento local estiver cheio. */ }
   }, [posts, profile?.id])
 
@@ -320,16 +373,16 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   }, [directMessages, directSummaries, profile?.id, people])
 
   useEffect(() => {
-    if (!hasSupabase || !directMessages.length) return undefined
+    if (!hasSupabase || (!directMessages.length && !directSummaries.length)) return undefined
     let active = true
-    const codes = [...new Set(directMessages.map((item) => inviteCodeFromText(item.content)).filter(Boolean))]
+    const codes = [...new Set([...directMessages.map((item) => item.content), ...directSummaries.map((item) => item.last_content)].map(inviteCodeFromText).filter(Boolean))]
     if (!codes.length) return undefined
     void fetchInvitePreviewsCached(supabase, codes).then((previews) => {
       if (!active) return
       setInvitePreviews((current) => ({ ...current, ...previews }))
     })
     return () => { active = false }
-  }, [directMessages])
+  }, [directMessages, directSummaries])
 
   const filteredPeople = people.filter((person) => person.id !== profile?.id)
   const selectedMessages = selectedPerson ? directMessages.filter((item) =>
@@ -454,17 +507,25 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
       setDraft(''); setAttachment(null); setMobilePublishOpen(false); setPublishStep('choose'); setAudience('Público')
       return
     }
-    setPosts((current) => [{ id: crypto.randomUUID(), author: profile, text, time: 'Agora', likes: 0, liked: false, saved: false, comments: [], attachment }, ...current])
+    const id = crypto.randomUUID()
+    let savedAttachment = attachment
+    if (attachment?.file && ['image', 'video'].includes(attachment.kind)) {
+      try {
+        await savePostMedia(id, attachment.file)
+        savedAttachment = { kind: attachment.kind, name: attachment.name, mediaKey: id, url: URL.createObjectURL(attachment.file) }
+      } catch { onNotice('Não foi possível salvar a mídia neste dispositivo.'); return }
+    }
+    setPosts((current) => [{ id, author: profile, text, time: 'Agora', likes: 0, liked: false, saved: false, comments: [], attachment: savedAttachment }, ...current])
     setDraft(''); setAttachment(null); setMobilePublishOpen(false); setPublishStep('choose'); setAudience('Público'); setSection('feed'); onNotice('Publicação criada')
   }
   function chooseFile(file) {
     if (!file) return
-    if (file.size > 2 * 1024 * 1024) return onNotice('Escolha um arquivo de até 2 MB para a Home.')
     const kind = fileKind.current
+    const maxSize = kind === 'video' ? 50 * 1024 * 1024 : 12 * 1024 * 1024
+    if (file.size > maxSize) return onNotice(`Escolha um arquivo de até ${maxSize / 1024 / 1024} MB para a Home.`)
     if ((kind === 'image' && file.type.startsWith('image/')) || (kind === 'video' && file.type.startsWith('video/'))) {
-      const reader = new FileReader()
-      reader.onload = () => { setAttachment({ kind, name: file.name, file, url: reader.result }); setPublishStep('preview') }
-      reader.readAsDataURL(file)
+      setAttachment({ kind, name: file.name, file, url: URL.createObjectURL(file) })
+      setPublishStep('preview')
     } else { setAttachment({ kind, name: file.name }); setPublishStep('preview') }
   }
   function closeAttachmentPreview() {
@@ -639,6 +700,8 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   }
   function deletePost(post) {
     if (!window.confirm('Deseja realmente excluir esta publicação?')) return
+    if (post.attachment?.mediaKey) void deletePostMedia(post.attachment.mediaKey).catch(() => {})
+    if (post.attachment?.url?.startsWith('blob:')) URL.revokeObjectURL(post.attachment.url)
     setPosts((current) => current.filter((item) => item.id !== post.id))
     onNotice('Publicação excluída')
   }
@@ -746,21 +809,41 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   }
   async function sendDirect(event) {
     event.preventDefault()
-    const content = directDraft.trim()
+    const file = directAttachment
+    const content = directDraft.trim() || file?.name || ''
     if (!content || !selectedPerson?.id || !profile?.id || sendingDirect) return
     setSendingDirect(true)
     if (!hasSupabase) {
-      setDirectMessages((current) => [...current, { id: crypto.randomUUID(), sender_id: profile.id, recipient_id: selectedPerson.id, content, created_at: new Date().toISOString() }])
-      setDirectDraft(''); setSendingDirect(false); return
+      setDirectMessages((current) => [...current, { id: crypto.randomUUID(), sender_id: profile.id, recipient_id: selectedPerson.id, content, created_at: new Date().toISOString(), ...(file ? { attachment_url: URL.createObjectURL(file), attachment_name: file.name, attachment_mime: file.type } : {}) }])
+      setDirectDraft(''); setDirectAttachment(null); setSendingDirect(false); return
     }
-    const { data, error } = await supabase.from('direct_messages')
-      .insert({ sender_id: profile.id, recipient_id: selectedPerson.id, content }).select().single()
-    if (error) onNotice('Não foi possível enviar a mensagem.')
-    else {
+    let path = null
+    try {
+      const row = { sender_id: profile.id, recipient_id: selectedPerson.id, content }
+      if (file) {
+        path = `${profile.id}/${selectedPerson.id}/${crypto.randomUUID()}`
+        const { error: uploadError } = await supabase.storage.from('direct-attachments').upload(path, file, { contentType: file.type, upsert: false })
+        if (uploadError) throw uploadError
+        Object.assign(row, { attachment_path: path, attachment_name: file.name.slice(0, 255), attachment_mime: file.type })
+      }
+      const { data, error } = await supabase.from('direct_messages').insert(row).select().single()
+      if (error) throw error
       rememberDirectMessage(data)
       setDirectDraft('')
+      setDirectAttachment(null)
+    } catch (error) {
+      if (path) await supabase.storage.from('direct-attachments').remove([path])
+      onNotice(error.message || 'Não foi possível enviar a mensagem.')
+    } finally {
+      setSendingDirect(false)
     }
-    setSendingDirect(false)
+  }
+
+  function selectDirectAttachment(file) {
+    if (!file) return
+    const allowed = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf', 'text/plain', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+    if (!allowed.has(file.type) || file.size < 1 || file.size > 10 * 1024 * 1024) return onNotice('Escolha uma imagem ou documento válido de até 10 MB.')
+    setDirectAttachment(file)
   }
 
   function PublicProfileView() {
@@ -954,7 +1037,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
               <Avatar person={sender} size={34} />
               <div className="pc-hub-direct-content">
                 <div className="pc-hub-direct-meta">{!grouped && <b>{nameOf(sender)}</b>}<time dateTime={item.created_at}>{new Date(item.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time></div>
-                {item.story_reply && typeof item.story_reply === 'object' ? <div className={`pc-hub-story-reply-card ${own ? 'own' : ''}`}>
+                {item.attachment_path || item.attachment_url ? <><DirectAttachment message={item} />{item.content !== item.attachment_name && <p className="pc-hub-direct-text">{item.content}</p>}</> : item.story_reply && typeof item.story_reply === 'object' ? <div className={`pc-hub-story-reply-card ${own ? 'own' : ''}`}>
                   <div className="pc-hub-story-reply-head"><span><b>{own ? 'Você' : item.story_reply.name || 'Status'}</b> • Status</span><i style={item.story_reply.image ? { backgroundImage: `url("${String(item.story_reply.image).replaceAll('"', '%22')}")` } : undefined} /></div>
                   <p>{item.content}</p>
                 </div> : inviteCodeFromText(item.content) ? <ServerInviteCard preview={invitePreviews[inviteCodeFromText(item.content)]} isMember={serverInviteIsMember(invitePreviews[inviteCodeFromText(item.content)], servers)} onJoin={onJoinServer} onOpen={onOpenServer} /> : parseDirectExpression(item.content) ? <DirectExpression expression={parseDirectExpression(item.content)} /> : <p className="pc-hub-direct-text">{item.content}</p>}
@@ -963,7 +1046,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
           })}
           <span ref={directEnd} />
         </div>
-        <form className="pc-hub-direct-composer" onSubmit={sendDirect}><button type="button" className="pc-hub-direct-attachment-trigger" onClick={() => onNotice?.('Anexos em conversas diretas estarão disponíveis em breve.')} aria-label="Adicionar anexo" title="Adicionar anexo"><Paperclip /></button><input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.isComposing) void sendDirect(event) }} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button type="button" className="pc-hub-direct-expression-trigger" onClick={openDirectExpressionPicker} aria-label="Adicionar emoji" title="Adicionar emoji"><Smile /></button></form>
+        <form className="pc-hub-direct-composer" onSubmit={sendDirect}><input ref={directFileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,.doc,.docx" hidden onChange={(event) => { selectDirectAttachment(event.target.files?.[0]); event.target.value = '' }} /><button type="button" className="pc-hub-direct-attachment-trigger" onClick={() => directFileInput.current?.click()} aria-label="Adicionar anexo" title="Adicionar anexo"><Paperclip /></button>{directAttachment && <button type="button" className="pc-hub-direct-selected-file" onClick={() => setDirectAttachment(null)} title="Remover anexo">{directAttachment.name} ×</button>}<input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button type="button" className="pc-hub-direct-expression-trigger" onClick={openDirectExpressionPicker} aria-label="Adicionar emoji" title="Adicionar emoji"><Smile /></button></form>
       </main>{renderMemberProfileCard?.(selectedMember, { embedded: true, onClose: () => setSelectedPerson(null), onConversation: () => document.querySelector('.pc-hub-direct-composer input')?.focus(), onShowProfile: () => { setSelectedPerson(null); setSelectedProfile(selectedMember?.profiles || selectedPerson) } })}</div> : section === 'friends' ? FriendsView() : section === 'discover' ? ExploreView() : section === 'saved' ? SavedView() : <main className="pc-hub-feed">
         <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => myStory ? openStory(profile) : createStory()}><span className={`pc-hub-story-ring own ${myStory ? 'has-story' : 'empty'}`}><Avatar person={profile} size={44} />{!myStory && <i>+</i>}</span><small>Sua história</small></button>{storyPeople.filter((person) => storyId(person) !== myStoryId).slice(0, 7).map((person) => <button key={storyId(person)} onClick={() => openStory(person)} aria-label={`Ver história de ${nameOf(person)}`}><span className="pc-hub-story-ring"><Avatar person={person} size={44} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
 
