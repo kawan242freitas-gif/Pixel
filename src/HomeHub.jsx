@@ -493,20 +493,28 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   async function chooseStoryFile(file) {
     if (!file) return
     if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) return onNotice('Use uma imagem ou vídeo para a história.')
-    if (file.size > 12 * 1024 * 1024) return onNotice('Use uma imagem de até 12 MB.')
+    if (file.size > 12 * 1024 * 1024) return onNotice('Use uma imagem ou vídeo de até 12 MB.')
     const kind = file.type.startsWith('video/') ? 'video' : 'image'
-    const path = `${myStoryId}/${crypto.randomUUID()}.${(file.name.split('.').pop() || (kind === 'video' ? 'mp4' : 'png')).replace(/[^a-z0-9]/gi, '').slice(0, 8) || (kind === 'video' ? 'mp4' : 'png')}`
-    const { error: uploadError } = await supabase.storage.from('stories').upload(path, file, { contentType: file.type, upsert: false })
-    if (uploadError) { onNotice(uploadError.message); return }
-    const { data } = supabase.storage.from('stories').getPublicUrl(path)
-    await saveMyStory(data.publicUrl, path, kind)
+    const reader = new FileReader()
+    reader.onload = () => {
+      setAudience('Storys')
+      setAttachment({ kind, name: file.name, file, url: reader.result })
+      setStoryComposer(false)
+      setStoryCreateMode('options')
+      setPublishStep('preview')
+    }
+    reader.readAsDataURL(file)
   }
   async function savePollStory(event) {
     event.preventDefault()
     const question = storyPollQuestion.trim()
     const options = storyPollOptions.map((option) => option.trim()).filter(Boolean)
     if (!question || options.length < 2) return onNotice('A enquete precisa de uma pergunta e pelo menos duas opções.')
-    await saveMyStory('', null, 'poll', options, question)
+    setAudience('Storys')
+    setAttachment({ kind: 'poll', question, options: options.map((label) => ({ label, votes: 0 })) })
+    setStoryComposer(false)
+    setStoryCreateMode('options')
+    setPublishStep('preview')
   }
   async function removeMyStory() {
     if (!myStory || !supabase) return
