@@ -23,17 +23,55 @@ const directMessagesCache = new Map()
 function nameOf(person) { return person?.display_name || person?.username || 'Usuário' }
 function initials(person) { return nameOf(person).split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() }
 function directExpressionToken(item) {
-  if (!item?.url || !item?.expressionType) return null
-  return `[[polcord-expression|${item.expressionType}|${encodeURIComponent(item.url)}|${encodeURIComponent(item.name || item.expressionType)}]]`
+  if ((!item?.url && !item?.storage_path) || !item?.expressionType) return null
+  return `[[polcord-expression|${item.expressionType}|${encodeURIComponent(item.url || '')}|${encodeURIComponent(item.name || item.expressionType)}|${encodeURIComponent(item.storage_path || '')}]]`
 }
 function parseDirectExpression(value) {
-  const match = String(value || '').match(/^\[\[polcord-expression\|([^|]+)\|([^|]+)\|([^\]]+)\]\]$/)
+  const match = String(value || '').match(/^\[\[polcord-expression\|([^|]+)\|([^|]*)\|([^|\]]+)(?:\|([^\]]*))?\]\]$/)
   if (!match) return null
-  return { type: match[1], url: decodeURIComponent(match[2]), name: decodeURIComponent(match[3]) }
+  return { type: match[1], url: decodeURIComponent(match[2]), name: decodeURIComponent(match[3]), storagePath: decodeURIComponent(match[4] || '') }
 }
 function Avatar({ person, size = 40, showPresence = false }) {
   const imageUrl = useAvatarImage(person?.avatar_url)
   return <span className="pc-hub-avatar" style={{ width: size, height: size }}>{imageUrl ? <img src={imageUrl} alt="" /> : initials(person)}{showPresence && person?.status && <i className={`pc-hub-presence ${person.status}`} />}</span>
+}
+function DirectExpression({ expression }) {
+  const [src, setSrc] = useState(expression.url || '')
+  const [failed, setFailed] = useState(!expression.url)
+  const retriedRef = useRef(false)
+  const storageRef = useMemo(() => {
+    if (expression.storagePath) return { bucket: expression.type === 'sticker' ? 'server-stickers' : 'server-emojis', path: expression.storagePath }
+    try {
+      const url = new URL(expression.url)
+      const marker = '/storage/v1/object/sign/'
+      const start = url.pathname.indexOf(marker)
+      if (start < 0) return null
+      const value = url.pathname.slice(start + marker.length)
+      const separator = value.indexOf('/')
+      if (separator < 0) return null
+      return { bucket: decodeURIComponent(value.slice(0, separator)), path: decodeURIComponent(value.slice(separator + 1)) }
+    } catch { return null }
+  }, [expression.storagePath, expression.type, expression.url])
+  const refreshUrl = async () => {
+    if (!supabase || !storageRef) return false
+    const { data } = await supabase.storage.from(storageRef.bucket).createSignedUrl(storageRef.path, 3600)
+    if (!data?.signedUrl) return false
+    setSrc(data.signedUrl)
+    setFailed(false)
+    return true
+  }
+  useEffect(() => {
+    retriedRef.current = false
+    setSrc(expression.url || '')
+    setFailed(!expression.url)
+    if (!expression.url) void refreshUrl()
+  }, [expression.name, expression.storagePath, expression.type, expression.url])
+  const handleError = () => {
+    if (retriedRef.current) { setFailed(true); return }
+    retriedRef.current = true
+    void refreshUrl().then((refreshed) => { if (!refreshed) setFailed(true) }).catch(() => setFailed(true))
+  }
+  return <div className={`pc-hub-direct-expression ${expression.type === 'sticker' ? 'is-sticker' : ''} ${failed ? 'is-fallback' : ''}`}>{!failed && src && <img src={src} alt="" onError={handleError} />}{failed && <span className="pc-hub-direct-expression-fallback">:{expression.name}:</span>}</div>
 }
 function useViewportAutoplay(videoRef, enabled) {
   useEffect(() => {
@@ -855,7 +893,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
                 {item.story_reply && typeof item.story_reply === 'object' ? <div className={`pc-hub-story-reply-card ${own ? 'own' : ''}`}>
                   <div className="pc-hub-story-reply-head"><span><b>{own ? 'Você' : item.story_reply.name || 'Status'}</b> • Status</span><i style={item.story_reply.image ? { backgroundImage: `url("${String(item.story_reply.image).replaceAll('"', '%22')}")` } : undefined} /></div>
                   <p>{item.content}</p>
-                </div> : inviteCodeFromText(item.content) ? <ServerInviteCard preview={invitePreviews[inviteCodeFromText(item.content)]} isMember={serverInviteIsMember(invitePreviews[inviteCodeFromText(item.content)], servers)} onJoin={onJoinServer} onOpen={onOpenServer} /> : parseDirectExpression(item.content) ? <div className={`pc-hub-direct-expression ${parseDirectExpression(item.content).type === 'sticker' ? 'is-sticker' : ''}`}><img src={parseDirectExpression(item.content).url} alt={parseDirectExpression(item.content).name} /><span className="pc-hub-direct-expression-fallback">:{parseDirectExpression(item.content).name}:</span></div> : <p className="pc-hub-direct-text">{item.content}</p>}
+                </div> : inviteCodeFromText(item.content) ? <ServerInviteCard preview={invitePreviews[inviteCodeFromText(item.content)]} isMember={serverInviteIsMember(invitePreviews[inviteCodeFromText(item.content)], servers)} onJoin={onJoinServer} onOpen={onOpenServer} /> : parseDirectExpression(item.content) ? <DirectExpression expression={parseDirectExpression(item.content)} /> : <p className="pc-hub-direct-text">{item.content}</p>}
               </div>
             </article>
           })}

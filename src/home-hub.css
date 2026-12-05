@@ -415,8 +415,7 @@
 .pc-hub-direct-expression { display: inline-grid; justify-items: start; gap: 3px; margin-top: 4px; }
 .pc-hub-direct-expression img { width: 76px; height: 76px; object-fit: contain; border-radius: 9px; }
 .pc-hub-direct-expression.is-sticker img { width: 150px; height: 150px; }
-.pc-hub-direct-expression-fallback { display: none; color: #aeb4bf; font-size: 12px; }
-.pc-hub-direct-expression img[src=""] + .pc-hub-direct-expression-fallback { display: inline; }
+.pc-hub-direct-expression-fallback { display: block; color: #aeb4bf; font-size: 12px; }
 .pc-hub-direct-row.own { flex-direction: row-reverse; }
 .pc-hub-direct-row.own .pc-hub-direct-content { flex: 0 1 auto; width: max-content; max-width: min(70%, 36rem); }
 .pc-hub-direct-row.own .pc-hub-direct-meta { justify-content: flex-end; }
