@@ -1,10 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowRight, Box, Check, Heart, Search, ShoppingBag, Sparkles } from 'lucide-react'
 
-const products = [
-  { id: 'angry-avatar-frame', name: 'Angry Frame', type: 'avatar', label: 'Moldura de avatar', price: 'Grátis', purchaseLabel: 'Download gratuito', description: 'Moldura animada de expressão para destacar sua foto de perfil.', accent: '#ff2525', assetUrl: '/angry-avatar-frame.gif', sourceUrl: '' },
-  { id: 'lamball', name: 'Lamball', type: 'avatar', label: 'Palworld', price: 'Grátis', purchaseLabel: 'Download gratuito', description: 'Decoração de avatar animada, fofa e cheia de personalidade.', accent: '#f4d6a4', assetUrl: 'https://pub-617130a78a3f4630af1cca9b63c8f912.r2.dev/decorations/1252404767737778217/original.apng', sourceUrl: 'https://alien-decorations.vercel.app/decorations/1252404767737778217' },
-]
+const products = []
 
 const typeLabels = { avatar: 'Decoração de avatar', effect: 'Efeito de perfil', banner: 'Banner de perfil', bundle: 'Coleção' }
 const priceValue = (price) => {
