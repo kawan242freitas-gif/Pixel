@@ -5,7 +5,7 @@ import {
   Link, LockKeyhole, LogOut, Menu, MessageCircle, Mic, MicOff, Minus, MoreHorizontal, ArrowLeftRight,
   MessagesSquare, MonitorUp, Pencil, Play, Plus, Reply, Search, Send, Settings, Shield, Smile, SmilePlus, Sparkles, Square, Sticker, Store, Trash2, UserPlus, Users, Volume2,
   Clock3, Forward, Link2, Pin,
-  Video, X, Popcorn,
+  Video, X, Popcorn, Music2,
 } from 'lucide-react'
 import { accountAuth, hasSupabase, supabase } from './supabase'
 import { forgetAccount, readAccounts, rememberAccount } from './accountSessions'
@@ -140,7 +140,7 @@ function cleanAppearance(value = {}) {
   const text = (input, max) => typeof input === 'string' ? input.slice(0, max) : ''
   const musicValue = value.music || null
   const spotifyMusic = musicValue?.provider === 'spotify' && /^[A-Za-z0-9]{10,40}$/.test(musicValue.spotifyId || '')
-    ? { provider: 'spotify', spotifyId: musicValue.spotifyId, title: text(musicValue.title, 150), channel: text(musicValue.channel, 100), imageUrl: /^(https?:\/\/|\/)/i.test(musicValue.imageUrl || '') ? musicValue.imageUrl : '', externalUrl: /^(https?:\/\/|\/)/i.test(musicValue.externalUrl || '') ? musicValue.externalUrl : '', isPlaying: Boolean(musicValue.isPlaying) } : null
+    ? { provider: 'spotify', spotifyId: musicValue.spotifyId, title: text(musicValue.title, 150), channel: text(musicValue.channel, 100), imageUrl: /^(https?:\/\/|\/)/i.test(musicValue.imageUrl || '') ? musicValue.imageUrl : '', externalUrl: /^(https?:\/\/|\/)/i.test(musicValue.externalUrl || '') ? musicValue.externalUrl : '', isPlaying: Boolean(musicValue.isPlaying), progressSeconds: Math.max(0, Math.floor(Number(musicValue.progressSeconds) || 0)), durationSeconds: Number(musicValue.durationSeconds) > 0 ? Math.min(86400, Math.floor(Number(musicValue.durationSeconds))) : null } : null
   const music = spotifyMusic || (musicValue && /^[A-Za-z0-9_-]{11}$/.test(musicValue.videoId || '')
     ? { provider: 'youtube', videoId: musicValue.videoId, title: text(musicValue.title, 150), channel: text(musicValue.channel, 100),
         clipSeconds: Math.min(30, Math.max(1, Math.floor(Number(musicValue.clipSeconds) || 30))),
@@ -181,11 +181,15 @@ function ProfileMusicPlayer({ music, ownerName }) {
   const fallbackTitle = music.provider === 'spotify' ? 'Música do Spotify' : 'Vídeo do YouTube'
   const title = new DOMParser().parseFromString(music.title || fallbackTitle, 'text/html').body.textContent || fallbackTitle
   const channel = new DOMParser().parseFromString(music.channel || (music.provider === 'spotify' ? 'Spotify' : 'YouTube'), 'text/html').body.textContent || (music.provider === 'spotify' ? 'Spotify' : 'YouTube')
-  if (music.provider === 'spotify') return <div className="pc-profile-music-card">
-    {music.imageUrl ? <img src={music.imageUrl} alt="" loading="lazy" /> : <span className="pc-profile-music-art-fallback">♫</span>}
-    <div className="pc-profile-music-info"><b title={title}>{title}</b><span title={channel}>{channel}</span></div>
-    {music.externalUrl && <a className="pc-profile-music-play" href={music.externalUrl} target="_blank" rel="noreferrer" aria-label={`Abrir ${title} no Spotify`} title="Abrir no Spotify">↗</a>}
-  </div>
+  const formatTime = (seconds) => Number.isFinite(seconds) && seconds > 0 ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : '--:--'
+  if (music.provider === 'spotify') {
+    const duration = Number(music.durationSeconds) > 0 ? music.durationSeconds : 0
+    const progress = duration ? Math.min(duration, Math.max(0, Number(music.progressSeconds) || 0)) : 0
+    return <div className="pc-profile-music-card pc-profile-music-spotify">
+      <div className="pc-profile-music-topline"><span><Music2 size={12} /> Ouvindo Spotify</span>{music.externalUrl && <a href={music.externalUrl} target="_blank" rel="noreferrer" aria-label={`Abrir ${title} no Spotify`} title="Abrir no Spotify"><MoreHorizontal size={17} /></a>}</div>
+      <div className="pc-profile-music-track"><div className="pc-profile-music-art">{music.imageUrl ? <img src={music.imageUrl} alt="" loading="lazy" /> : <span className="pc-profile-music-art-fallback">♫</span>}</div><div className="pc-profile-music-info"><b title={title}>{title}</b><span title={channel}>{channel}</span><div className="pc-profile-music-progress"><small>{formatTime(progress)}</small><span aria-hidden="true"><i style={{ width: `${duration ? (progress / duration) * 100 : 0}%` }} /></span><small>{formatTime(duration)}</small></div></div></div>
+    </div>
+  }
   return <>
     <div className="pc-profile-music-card">
       <img src={`https://i.ytimg.com/vi/${music.videoId}/mqdefault.jpg`} alt="" loading="lazy" />
@@ -319,7 +323,7 @@ export default function App() {
     const localMusic = savedAppearance(profile.id).music
     const fallback = localMusic?.videoId === profile.music_video_id ? localMusic : null
     const hasMusic = Object.prototype.hasOwnProperty.call(profile, 'music_video_id') || Object.prototype.hasOwnProperty.call(profile, 'music_provider')
-    const music = hasMusic ? cleanAppearance({ music: profile.music_provider === 'spotify' ? { provider: 'spotify', spotifyId: profile.music_spotify_id, title: profile.music_title || '', channel: profile.music_channel || '', imageUrl: profile.music_image_url || '', externalUrl: profile.music_external_url || '' } : profile.music_video_id ? { provider: 'youtube', videoId: profile.music_video_id, title: profile.music_title || '', channel: profile.music_channel || '', clipSeconds: profile.music_clip_seconds ?? fallback?.clipSeconds, startSeconds: profile.music_start_seconds ?? fallback?.startSeconds, durationSeconds: profile.music_duration_seconds ?? fallback?.durationSeconds, lyricsOverride: profile.music_lyrics_override ?? fallback?.lyricsOverride } : null }).music : undefined
+    const music = hasMusic ? cleanAppearance({ music: profile.music_provider === 'spotify' ? { provider: 'spotify', spotifyId: profile.music_spotify_id, title: profile.music_title || '', channel: profile.music_channel || '', imageUrl: profile.music_image_url || '', externalUrl: profile.music_external_url || '', durationSeconds: profile.music_duration_seconds } : profile.music_video_id ? { provider: 'youtube', videoId: profile.music_video_id, title: profile.music_title || '', channel: profile.music_channel || '', clipSeconds: profile.music_clip_seconds ?? fallback?.clipSeconds, startSeconds: profile.music_start_seconds ?? fallback?.startSeconds, durationSeconds: profile.music_duration_seconds ?? fallback?.durationSeconds, lyricsOverride: profile.music_lyrics_override ?? fallback?.lyricsOverride } : null }).music : undefined
     setProfileAppearance(current => ({
       ...current,
       ...(Object.prototype.hasOwnProperty.call(profile, 'pronouns') ? { pronouns: profile.pronouns || '' } : {}),
@@ -337,7 +341,7 @@ export default function App() {
       try {
         const music = await window.PolcordSpotify.currentPlayback()
         if (cancelled || !music?.spotifyId || spotifySyncRef.current === music.spotifyId) return
-        const changes = { music_provider: 'spotify', music_spotify_id: music.spotifyId, music_video_id: null, music_title: music.title, music_channel: music.channel, music_image_url: music.imageUrl || null, music_external_url: music.externalUrl || null }
+        const changes = { music_provider: 'spotify', music_spotify_id: music.spotifyId, music_video_id: null, music_title: music.title, music_channel: music.channel, music_image_url: music.imageUrl || null, music_external_url: music.externalUrl || null, music_duration_seconds: music.durationSeconds || null }
         const { error } = await supabase.from('profiles').update(changes).eq('id', user.id)
         if (error || cancelled) return
         spotifySyncRef.current = music.spotifyId
@@ -589,7 +593,7 @@ export default function App() {
     const availableRoles = serverRoles.filter((role) => !role.is_everyone && !assignedIds.has(role.id)
       && String(role.name || '').toLocaleLowerCase('pt-BR').includes(roleSearch.toLocaleLowerCase('pt-BR')))
     const music = person.music_provider === 'spotify' && /^[A-Za-z0-9]{10,40}$/.test(person.music_spotify_id || '') ? {
-      provider: 'spotify', spotifyId: person.music_spotify_id, title: person.music_title, channel: person.music_channel, imageUrl: person.music_image_url, externalUrl: person.music_external_url,
+      provider: 'spotify', spotifyId: person.music_spotify_id, title: person.music_title, channel: person.music_channel, imageUrl: person.music_image_url, externalUrl: person.music_external_url, durationSeconds: person.music_duration_seconds,
     } : /^[A-Za-z0-9_-]{11}$/.test(person.music_video_id || '') ? {
       provider: 'youtube', videoId: person.music_video_id, title: person.music_title, channel: person.music_channel,
       clipSeconds: person.music_clip_seconds, startSeconds: person.music_start_seconds, durationSeconds: person.music_duration_seconds,

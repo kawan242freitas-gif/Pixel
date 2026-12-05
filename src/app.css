@@ -439,12 +439,24 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .pc-activity-copy b { font-size: 12px; }
 .pc-activity-copy small { color: var(--text-2); font-size: 11px; font-weight: 500; }
 .pc-profile-music-card { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; padding: 7px; border: 1px solid #5d474c; border-radius: 12px; background: #282024; }
+.pc-profile-music-spotify { display: grid; gap: 8px; padding: 9px 10px 8px; }
+.pc-profile-music-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; color: #f6dfe5; font-size: 11px; font-weight: 800; }
+.pc-profile-music-topline > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.pc-profile-music-topline a { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 7px; color: #c9afb5; }
+.pc-profile-music-topline a:hover { background: #ffffff12; color: #fff; }
+.pc-profile-music-track { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.pc-profile-music-art { width: 58px; height: 58px; flex: none; }
+.pc-profile-music-art > img, .pc-profile-music-art > .pc-profile-music-art-fallback { width: 100%; height: 100%; }
 .pc-profile-music-card > img, .pc-profile-music-art-fallback { display: grid; place-items: center; width: 40px; height: 40px; flex: none; object-fit: cover; border-radius: 7px; background: #18181b; }
 .pc-profile-music-art-fallback { color: #1ed760; font-size: 22px; }
 .pc-profile-music-info { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
 .pc-profile-music-info b, .pc-profile-music-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-profile-music-info b { color: #f5f1f2; font-size: 12px; line-height: 1.15; }
 .pc-profile-music .pc-profile-music-info span { color: #b9aeb1; font-size: 11px; font-weight: 400; line-height: 1.15; letter-spacing: 0; }
+.pc-profile-music-progress { display: flex; align-items: center; gap: 5px; margin-top: 6px; color: #f1dce1; font-size: 9px; }
+.pc-profile-music-progress small { color: inherit; font-size: inherit; line-height: 1; }
+.pc-profile-music-progress > span { position: relative; display: block; flex: 1; height: 3px; overflow: hidden; border-radius: 999px; background: #ffffff38; }
+.pc-profile-music-progress i { display: block; height: 100%; border-radius: inherit; background: #f6d7de; }
 .pc-profile-music-play { display: grid; place-items: center; width: 30px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 50%; background: #ec3053; color: white; cursor: pointer; }
 .pc-profile-music-play:hover { background: #ff4264; }
 .pc-profile-music-play[href] { display: grid; place-items: center; color: #fff; text-decoration: none; }
