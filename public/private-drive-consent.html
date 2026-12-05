@@ -5,34 +5,68 @@
 <button id="authorize" disabled>Autorizar Google Drive</button><p id="status" role="status">Carregando configuração…</p>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script type="module">
-  const nonce = location.hash.slice(1)
-  history.replaceState(null,'',location.pathname)
-  const status = document.getElementById('status')
-  const button = document.getElementById('authorize')
-  const target = window.opener
-  const scope = 'https://www.googleapis.com/auth/drive.appdata'
-  const send = (origin, type, token) => { target?.postMessage({ nonce, type, ...(token ? { token } : {}) },origin) }
-  try {
-    const config = await fetch('./private-drive-config.json',{ cache:'no-store', redirect:'error' }).then(response => response.json())
-    const app = new URL(config.appOrigin)
-    if (app.protocol !== 'https:' || app.origin !== config.appOrigin || app.origin === location.origin ||
-      !/^[0-9]+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(config.googleClientId) ||
-      !/^[a-f0-9-]{36}$/.test(nonce) || !target) throw new Error()
-    if (!document.referrer || new URL(document.referrer).origin !== app.origin) throw new Error()
-    status.textContent = 'O Google vai pedir o seu consentimento.'
-    button.disabled = false
+
+const nonce = location.hash.slice(1)
+history.replaceState(null,'',location.pathname)
+const status = document.getElementById('status')
+const button = document.getElementById('authorize')
+const openerWindow = window.opener
+const scope = 'https://www.googleapis.com/auth/drive.appdata'
+const report = (origin, type, extra = {}) => openerWindow?.postMessage({ nonce, type, ...extra }, origin)
+const show = message => { status.textContent = message }
+
+try {
+  const config = await fetch('./private-drive-config.json',{ cache:'no-store', redirect:'error' }).then(response => {
+    if (!response.ok) throw new Error('config')
+    return response.json()
+  })
+  const app = new URL(config.appOrigin)
+  if (app.protocol !== 'https:' || app.origin !== config.appOrigin || app.origin === location.origin ||
+    !/^[0-9]+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(config.googleClientId)) throw new Error('config')
+
+  if (!openerWindow || !/^[a-f0-9-]{36}$/.test(nonce)) {
+    show('Abra a página de teste no Safari e toque em Testar autorização do Google Drive. Esta janela precisa ser aberta pelo Vision X.')
+    const link = document.createElement('a')
+    link.href = app.origin + '/backup-drive-qa'
+    link.textContent = 'Voltar ao teste do Vision X'
+    link.style.color = '#9dc6ff'
+    status.after(link)
+  } else {
+    show('Conectando esta janela ao Vision X…')
+    let ready = false
+    const receiver = event => {
+      if (event.origin !== app.origin || event.source !== openerWindow || event.data?.type !== 'vision-x-drive-init' || event.data?.nonce !== nonce) return
+      ready = true
+      clearInterval(retry)
+      clearTimeout(deadline)
+      window.removeEventListener('message', receiver)
+      show('Agora toque em Autorizar Google Drive.')
+      button.disabled = false
+    }
+    window.addEventListener('message',receiver)
+    const retry = setInterval(() => report(app.origin,'vision-x-drive-ready'), 650)
+    const deadline = setTimeout(() => {
+      if (ready) return
+      clearInterval(retry)
+      window.removeEventListener('message', receiver)
+      show('Não foi possível conectar as duas janelas. Abra o link do teste no Safari ou no Chrome e tente por lá.')
+    }, 15000)
+    report(app.origin,'vision-x-drive-ready')
+
     button.onclick = () => {
-      if (!window.google?.accounts?.oauth2) { status.textContent = 'O Google ainda está carregando. Tente novamente.'; return }
+      if (!ready) return
+      if (!window.google?.accounts?.oauth2) { show('O Google ainda está carregando. Tente novamente.'); return }
       const oauth = google.accounts.oauth2.initTokenClient({
         client_id: config.googleClientId, scope, include_granted_scopes:false,
         callback: response => {
-          if (response.access_token && google.accounts.oauth2.hasGrantedAllScopes(response,scope)) send(app.origin,'vision-x-drive-token',response.access_token)
-          else send(app.origin,'vision-x-drive-error')
+          if (response.access_token && google.accounts.oauth2.hasGrantedAllScopes(response,scope)) report(app.origin,'vision-x-drive-token',{ token:response.access_token })
+          else report(app.origin,'vision-x-drive-error')
         },
-        error_callback: () => send(app.origin,'vision-x-drive-error'),
+        error_callback: error => report(app.origin,'vision-x-drive-error',{ code:error?.type === 'popup_failed_to_open' ? 'popup' : 'denied' }),
       })
       oauth.requestAccessToken({ prompt:'select_account' })
     }
-  } catch { status.textContent = 'Autorização não configurada ou origem inválida.' }
+  }
+} catch { show('A configuração do Google Drive não está disponível neste momento.') }
 </script>
 </body></html>

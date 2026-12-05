@@ -8,6 +8,7 @@ export function requestDriveToken({ consentUrl, windowRef = window }) {
   const popup = windowRef.open(url.href, '_blank', 'popup,width=560,height=720')
   if (!popup) throw new Error('Permita a janela de autorização do Google Drive.')
   return new Promise((resolve,reject) => {
+    let acknowledged = false
     function finish(error, token) {
       windowRef.removeEventListener('message', handle)
       windowRef.clearInterval(poll)
@@ -18,9 +19,15 @@ export function requestDriveToken({ consentUrl, windowRef = window }) {
     }
     function handle(event) {
       if (event.origin !== url.origin || event.source !== popup || event.data?.nonce !== nonce) return
+      if (event.data.type === 'vision-x-drive-ready') {
+        popup.postMessage({ type: 'vision-x-drive-init', nonce }, url.origin)
+        acknowledged = true
+        return
+      }
+      if (!acknowledged) return
       if (event.data.type === 'vision-x-drive-token' && typeof event.data.token === 'string' && !!event.data.token) {
         finish(null,event.data.token)
-      } else if (event.data.type === 'vision-x-drive-error') finish('O Google não autorizou o backup.')
+      } else if (event.data.type === 'vision-x-drive-error') finish(event.data.code === 'popup' ? 'O navegador não abriu a janela do Google. Tente no Safari ou Chrome.' : 'O Google não autorizou o backup.')
     }
     const poll = windowRef.setInterval(() => { if (popup.closed) finish('Autorização do Google cancelada.') }, 500)
     const timeout = windowRef.setTimeout(() => finish('Tempo limite da autorização do Google.'), 120_000)
