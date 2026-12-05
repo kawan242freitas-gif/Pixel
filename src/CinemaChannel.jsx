@@ -141,6 +141,9 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
   const [busy, setBusy] = useState(false)
   const [needsPlay, setNeedsPlay] = useState(false)
   const video = useRef(null)
+  const [nativeReady, setNativeReady] = useState(false)
+  const desktop = window.polcordDesktop
+  const autoCinema = typeof desktop?.armCinemaCapture === 'function' && typeof desktop?.prepareCinema === 'function'
   const lease = useRef(null)
   const pending = useRef(null)
   const lifecycle = useRef(0)
@@ -152,6 +155,7 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
     if (lease.current === local) {
       lease.current = null
       void callRef.current.stopCinemaScreen().catch(() => {})
+      if (autoCinema) { setNativeReady(false); void desktop.stopCinema().catch(() => {}) }
     }
     void rpc('release', local.token).then(() => {}, () => {})
   }
@@ -210,7 +214,7 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
   }, [channel.id, joined, client, userId, canHost])
 
   async function claim() {
-    if (!ready || owner || !joined || !canHost || !canCapture || pending.current || lease.current) return
+    if (!ready || owner || !joined || !canHost || !canCapture || pending.current || lease.current) return null
     const epoch = lifecycle.current
     const local = { token: crypto.randomUUID(), deadline: performance.now() + 20_000 }
     pending.current = local
@@ -229,6 +233,7 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
       lease.current = local
       setOwner(userId)
       setHosting(true)
+      return local
     } catch {
       if (epoch === lifecycle.current) onNotice('Não foi possível iniciar o cinema. Tente novamente.')
     } finally {
@@ -243,6 +248,38 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
     setOwner(null)
     setReady(false)
   }
+  async function startDesktop() {
+    if (!nativeReady || busy || !ready || owner || !joined || !canHost || !canCapture) return
+    let armed = false
+    try { armed = desktop.armCinemaCapture() }
+    catch { /* a janela pode ter acabado de fechar */ }
+    if (!armed) return onNotice('O navegador do Cinema não ficou pronto. Tente entrar novamente na sala.')
+
+    // getDisplayMedia needs the actual click, not a promise continuation after the database call.
+    // The private stream is not attached to WebRTC until the database grants this presenter.
+    let reservation
+    const result = callRef.current.startScreen({
+      cinema: true,
+      capture: () => navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }),
+      verify: async () => {
+        const local = await reservation
+        return !!local && lease.current === local && performance.now() < local.deadline
+      },
+    })
+    reservation = claim()
+    const [started, local] = await Promise.all([result, reservation])
+    if (started && local && lease.current === local) {
+      if (await desktop.showCinema().catch(() => false)) return
+    }
+    if (local && lease.current === local) {
+      end()
+      onNotice('O navegador interno não pôde transmitir. Tente assumir o Cinema novamente.')
+    } else if (!lease.current) {
+      setNativeReady(false)
+      void desktop.stopCinema().then(() => desktop.prepareCinema()).then(setNativeReady).catch(() => {})
+    }
+  }
+
   async function share() {
     const local = lease.current
     if (!local || busy || !joined || !canHost) return
@@ -260,6 +297,23 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
     }
   }
 
+  useEffect(() => {
+    if (!autoCinema || !joined || !canHost || hosting || !ready || owner) return
+    let active = true
+    void desktop.prepareCinema().then(ready => { if (active) setNativeReady(ready) }).catch(() => {})
+    return () => { active = false }
+  }, [autoCinema, desktop, joined, canHost, hosting, ready, owner])
+  useEffect(() => {
+    if (!autoCinema || !joined || !canHost) return
+    const unsubscribe = desktop.onCinemaClosed?.(() => {
+      if (!lease.current) return
+      end()
+    })
+    return () => {
+      unsubscribe?.()
+      void desktop.stopCinema().catch(() => {})
+    }
+  }, [autoCinema, desktop, joined, canHost])
   const cast = cinemaAudienceStream({ joined, owner, hosting, remote: call.remote, remoteVideo: call.remoteVideo })
   useEffect(() => {
     const el = video.current
@@ -272,10 +326,14 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
   }, [cast])
 
   const voiceTracks = joined ? call.remote.filter(peer => !cast || peer.id !== owner).map(peer => <CinemaVoice key={peer.id} stream={peer.stream} muted={call.deafened} />) : null
-  if (joined && canHost && hosting) return <>{voiceTracks}<CinemaBrowser {...{ channel, onOpenChannels, onNotice, onShare: share, onEnd: end, sharing: !!call.screenStream, busy, onMute: call.toggleMute, muted: call.muted || call.serverMuted }} /></>
-  return <section className="pc-cinema-page" aria-label="Modo Cinema">
+  if (!autoCinema && joined && canHost && hosting) return <>{voiceTracks}<CinemaBrowser {...{ channel, onOpenChannels, onNotice, onShare: share, onEnd: end, sharing: !!call.screenStream, busy, onMute: call.toggleMute, muted: call.muted || call.serverMuted }} /></>
+  return <>
+    {voiceTracks}{autoCinema && joined && canHost && hosting
+      ? <NativeCinema desktop={desktop} sharing={!!call.screenStream} onNotice={onNotice} onEnd={end}
+          onMute={call.toggleMute} muted={call.muted || call.serverMuted} />
+      : <section className="pc-cinema-page" aria-label="Modo Cinema">
     <button className="pc-mobile-menu pc-cinema-mobile-menu" title="Canais" onClick={onOpenChannels}><Menu size={20} /></button>
-    {voiceTracks}<div className="pc-cinema-stage">
+    <div className="pc-cinema-stage">
       <div className="pc-cinema-heading"><Clapperboard size={46} /><h1>Modo Cinema</h1>
         <p role="status">{!joined ? (call.connecting ? 'Conectando…' : 'Entre na chamada para assistir.')
           : cast ? 'Ao vivo · modo espectador'
@@ -292,8 +350,40 @@ function CinemaRoom({ channel, call, client, userId, canHost, onJoin, onOpenChan
         {joined && <><button type="button" onClick={call.toggleDeafen}><Headphones size={17} /> {call.deafened ? 'Ativar áudio' : 'Silenciar áudio'}</button>
           <button type="button" onClick={call.toggleMute}>{call.muted || call.serverMuted ? 'Ativar microfone' : 'Silenciar microfone'}</button>
           <button type="button" onClick={() => void call.leave()}>Sair</button></>}
-        {joined && ready && !owner && canHost && canCapture && <button type="button" disabled={busy} onClick={() => void claim()}>Assumir cinema</button>}
+        {joined && ready && !owner && canHost && canCapture && <button type="button"
+          disabled={busy || autoCinema && !nativeReady} onClick={() => void (autoCinema ? startDesktop() : claim())}
+          title={autoCinema ? 'Compartilha somente o navegador do Cinema, com áudio' : undefined}>
+          {autoCinema && !nativeReady ? 'Preparando navegador…' : 'Assumir cinema'}</button>}
         {joined && ready && !owner && canHost && !canCapture && <span>Abra o Vision X no computador para transmitir.</span>}
+      </div>
+    </div>
+    </section>}
+  </>
+}
+
+function NativeCinema({ desktop, sharing, onNotice, onEnd, onMute, muted }) {
+  const [address, setAddress] = useState('')
+  function open(raw) {
+    const url = normalizeCinemaUrl(raw)
+    if (!url?.startsWith('https://')) return onNotice('Use um link HTTPS válido para abrir no Cinema.')
+    setAddress(url)
+    void desktop.navigateCinema(url).catch(() => onNotice('Não foi possível abrir esse link.'))
+  }
+  return <section className="pc-cinema-page" aria-label="Navegador ao vivo do Cinema">
+    <div className="pc-cinema-stage">
+      <div className="pc-cinema-heading"><Clapperboard size={46} /><h1>Modo Cinema</h1>
+        <p role="status">{sharing ? 'Ao vivo · só a janela do Cinema está sendo compartilhada' : 'Conectando transmissão…'}</p>
+      </div>
+      <form className="pc-cinema-custom" onSubmit={event => { event.preventDefault(); if (sharing) open(address) }}>
+        <input disabled={!sharing} placeholder="Cole um link HTTPS" aria-label="Endereço do Cinema"
+          value={address} onChange={event => setAddress(event.target.value)} />
+        <button disabled={!sharing} type="submit">Abrir no Cinema</button>
+      </form>
+      <div className="pc-cinema-controls">
+        <button disabled={!sharing} type="button" onClick={() => void desktop.showCinema().catch(() => {})}>Mostrar janela do Cinema</button>
+        <button disabled={!sharing} type="button" onClick={() => open('https://www.youtube.com')}>YouTube</button>
+        <button type="button" onClick={onMute}>{muted ? 'Ativar microfone' : 'Silenciar microfone'}</button>
+        <button type="button" onClick={onEnd}>Encerrar sessão</button>
       </div>
     </div>
   </section>

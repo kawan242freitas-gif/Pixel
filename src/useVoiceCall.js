@@ -706,7 +706,7 @@ export function useVoiceCall(supabase, user, onError) {
     if (current.screenCapture?.cinema) current.screenCapture = null
     if (current.cinemaShare) await stopScreen()
   }
-  async function startScreen({ cinema = false, verify = null } = {}) {
+  async function startScreen({ cinema = false, verify = null, capture = null } = {}) {
     const current = state.current
     if (!current.connected) { errorRef.current?.('Entre na chamada antes de transmitir a tela.'); return false }
     if (current.screenCapture || current.screen) return false
@@ -719,15 +719,15 @@ export function useVoiceCall(supabase, user, onError) {
       prepareCallSounds()
       const preferences = voicePreferences()
       // O seletor precisa abrir diretamente a partir do clique.
-      screen = await navigator.mediaDevices.getDisplayMedia(cinema
+      screen = await (capture ? capture() : navigator.mediaDevices.getDisplayMedia(cinema
         ? { video: { displaySurface: 'browser' }, audio: true, selfBrowserSurface: 'exclude', systemAudio: 'exclude', surfaceSwitching: 'exclude' }
-        : { video: true, audio: true })
+        : { video: true, audio: true }))
       if (!active()) return false
-      const chosen = (await window.polcordDesktop?.takeShareOptions?.()) || null
+      const chosen = capture ? null : ((await window.polcordDesktop?.takeShareOptions?.()) || null)
       const track = screen.getVideoTracks()[0]
       if (!track || track.readyState !== 'live') return false
       const surface = track.getSettings?.().displaySurface
-      if (cinema && (surface === 'monitor' || (surface !== 'browser' && !window.polcordDesktop?.webview))) {
+      if (cinema && (surface === 'monitor' || (!capture && surface !== 'browser' && !(surface === 'window' && window.polcordDesktop?.webview)))) {
         errorRef.current?.('Escolha só a aba do filme, nunca a tela inteira.')
         return false
       }
