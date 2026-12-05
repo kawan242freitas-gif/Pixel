@@ -285,14 +285,18 @@
       try {
         if (!window.PolcordSpotify?.hasClientId?.()) throw new Error('Configure VITE_SPOTIFY_CLIENT_ID antes de conectar o Spotify.')
         if (!window.PolcordSpotify.isConnected()) return await window.PolcordSpotify.startAuth()
-        const current = await window.PolcordSpotify.currentPlayback()
+        const owner = window.PolcordSpotify?.accountId?.()
+        const current = await window.PolcordSpotify.currentPlayback(owner)
+        if (owner !== window.PolcordSpotify.accountId()) return
         if (!current) { toast('Nenhuma música está tocando no Spotify agora.'); return }
         save(current, 'Música do Spotify sincronizada')
       } catch (error) { toast(error.message || 'Não foi possível conectar ao Spotify.') }
     })
     document.querySelector('#syncSpotify')?.addEventListener('click', async () => {
       try {
-        const current = await window.PolcordSpotify.currentPlayback()
+        const owner = window.PolcordSpotify?.accountId?.()
+        const current = await window.PolcordSpotify.currentPlayback(owner)
+        if (owner !== window.PolcordSpotify.accountId()) return
         if (!current) { toast('Nenhuma música está tocando no Spotify agora.'); return }
         save(current, 'Música do Spotify sincronizada')
       } catch (error) { toast(error.message || 'Não foi possível consultar o Spotify.') }

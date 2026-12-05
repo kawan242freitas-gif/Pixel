@@ -1,10 +1,15 @@
+import { supabase } from './supabase.js'
 import { useEffect, useState } from 'react'
 
 export default function SpotifyCallback() {
   const [message, setMessage] = useState('Conectando ao Spotify…')
   useEffect(() => {
     let active = true
-    window.PolcordSpotify?.completeAuth().then(returnPath => {
+    async function finish() {
+      const current = await supabase?.auth.getSession()
+      const owner = current?.data.session?.user?.id
+      if (!owner || !window.PolcordSpotify?.completeAuth) throw new Error('Entre na mesma conta do Vision X que iniciou a conexão.')
+      const returnPath = await window.PolcordSpotify.completeAuth(owner)
       if (!active) return
       if (window.opener && window.opener !== window) {
         window.opener.postMessage({ type: 'polcord-spotify-connected' }, window.location.origin)
@@ -12,7 +17,8 @@ export default function SpotifyCallback() {
         return
       }
       window.location.assign(returnPath || '/')
-    }).catch(error => {
+    }
+    void finish().catch(error => {
       if (active) setMessage(error.message || 'Não foi possível conectar ao Spotify.')
     })
     return () => { active = false }

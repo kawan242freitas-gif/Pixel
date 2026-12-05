@@ -399,51 +399,66 @@ export default function App() {
       ...(hasMusic ? { music } : {}),
     }))
   }, [profile?.id, profile?.pronouns, profile?.profile_tag, profile?.bio, profile?.music_provider, profile?.music_video_id, profile?.music_spotify_id, profile?.music_title, profile?.music_channel, profile?.music_image_url, profile?.music_external_url, profile?.music_progress_seconds, profile?.music_is_playing, profile?.music_clip_seconds, profile?.music_start_seconds, profile?.music_duration_seconds, profile?.music_lyrics_override])
-  const spotifySyncRef = useRef('')
-  const spotifySyncPendingRef = useRef(false)
-  const spotifyProgressPersistedAtRef = useRef(0)
   useEffect(() => {
-    spotifySyncRef.current = ''
-    spotifySyncPendingRef.current = false
-    spotifyProgressPersistedAtRef.current = 0
-    if (!user?.id || !supabase || !window.PolcordSpotify?.isConnected?.()) return undefined
+    const owner = supabase && session?.user?.id
+    window.PolcordSpotify?.setActiveAccount?.(owner)
+    return () => { window.PolcordSpotify?.setActiveAccount?.(null) }
+  }, [supabase, session?.user?.id])
+  useEffect(() => {
+    const owner = session?.user?.id
+    const spotify = window.PolcordSpotify
+    if (!owner || !supabase || !spotify) return undefined
     let cancelled = false
+    let pending = false
+    let lastTrack = ''
+    let progressSavedAt = 0
     async function syncSpotifyMusic() {
-      if (spotifySyncPendingRef.current) return
-      spotifySyncPendingRef.current = true
+      if (pending || cancelled) return
+      if (!spotify.isConnected(owner)) { lastTrack = ''; progressSavedAt = 0; return }
+      pending = true
       try {
-        const music = await window.PolcordSpotify.currentPlayback()
-        if (cancelled || !music?.spotifyId) return
+        const music = await spotify.currentPlayback(owner)
+        if (cancelled || !spotify.isConnected(owner) || !music?.spotifyId) return
         const playbackState = { music_progress_seconds: music.progressSeconds, music_is_playing: music.isPlaying }
-        const sameTrack = spotifySyncRef.current === music.spotifyId
-        const shouldPersistProgress = !sameTrack || Date.now() - spotifyProgressPersistedAtRef.current >= 30000
-        if (!sameTrack) {
-          const changes = { music_provider: 'spotify', music_spotify_id: music.spotifyId, music_video_id: null, music_title: music.title, music_channel: music.channel, music_image_url: music.imageUrl || null, music_external_url: music.externalUrl || null, music_duration_seconds: music.durationSeconds || null }
-          const { error } = await supabase.from('profiles').update(changes).eq('id', user.id)
-          if (error || cancelled) return
-          spotifySyncRef.current = music.spotifyId
-          setProfile(current => ({ ...current, ...changes, ...playbackState }))
-          setMembers(current => current.map(member => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...changes, ...playbackState } } : member))
-        } else {
-          setProfile(current => ({ ...current, ...playbackState }))
-          setMembers(current => current.map(member => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...playbackState } } : member))
+        const sameTrack = lastTrack === music.spotifyId
+        const changes = sameTrack ? playbackState : {
+          ...playbackState, music_provider: 'spotify', music_spotify_id: music.spotifyId,
+          music_video_id: null, music_title: music.title, music_channel: music.channel,
+          music_image_url: music.imageUrl || null, music_external_url: music.externalUrl || null,
+          music_duration_seconds: music.durationSeconds || null,
         }
-        if (shouldPersistProgress) {
-          const persistedAt = Date.now()
-          void supabase.from('profiles').update(playbackState).eq('id', user.id).then(({ error }) => {
-            if (!error) spotifyProgressPersistedAtRef.current = persistedAt
-          }).catch(() => {})
+        if (!sameTrack || Date.now() - progressSavedAt >= 30000) {
+          const { error } = await supabase.from('profiles').update(changes).eq('id', owner)
+          if (error || cancelled || !spotify.isConnected(owner)) return
+          progressSavedAt = Date.now()
+          lastTrack = music.spotifyId
         }
+        setProfile(current => current?.id === owner ? { ...current, ...changes } : current)
+        setMembers(current => current.map(member => member.user_id === owner ? { ...member, profiles: { ...member.profiles, ...changes } } : member))
       } catch { /* Spotify pode não estar tocando ou estar indisponível. */ }
-      finally { spotifySyncPendingRef.current = false }
+      finally { pending = false }
     }
     void syncSpotifyMusic()
     const refreshOnReturn = () => { if (document.visibilityState === 'visible') void syncSpotifyMusic() }
+    const onConnectionMessage = event => {
+      if (event.origin === window.location.origin && event.data?.type === 'polcord-spotify-connected') refreshOnReturn()
+    }
     window.addEventListener('focus', refreshOnReturn)
+    window.addEventListener('message', onConnectionMessage)
+    window.addEventListener('polcord-spotify-change', refreshOnReturn)
+    window.addEventListener('storage', refreshOnReturn)
     document.addEventListener('visibilitychange', refreshOnReturn)
     const timer = window.setInterval(syncSpotifyMusic, 5000)
-    return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener('focus', refreshOnReturn); document.removeEventListener('visibilitychange', refreshOnReturn) }
-  }, [user?.id])
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refreshOnReturn)
+      window.removeEventListener('message', onConnectionMessage)
+      window.removeEventListener('polcord-spotify-change', refreshOnReturn)
+      window.removeEventListener('storage', refreshOnReturn)
+      document.removeEventListener('visibilitychange', refreshOnReturn)
+    }
+  }, [supabase, session?.user?.id])
   const profileEditorRef = useRef(null)
   const [statusMenuOpen, setStatusMenuOpen] = useState(false)
   const [hideMutedChannels, setHideMutedChannels] = useState(false)

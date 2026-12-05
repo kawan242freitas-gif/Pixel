@@ -11,7 +11,7 @@ import UserDock from './UserDock.jsx'
 import { adjacentStory, readStoryInteractions, saveStoryInteractions, storyId } from './storyInteractions.js'
 import { useAvatarImage } from './avatarImage.js'
 import SearchField from './SearchField.jsx'
-import { DIRECT_PAGE_SIZE, directExpressionAsset, parseDirectContent, selectRecentDirectMessages, summarizeRecentDirectMessages } from './directContent.js'
+import { DIRECT_PAGE_SIZE, directExpressionAsset, parseDirectContent, selectRecentDirectMessages, summarizeRecentDirectMessages, updateDirectDraft } from './directContent.js'
 import { openScopedSubscription } from './chatSession.js'
 import { autoResizeTextarea } from './autoResize.js'
 import { createSignedUrlCached, directConversationKey, fetchInvitePreviewsCached, fetchProfilesCached } from './queryCache.js'
@@ -158,8 +158,12 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   const [selectedPerson, setSelectedPerson] = useState(null)
   const [selectedProfile, setSelectedProfile] = useState(null)
   const [selectedPostId, setSelectedPostId] = useState(null)
-  const [directDraft, setDirectDraft] = useState('')
+  const [directDrafts, setDirectDrafts] = useState({})
+  const directPeerId = selectedPerson?.id
+  const directDraft = directDrafts[directPeerId] || ''
+  const setDirectDraft = next => setDirectDrafts(current => updateDirectDraft(current, directPeerId, next))
   const [expressionPicker, setExpressionPicker] = useState(null)
+  useEffect(() => { setExpressionPicker(null) }, [directPeerId])
   useEffect(() => {
     if (!expressionPicker) return undefined
     const closeOnOutsidePointer = (event) => {
@@ -746,21 +750,27 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
   }
   async function sendDirect(event) {
     event.preventDefault()
-    const content = directDraft.trim()
-    if (!content || !selectedPerson?.id || !profile?.id || sendingDirect) return
+    const draft = directDraft
+    const content = draft.trim()
+    const peerId = directPeerId
+    if (!content || !peerId || !profile?.id || sendingDirect) return
+    const clearSentDraft = () => setDirectDrafts(current => updateDirectDraft(current, peerId, '', draft))
     setSendingDirect(true)
-    if (!hasSupabase) {
-      setDirectMessages((current) => [...current, { id: crypto.randomUUID(), sender_id: profile.id, recipient_id: selectedPerson.id, content, created_at: new Date().toISOString() }])
-      setDirectDraft(''); setSendingDirect(false); return
-    }
-    const { data, error } = await supabase.from('direct_messages')
-      .insert({ sender_id: profile.id, recipient_id: selectedPerson.id, content }).select().single()
-    if (error) onNotice('Não foi possível enviar a mensagem.')
-    else {
-      rememberDirectMessage(data)
-      setDirectDraft('')
-    }
-    setSendingDirect(false)
+    try {
+      if (!hasSupabase) {
+        setDirectMessages((current) => [...current, { id: crypto.randomUUID(), sender_id: profile.id, recipient_id: peerId, content, created_at: new Date().toISOString() }])
+        clearSentDraft()
+        return
+      }
+      const { data, error } = await supabase.from('direct_messages')
+        .insert({ sender_id: profile.id, recipient_id: peerId, content }).select().single()
+      if (error) onNotice('Não foi possível enviar a mensagem.')
+      else {
+        rememberDirectMessage(data)
+        clearSentDraft()
+      }
+    } catch { onNotice('Não foi possível enviar a mensagem.') }
+    finally { setSendingDirect(false) }
   }
 
   function PublicProfileView() {
@@ -966,7 +976,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
           })}
           <span ref={directEnd} />
         </div>
-        <form className="pc-hub-direct-composer" onSubmit={sendDirect}><button type="button" className="pc-hub-direct-attachment-trigger" onClick={() => onNotice?.('Anexos em conversas diretas estarão disponíveis em breve.')} aria-label="Adicionar anexo" title="Adicionar anexo"><Paperclip /></button><input value={directDraft} onChange={(event) => setDirectDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.isComposing) void sendDirect(event) }} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button type="button" className="pc-hub-direct-expression-trigger" onClick={openDirectExpressionPicker} aria-label="Adicionar emoji" title="Adicionar emoji"><Smile /></button></form>
+        <form className="pc-hub-direct-composer" onSubmit={sendDirect}><button type="button" className="pc-hub-direct-attachment-trigger" onClick={() => onNotice?.('Anexos em conversas diretas estarão disponíveis em breve.')} aria-label="Adicionar anexo" title="Adicionar anexo"><Paperclip /></button><input value={directDraft} maxLength={4000} onChange={(event) => setDirectDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) void sendDirect(event) }} placeholder={`Conversar com ${nameOf(selectedPerson)}`} autoFocus /><button type="button" className="pc-hub-direct-expression-trigger" onClick={openDirectExpressionPicker} aria-label="Adicionar emoji" title="Adicionar emoji"><Smile /></button></form>
       </main>{renderMemberProfileCard?.(selectedMember, { embedded: true, onClose: () => setSelectedPerson(null), onConversation: () => document.querySelector('.pc-hub-direct-composer input')?.focus(), onShowProfile: () => { setSelectedPerson(null); setSelectedProfile(selectedMember?.profiles || selectedPerson) } })}</div> : section === 'friends' ? FriendsView() : section === 'discover' ? ExploreView() : section === 'saved' ? SavedView() : <main className="pc-hub-feed">
         <section className="pc-hub-stories" aria-label="Histórias"><button onClick={() => myStory ? openStory(profile) : createStory()}><span className={`pc-hub-story-ring own ${myStory ? 'has-story' : 'empty'}`}><Avatar person={profile} size={44} />{!myStory && <i>+</i>}</span><small>Sua história</small></button>{storyPeople.filter((person) => storyId(person) !== myStoryId).slice(0, 7).map((person) => <button key={storyId(person)} onClick={() => openStory(person)} aria-label={`Ver história de ${nameOf(person)}`}><span className="pc-hub-story-ring"><Avatar person={person} size={44} /></span><small>{nameOf(person).split(' ')[0]}</small></button>)}</section>
 

@@ -76,18 +76,26 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
   const [devices, setDevices] = useState([])
   const [devicesLoading, setDevicesLoading] = useState(false)
   const [devicesError, setDevicesError] = useState('')
-  const [spotifyConnected, setSpotifyConnected] = useState(() => Boolean(window.PolcordSpotify?.isConnected?.()))
+  const [spotifyConnected, setSpotifyConnected] = useState(() => Boolean(window.PolcordSpotify?.isConnected?.(profile?.id)))
   const wallpaperInput = useRef(null)
   const savedRef = useRef(readSettings())
   const name = profile?.display_name || profile?.username || 'Usuário'
 
   useEffect(() => {
-    const onSpotifyConnected = (event) => {
-      if (event.origin === window.location.origin && event.data?.type === 'polcord-spotify-connected') setSpotifyConnected(true)
+    const refresh = () => setSpotifyConnected(Boolean(profile?.id && window.PolcordSpotify?.isConnected?.(profile.id)))
+    const onMessage = (event) => {
+      if (event.origin === window.location.origin && event.data?.type === 'polcord-spotify-connected') refresh()
     }
-    window.addEventListener('message', onSpotifyConnected)
-    return () => window.removeEventListener('message', onSpotifyConnected)
-  }, [])
+    refresh()
+    window.addEventListener('message', onMessage)
+    window.addEventListener('storage', refresh)
+    window.addEventListener('polcord-spotify-change', refresh)
+    return () => {
+      window.removeEventListener('message', onMessage)
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener('polcord-spotify-change', refresh)
+    }
+  }, [profile?.id])
 
   useEffect(() => { setDisplayName(name) }, [name])
   useEffect(() => {
@@ -207,11 +215,11 @@ export default function SettingsPanel({ profile, appearance, onClose, onEditProf
   }
   async function connectSpotify() {
     if (!window.PolcordSpotify?.startAuth) return onNotice?.('A conexão com o Spotify não está disponível agora.')
-    try { await window.PolcordSpotify.startAuth() }
+    try { await window.PolcordSpotify.startAuth(profile?.id) }
     catch (error) { onNotice?.(error?.message || 'Não foi possível conectar ao Spotify.') }
   }
   function disconnectSpotify() {
-    window.PolcordSpotify?.disconnect?.()
+    window.PolcordSpotify?.disconnect?.(profile?.id)
     setSpotifyConnected(false)
     onNotice?.('Spotify desconectado.')
   }

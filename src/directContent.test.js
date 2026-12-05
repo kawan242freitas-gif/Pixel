@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { directExpressionAsset, parseDirectContent, selectRecentDirectMessages, summarizeRecentDirectMessages } from './directContent.js'
+import { directExpressionAsset, parseDirectContent, selectRecentDirectMessages, summarizeRecentDirectMessages, updateDirectDraft } from './directContent.js'
 
 test('newest messages survive a 500-row cutoff in a 640-message DM', () => {
   const rows = Array.from({ length: 640 }, (_, i) => ({
@@ -66,4 +66,14 @@ test('does not load image URLs outside the configured Supabase origin or express
   assert.equal(directExpressionAsset({ type: 'sticker', url: good.replace('qa.example', 'other.example') }, origin), null)
   assert.deepEqual(directExpressionAsset({ type: 'sticker', storagePath: 'f/a.png', url: 'https://other.example/img' }, origin),
     { bucket: 'server-stickers', path: 'f/a.png', url: '' })
+})
+
+test('switching contacts keeps separate drafts, including when a send finishes later', () => {
+  let drafts = updateDirectDraft({}, 'a', 'Para A')
+  assert.equal(drafts.b, undefined)
+  drafts = updateDirectDraft(drafts, 'b', 'Para B')
+  const cleared = updateDirectDraft(drafts, 'a', '', 'Para A')
+  assert.deepEqual(cleared, { b: 'Para B' })
+  const edited = updateDirectDraft(drafts, 'a', value => value + ' editado')
+  assert.equal(updateDirectDraft(edited, 'a', '', 'Para A'), edited)
 })

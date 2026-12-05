@@ -48,3 +48,15 @@ export function parseDirectContent(value) {
   if (offset < text.length) parts.push({ text: text.slice(offset) })
   return parts
 }
+
+export function updateDirectDraft(drafts, peerId, next, expected) {
+  if (!peerId) return drafts
+  const previous = drafts[peerId] ?? ''
+  if (expected !== undefined && previous !== expected) return drafts
+  const value = typeof next === 'function' ? next(previous) : next
+  if (value === previous) return drafts
+  const result = { ...drafts }
+  if (value) result[peerId] = value
+  else delete result[peerId]
+  return result
+}
