@@ -95,7 +95,7 @@ export default function ExpressionPicker({ servers = [], initialTab = 'emoji', p
           {!visible.length && <p className="xp-empty">{query ? 'Nenhum resultado.' : isSticker ? 'Nenhuma figurinha neste servidor.' : 'Nenhum emoji neste servidor.'}</p>}
         </div>
         <div className="xp-footer">
-          {preview ? <>{preview.emoji ? <span className="xp-preview-unicode">{preview.emoji}</span> : urls[preview.id] ? <img src={urls[preview.id]} alt="" /> : null}<span>:{preview.name}:</span></> : <span>Escolha um {isSticker ? 'sticker' : 'emoji'}</span>}
+          {preview?.emoji ? null : preview ? <>{urls[preview.id] ? <img src={urls[preview.id]} alt="" /> : null}<span>:{preview.name}:</span></> : <span>Escolha um {isSticker ? 'sticker' : 'emoji'}</span>}
           {(isSticker || tab === 'emoji') && <span className="xp-footer-hint">{isSticker ? <Sticker size={14} /> : <Smile size={14} />}</span>}
         </div>
       </div>
