@@ -907,6 +907,30 @@ export default function App() {
       return next
     })
   }
+  async function activateMembership(planId) {
+    if (!supabase || !user?.id) {
+      notify('Faça login para adquirir um plano.')
+      return false
+    }
+    if (!['plus', 'pro'].includes(planId)) {
+      notify('Plano inválido.')
+      return false
+    }
+    const { data, error } = await supabase.rpc('activate_membership', { p_plan: planId })
+    if (error) {
+      notify(error.message?.includes('activate_membership') ? 'Aplique a migração de membership no Supabase antes de adquirir o VIP.' : error.message)
+      return false
+    }
+    const activated = Array.isArray(data) ? data[0] : data
+    const changes = {
+      membership_plan: activated?.membership_plan || planId,
+      membership_activated_at: activated?.membership_activated_at || new Date().toISOString(),
+    }
+    setProfile((current) => ({ ...current, ...changes }))
+    setMembers((current) => current.map((member) => member.user_id === user.id ? { ...member, profiles: { ...member.profiles, ...changes } } : member))
+    setMessages((current) => current.map((message) => message.author_id === user.id ? { ...message, profiles: { ...message.profiles, ...changes } } : message))
+    return true
+  }
 
   useEffect(() => {
     if (!profileEditorOpen) return
@@ -2189,7 +2213,7 @@ export default function App() {
         <button className="pc-rail-action" aria-label="Loja" title="Loja" onClick={() => setStoreOpen(true)}><Store size={20} /></button>
       </nav>
 
-      {storeOpen && <DeferredScreen><StoreView profile={profile} onClose={() => setStoreOpen(false)} onNotice={notify} onAcquire={applyStoreDecoration} /></DeferredScreen>}
+      {storeOpen && <DeferredScreen><StoreView profile={profile} onClose={() => setStoreOpen(false)} onNotice={notify} onAcquire={applyStoreDecoration} onActivateMembership={activateMembership} /></DeferredScreen>}
 
       {homeOpen && <HomeHub servers={servers} profile={profile} profileDecoration={profileAppearance.decoration} members={visibleMembers} messages={messages} requestedSection={homeSectionRequest} onRequestedSectionHandled={() => setHomeSectionRequest(null)} onNotice={notify} renderMemberProfileCard={renderMemberProfileCard} friendIds={friendIds} blockedIds={blockedIds} sentRequests={sentRequests} incomingRequests={incomingRequests} pendingRequests={pendingRequests.map((request) => ({ ...request, profile: pendingProfiles[request.requester_id] }))} onSendFriendRequest={sendFriendRequest} onRespondFriendRequest={respondFriendRequest} onCancelFriendRequest={cancelFriendRequest} onToggleBlock={toggleBlock} onUnreadChange={handleHomeUnread} onJoinServer={joinServer} onOpenServer={(targetId) => { setServerId(targetId); setHomeOpen(false); setMobileNav(false) }} call={call} callChannelName={channels.find((item) => item.id === call.channelId)?.name} onOpenCall={() => { setHomeOpen(false); setChannelId(call.channelId); setMobileNav(false) }} onOpenProfile={() => { setMobileNav(false); setShowMembers(false); setProfileOpen((open) => !open) }} onOpenSettings={() => setDialog({ kind: 'settings' })} soundboardOpen={soundboardOpen} soundboardVolume={soundboardVolume} soundboardTriggerRef={soundboardTriggerRef} onToggleSoundboard={() => setSoundboardOpen((open) => !open)} />}
 

@@ -5,6 +5,8 @@ create table public.profiles (
   username text not null,
   display_name text not null,
   account_type text not null default 'email' check (account_type in ('email', 'beta')),
+  membership_plan text not null default 'free' check (membership_plan in ('free', 'plus', 'pro')),
+  membership_activated_at timestamptz,
   avatar_url text,
   banner_url text,
   pronouns text check (pronouns is null or char_length(pronouns) <= 32),
@@ -259,6 +261,22 @@ begin
   return new;
 end;
 $$;
+
+create or replace function public.activate_membership(p_plan text)
+returns table (membership_plan text, membership_activated_at timestamptz)
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Faça login para adquirir um plano'; end if;
+  if p_plan not in ('plus', 'pro') then raise exception 'Plano inválido'; end if;
+  update public.profiles
+    set membership_plan = p_plan,
+        membership_activated_at = coalesce(membership_activated_at, now())
+  where id = auth.uid();
+  if not found then raise exception 'Perfil não encontrado'; end if;
+  return query select p.membership_plan, p.membership_activated_at
+    from public.profiles p where p.id = auth.uid();
+end;
+$$;
 create trigger profile_on_signup after insert on auth.users
 for each row execute function public.on_new_user();
 
@@ -399,8 +417,10 @@ create policy "call_signals_send" on public.call_signals for insert to authentic
 
 revoke all on function public.join_server_by_code(text) from public, anon;
 revoke all on function public.set_call_moderation_mute(uuid, uuid, boolean) from public, anon;
+revoke all on function public.activate_membership(text) from public, anon;
 grant execute on function public.join_server_by_code(text) to authenticated;
 grant execute on function public.set_call_moderation_mute(uuid, uuid, boolean) to authenticated;
+grant execute on function public.activate_membership(text) to authenticated;
 grant execute on function public.is_server_member(uuid) to authenticated;
 grant execute on function public.can_manage_server(uuid) to authenticated;
 grant execute on function public.is_server_owner(uuid) to authenticated;
