@@ -718,6 +718,18 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
     const isFriend = friendIds.has(person?.id)
     const isPending = sentRequests.has(person?.id)
     const isBlocked = blockedIds.has(person?.id)
+    const profilePostCard = (post) => {
+      const author = post.author || person
+      const isVideo = post.attachment?.kind === 'video' && post.attachment.url
+      const isImage = post.attachment?.kind === 'image' && post.attachment.url
+      const mediaStyle = isImage ? { backgroundImage: `url("${String(post.attachment.url).replaceAll('"', '%22')}")` } : undefined
+      return <button type="button" className="pc-explore-card" key={post.id} onClick={() => setSelectedPostId(post.id)}>
+        <span className={`pc-explore-card-media ${isVideo ? 'has-video' : ''}`} style={mediaStyle}>
+          {isVideo ? <video src={post.attachment.url} muted loop playsInline preload="metadata" aria-label="Prévia do vídeo" /> : isImage ? null : <>{post.media && <span className={`pc-explore-card-art ${post.media}`} />}{!post.media && <strong>{post.attachment?.kind === 'poll' ? post.attachment.question : post.text || 'Publicação'}</strong>}</>}
+        </span>
+        <span className="pc-explore-card-meta"><Avatar person={author} size={24} /><b>{nameOf(author)}</b></span>
+      </button>
+    }
     return <main className={`pc-public-profile ${decoration ? 'has-store-decoration' : ''}`} style={{ '--pc-profile-decoration': decoration ? `url("${decoration.assetUrl}")` : 'none', '--pc-profile-decoration-accent': decoration?.accent || '#c8d5ff' }} aria-label={`Perfil de ${nameOf(person)}`}>
       <button type="button" className="pc-public-profile-back" onClick={() => setSelectedProfile(null)}><ChevronLeft size={18} /> Voltar</button>
       <section className="pc-public-profile-card">
@@ -727,7 +739,7 @@ export default function HomeHub({ profile, profileDecoration = null, members, se
         {person?.bio && <p className="pc-public-profile-bio">{person.bio}</p>}
         {!isSelf && <div className="pc-public-profile-actions"><button type="button" className="primary" disabled={isFriend || isPending} onClick={() => onSendFriendRequest?.(person.id)}>{isFriend ? 'Seguindo' : isPending ? 'Pendente' : 'Seguir'}</button><button type="button" onClick={() => { setSelectedProfile(null); setSelectedPerson(person) }}>Conversar</button><button type="button" className={isBlocked ? 'danger' : ''} onClick={() => onToggleBlock?.(person.id)}>Bloquear</button></div>}
       </section>
-      <section className="pc-public-profile-posts"><header><h2>Publicações de {nameOf(person).split(' ')[0]}</h2><span>{personPosts.length} posts</span></header>{personPosts.length ? personPosts.map((post) => <Post key={post.id} post={post} viewerId={profile?.id} sharePeople={sharePeople} onDelete={deletePost} onViewAccount={openPostAccount} onShareToFriend={sharePostWithFriend} onLike={() => updatePost(post.id, (item) => ({ liked: !item.liked, likes: item.likes + (item.liked ? -1 : 1) }))} onSave={() => updatePost(post.id, (item) => ({ saved: !item.saved }))} onShare={() => share(post)} onComment={(value) => addComment(post.id, value)} onVote={(optionIndex) => updatePost(post.id, (item) => ({ attachment: { ...item.attachment, options: item.attachment.options.map((option, index) => index === optionIndex ? { ...option, votes: option.votes + 1 } : option) } }))} />) : <div className="pc-hub-empty"><Bookmark /><h3>Nenhuma publicação ainda</h3><p>As publicações desse perfil aparecerão aqui.</p></div>}</section>
+      <section className="pc-public-profile-posts"><header><h2>Publicações de {nameOf(person).split(' ')[0]}</h2><span>{personPosts.length} posts</span></header>{personPosts.length ? <div className="pc-explore-grid pc-public-profile-post-grid">{personPosts.map(profilePostCard)}</div> : <div className="pc-hub-empty"><Bookmark /><h3>Nenhuma publicação ainda</h3><p>As publicações desse perfil aparecerão aqui.</p></div>}</section>
     </main>
   }
 
